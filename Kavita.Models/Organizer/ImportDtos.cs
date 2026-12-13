@@ -73,6 +73,9 @@ public sealed record ImportItemDto
     /// <summary>True when details have been entered and saved for this file</summary>
     public bool HasDraft { get; init; }
 
+    /// <summary>A book the organizer or the library already knows, recognised by its content fingerprint</summary>
+    public KnownBookDto? Known { get; init; }
+
     /// <summary>Books and series already in the libraries that this file matches</summary>
     public IList<ImportLibraryMatchDto> Matches { get; init; } = [];
     /// <summary>Things to look at before importing, in plain words</summary>
@@ -93,6 +96,26 @@ public sealed record ImportLibraryMatchDto
     public int LibraryId { get; init; }
     public string LibraryName { get; init; } = string.Empty;
     public string? FilePath { get; init; }
+    /// <summary>True when the library's file is no longer on disk: the book left the library and has come back</summary>
+    public bool FileMissing { get; init; }
+}
+
+/// <summary>
+/// Kavita-mod: a book recognised in Import by its content fingerprint (its pages, whatever its name or details)
+/// </summary>
+public sealed record KnownBookDto
+{
+    /// <summary>"record" when the organizer has its full record; "library" when only Kavita knew it</summary>
+    public required string Source { get; init; }
+    public string? Series { get; init; }
+    public string? Volume { get; init; }
+    public string? Number { get; init; }
+    public int? LibraryId { get; init; }
+    public string? LibraryName { get; init; }
+    /// <summary>Where the book was before</summary>
+    public string? FormerPath { get; init; }
+    /// <summary>True when that file is still there: this is a second copy, not the book coming back</summary>
+    public bool StillInLibrary { get; init; }
 }
 
 /// <summary>
@@ -116,6 +139,8 @@ public sealed record ImportDraftDto
     public Dictionary<string, string> Sources { get; init; } = [];
     /// <summary>True when this draft has been saved; false when it is only what the file itself says</summary>
     public bool Saved { get; init; }
+    /// <summary>True when the draft comes from the organizer's record of a book that has come back: it can be applied as it is</summary>
+    public bool FromRecord { get; init; }
 }
 
 /// <summary>

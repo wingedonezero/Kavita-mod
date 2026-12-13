@@ -130,6 +130,11 @@ public class OrganizerRepository(DataContext context) : IOrganizerRepository
         context.BookRecord.Add(record);
     }
 
+    public void RemoveBookRecord(BookRecord record)
+    {
+        context.BookRecord.Remove(record);
+    }
+
     public async Task<BookRecord?> GetBookRecordForFileAsync(int mangaFileId, string filePath, CancellationToken ct = default)
     {
         return await context.BookRecord.FirstOrDefaultAsync(r => r.MangaFileId == mangaFileId, ct)

@@ -131,6 +131,17 @@ export class ImportComponent implements OnInit {
     });
   }
 
+  /** A book that has come back with its details on record can be filed again straight away */
+  canApply(item: ImportItem) {
+    return item.hasDraft || (item.known?.source === 'record' && !item.known.stillInLibrary);
+  }
+
+  knownLabel(item: ImportItem) {
+    const k = item.known!;
+    const parts = [k.series, k.volume ? 'Vol. ' + k.volume : null, k.number ? '#' + k.number : null].filter(x => !!x);
+    return parts.join(' ');
+  }
+
   isSelected(item: ImportItem) {
     return this.selected().has(item.relativePath);
   }

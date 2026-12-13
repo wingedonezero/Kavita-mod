@@ -48,6 +48,7 @@ public interface IOrganizerRepository
     /// <summary>Every record's path and details, for the scanner's lookup</summary>
     Task<IList<(string FilePath, string DetailsJson)>> GetAllBookRecordDetailsAsync(CancellationToken ct = default);
     void AddBookRecord(BookRecord record);
+    void RemoveBookRecord(BookRecord record);
     /// <summary>The record linked to this Kavita file, or else the one at this path</summary>
     Task<BookRecord?> GetBookRecordForFileAsync(int mangaFileId, string filePath, CancellationToken ct = default);
     /// <summary>

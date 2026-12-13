@@ -81,7 +81,8 @@ public class ImportApplyService(
         {
             return Fail(ex.Message);
         }
-        if (!draft.Saved) return Fail("Save the book's details first");
+        // A book that has come back can be filed again with the details on its record, as they are
+        if (!draft.Saved && !draft.FromRecord) return Fail("Save the book's details first");
         if (draft.LibraryId == null) return Fail("Choose a library first");
 
         var source = Path.GetFullPath(Path.Join(settings.ImportFolder, draft.RelativePath));
@@ -153,7 +154,7 @@ public class ImportApplyService(
 
             // 4. The organizer's record of the book keeps every detail, including what the file cannot hold; then
             //    done with the draft and any folder in Import it leaves empty
-            await SaveRecordAsync(draft, library.Id, target, written?.ContentFingerprint, crc, ct);
+            await SaveRecordAsync(draft with { Kind = kind }, library.Id, target, written?.ContentFingerprint, crc, ct);
             var saved = await unitOfWork.OrganizerRepository.GetImportDraftAsync(draft.RelativePath, ct);
             if (saved != null) unitOfWork.OrganizerRepository.RemoveImportDraft(saved);
             await unitOfWork.CommitAsync(ct);
@@ -227,6 +228,9 @@ public class ImportApplyService(
 
         record.LibraryId = libraryId;
         record.MangaFileId = null;
+        record.Kind = draft.Kind is { } kind ? (int) kind : null;
+        record.StartYear = draft.StartYear;
+        record.Edition = draft.Edition;
         record.ContentFingerprint = contentFingerprint ?? FileFingerprint.Compute(target).ContentFingerprint;
         record.FileCrc32 = crc;
         record.DetailsJson = System.Text.Json.JsonSerializer.Serialize(details, BookRecordJson.Options);
@@ -234,6 +238,18 @@ public class ImportApplyService(
             ? System.Text.Json.JsonSerializer.Serialize(draft.Sources, BookRecordJson.Options)
             : null;
         record.UpdatedUtc = now;
+
+        // Older records of the same book whose files are gone are replaced by this one
+        if (record.ContentFingerprint != null)
+        {
+            foreach (var stale in await unitOfWork.OrganizerRepository.GetBookRecordsByFingerprintAsync(record.ContentFingerprint, ct))
+            {
+                if (!ReferenceEquals(stale, record) && stale.FilePath != path && !File.Exists(stale.FilePath))
+                {
+                    unitOfWork.OrganizerRepository.RemoveBookRecord(stale);
+                }
+            }
+        }
     }
 
     private async Task QueueScanAsync(int libraryId)
@@ -272,6 +288,13 @@ public class ImportApplyService(
         {
             foreach (var (match, sha) in await unitOfWork.OrganizerRepository.GetFilesByFingerprintAsync(sums.ContentFingerprint, ct))
             {
+                // Its library file is gone: the book left the library and is coming back, not a second copy
+                if (match.FilePath == null || !File.Exists(match.FilePath))
+                {
+                    warnings.Add(new Warning($"Coming back to {match.LibraryName} ({match.SeriesName}); it used to be at {match.FilePath}", false));
+                    continue;
+                }
+
                 var what = sha == sums.FileSha256 ? "This exact file" : "The same book (with different details)";
                 warnings.Add(new Warning($"{what} is already in {match.LibraryName}: {match.SeriesName}", true));
             }

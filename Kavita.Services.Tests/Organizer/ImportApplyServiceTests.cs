@@ -180,6 +180,92 @@ public class ImportApplyServiceTests(ITestOutputHelper output) : AbstractDbTest(
     }
 
     [Fact]
+    public async Task BookThatComesBack_IsKnown_AndFiledAgainFromItsRecord()
+    {
+        var service = await Setup();
+        MakeCbz("a.cbz");
+        var draft = await _import.GetDraftAsync("a.cbz");
+        await _import.SaveDraftAsync(draft with
+        {
+            Metadata = new BookMetadata { Series = "Captain China", Number = "1", ReleaseDate = "1950", Tags = ["Adventure"] },
+            LibraryId = _comics.Id,
+            StartYear = "1950",
+            ProviderIds = new Dictionary<string, string> { ["comicvine"] = "123" },
+        });
+        var first = await service.ApplyAsync(new ImportApplyRequestDto { RelativePath = "a.cbz" });
+        Assert.True(first.Success, first.Error);
+
+        // The book leaves the library under some other name and turns up in Import again
+        File.Move(first.TargetPath!, Import("came back.cbz"));
+
+        var item = (await _import.ListImportAsync()).Items.Single(i => i.RelativePath == "came back.cbz");
+        Assert.NotNull(item.Known);
+        Assert.Equal("record", item.Known.Source);
+        Assert.False(item.Known.StillInLibrary);
+        Assert.Equal("Captain China", item.Known.Series);
+
+        var returning = await _import.GetDraftAsync("came back.cbz");
+        Assert.True(returning.FromRecord);
+        Assert.Equal(_comics.Id, returning.LibraryId);
+        Assert.Equal("1950", returning.StartYear);
+        Assert.Equal(["Adventure"], returning.Metadata.Tags!);
+
+        // Filed again without opening the editor, with no duplicate question, and one record left
+        var again = await service.ApplyAsync(new ImportApplyRequestDto { RelativePath = "came back.cbz" });
+        Assert.True(again.Success, again.Error);
+        Assert.False(again.NeedsConfirmation);
+        Assert.Equal(first.TargetPath, again.TargetPath);
+        var records = await _unitOfWork.OrganizerRepository.GetBookRecordsByFingerprintAsync(
+            FileFingerprint.Compute(again.TargetPath!).ContentFingerprint!);
+        Assert.Single(records);
+    }
+
+    [Fact]
+    public async Task BookKnownOnlyToTheLibrary_ComingBack_IsNotADuplicate()
+    {
+        // The first run: Kavita still has the book's entry, its file moved to Import, and no organizer record yet
+        var service = await Setup();
+        MakeCbz("a.cbz");
+        var gone = new MangaFileBuilder(Path.Combine(_books, "Comics", "Old Name", "a.cbz"), MangaFormat.Archive).Build();
+        gone.ContentFingerprint = FileFingerprint.Compute(Import("a.cbz")).ContentFingerprint;
+        _comics.Series = [new SeriesBuilder("Old Name")
+            .WithVolume(new VolumeBuilder("0").WithChapter(new ChapterBuilder("1").WithFile(gone).Build()).Build()).Build()];
+        _unitOfWork.LibraryRepository.Update(_comics);
+        await _unitOfWork.CommitAsync();
+
+        var item = (await _import.ListImportAsync()).Items.Single();
+        Assert.Equal("library", item.Known!.Source);
+        Assert.False(item.Known.StillInLibrary);
+        Assert.True(item.Matches.Single(m => m.Kind != "series-name").FileMissing);
+        var draft = await _import.GetDraftAsync("a.cbz");
+        Assert.Equal(_comics.Id, draft.LibraryId); // its library, kept
+        Assert.Equal("Old Name", draft.Metadata.Series);
+
+        await SaveDraft("a.cbz");
+        var result = await service.ApplyAsync(new ImportApplyRequestDto { RelativePath = "a.cbz" });
+
+        Assert.True(result.Success, result.Error);
+        Assert.False(result.NeedsConfirmation);
+        Assert.Contains(result.Warnings, w => w.StartsWith("Coming back to Comics"));
+    }
+
+    [Fact]
+    public async Task SecondCopy_OfABookStillInTheLibrary_IsNotTreatedAsComingBack()
+    {
+        var service = await Setup();
+        MakeCbz("a.cbz");
+        await SaveDraft("a.cbz");
+        var filed = await service.ApplyAsync(new ImportApplyRequestDto { RelativePath = "a.cbz" });
+        Assert.True(filed.Success, filed.Error);
+
+        File.Copy(filed.TargetPath!, Import("copy.cbz"));
+
+        var item = (await _import.ListImportAsync()).Items.Single(i => i.RelativePath == "copy.cbz");
+        Assert.True(item.Known!.StillInLibrary);
+        Assert.False((await _import.GetDraftAsync("copy.cbz")).FromRecord);
+    }
+
+    [Fact]
     public async Task Scan_UsesTheRecord_EvenWithLibraryMetadataOff()
     {
         await Setup();
@@ -218,7 +304,11 @@ public class ImportApplyServiceTests(ITestOutputHelper output) : AbstractDbTest(
         var service = await Setup();
         MakeCbz("a.cbz");
         var fingerprint = FileFingerprint.Compute(Import("a.cbz")).ContentFingerprint;
-        var existing = new MangaFileBuilder("/elsewhere/a.cbz", MangaFormat.Archive).Build();
+        // The library's copy is really there on disk: a second copy, which must be asked about
+        var elsewhere = Path.Combine(_books, "Comics", "Captain China", "a.cbz");
+        Directory.CreateDirectory(Path.GetDirectoryName(elsewhere)!);
+        File.Copy(Import("a.cbz"), elsewhere);
+        var existing = new MangaFileBuilder(elsewhere, MangaFormat.Archive).Build();
         existing.ContentFingerprint = fingerprint;
         _comics.Series = [new SeriesBuilder("Captain China")
             .WithVolume(new VolumeBuilder("0").WithChapter(new ChapterBuilder("1").WithFile(existing).Build()).Build()).Build()];
