@@ -129,6 +129,24 @@ public class ProcessSeries(
         if (series.LibraryId == 0) series.LibraryId = library.Id;
         var lookupMs = stepWatch.ElapsedMilliseconds;
 
+        // Kavita-mod: an existing series found by another of its names (e.g. its localized one) takes the name its files
+        // now agree on, when that name is new: not its current name and not the original name its files used to give
+        // (a series renamed while its files keep the old name stays renamed). A name set by hand (locked) is kept.
+        if (!seriesAdded && !series.NameLocked)
+        {
+            var names = parsedInfos.Select(p => p.Series).Where(n => !string.IsNullOrWhiteSpace(n)).Distinct().ToList();
+            if (names.Count == 1 && names[0].ToNormalized() != series.NormalizedName &&
+                names[0].ToNormalized() != series.NormalizedOriginalName)
+            {
+                logger.LogInformation("[ScannerService] Renaming series {OldName} to {NewName}, as its files now say", series.Name, names[0]);
+                series.Name = names[0];
+                series.NormalizedName = names[0].ToNormalized();
+                series.OriginalName = names[0];
+                series.NormalizedOriginalName = names[0].ToNormalized();
+                if (!series.SortNameLocked) series.SortName = names[0];
+            }
+        }
+
         ChapterChanges chapterChanges;
         try
         {

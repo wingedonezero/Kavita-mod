@@ -288,8 +288,9 @@ public partial class RanobeDbProvider : IMetadataProvider, ISeriesMetadataProvid
                 ReleaseDate = DateFrom(hasRelease ? release.Int("release_date") : book.Int("c_release_date")),
                 Summary = Clean(book.Str("description")),
                 Isbn = hasRelease ? release.Str("isbn13") : null,
-                Genres = tags.Where(t => t.Str("ttype") == "genre").Select(t => t.Str("name")!).ToList(),
-                Tags = tags.Where(t => t.Str("ttype") != "genre").Select(t => t.Str("name")!).ToList(),
+                // RanobeDB writes them in lower case; other sources capitalise them
+                Genres = tags.Where(t => t.Str("ttype") == "genre").Select(t => TitleCase(t.Str("name")!)).ToList(),
+                Tags = tags.Where(t => t.Str("ttype") != "genre").Select(t => TitleCase(t.Str("name")!)).ToList(),
                 Illustrators = Staff(original, "artist"),
                 OriginalTitle = originalTitle != title ? originalTitle : null,
                 OriginalLanguage = book.Str("olang") ?? s.Str("olang"),
@@ -361,6 +362,8 @@ public partial class RanobeDbProvider : IMetadataProvider, ISeriesMetadataProvid
     /// Description as plain text: Markdown links become their text, and the closing credit line RanobeDB adds
     /// (e.g. "[From Yen Press]") is dropped; where the text came from is kept in the book's record instead
     /// </summary>
+    private static string TitleCase(string text) => CultureInfo.InvariantCulture.TextInfo.ToTitleCase(text);
+
     private static string? Clean(string? text)
     {
         if (text == null) return null;

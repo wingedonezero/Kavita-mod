@@ -194,8 +194,9 @@ public class ImportApplyService(
     /// <summary>The draft's details with the ids of the provider matches it used among the book's identifiers</summary>
     private static BookMetadata WithProviderIds(ImportDraftDto draft)
     {
+        // The ids the provider gave win (e.g. a series id); the matched entry's id only fills a gap
         var identifiers = new Dictionary<string, string>(draft.Metadata.Identifiers ?? new Dictionary<string, string>());
-        foreach (var (source, id) in draft.ProviderIds) identifiers[source] = id;
+        foreach (var (source, id) in draft.ProviderIds) identifiers.TryAdd(source, id);
 
         return draft.Metadata with { Identifiers = identifiers.Count > 0 ? identifiers : null };
     }

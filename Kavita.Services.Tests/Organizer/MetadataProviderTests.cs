@@ -105,8 +105,8 @@ public class MetadataProviderTests
         Assert.Equal("9780316556149", m.Isbn);
         Assert.Equal("2017-05-23", m.ReleaseDate);
         Assert.Equal("en", m.Language);
-        Assert.Equal(["action"], m.Genres!);
-        Assert.Equal(["isekai"], m.Tags!);
+        Assert.Equal(["Action"], m.Genres!);
+        Assert.Equal(["Isekai"], m.Tags!);
         Assert.Equal(["shri"], m.Illustrators!);
         Assert.Equal("Living in a gamelike world.", m.Summary);
         Assert.Equal("12975", m.Identifiers!["ranobedb"]);
@@ -185,6 +185,79 @@ public class MetadataProviderTests
         var series = await new AniListProvider().GetSeriesAsync(new MetadataDetailsRequestDto { Provider = "anilist", ProviderId = "104973" });
         Assert.False(series!.PerVolume);
         Assert.Equal("Manhwa · Completed · 9 volumes", series.Note);
+    }
+
+    /// <summary>Trimmed from MangaBaka's real answers for this manhwa (13 December 2026)</summary>
+    private const string MangaBakaSeries = """
+        {"status":200,"data":{"id":9938,"state":"active","canonical_url":"https://mangabaka.org/manhwa/9938/Raeliana",
+          "title":"Why Raeliana Ended Up at the Duke’s Mansion","native_title":"그녀가 공작저로 가야 했던 사정","romanized_title":"Geunyeoga",
+          "cover":{"raw":{"url":"https://images.example/c"}},"authors":["Go-Rae","Milcha"],"artists":["Go-Rae"],
+          "description":"Eunha Park thought...\n\n*Source: Yen Press, Vol. 1*","year":2017,"status":"completed",
+          "content_rating":"safe","type":"manhwa","original_language":"ko","final_volume":"9",
+          "publishers":[{"name":"Kakao","type":"Original","language":"ko"},{"name":"Yen Press","type":"English","language":"en","note":"9 Volumes"}],
+          "genres":["fantasy","romance"],
+          "tags_v2":[{"name":"Fake Engagement","is_spoiler":false,"is_genre":false,"weight":"defining","content_rating":"safe"},
+                     {"name":"Terrorism","is_spoiler":true,"is_genre":false,"weight":"defining","content_rating":"safe"},
+                     {"name":"Romance","is_spoiler":false,"is_genre":true,"weight":"core","content_rating":"safe"},
+                     {"name":"Guns","is_spoiler":false,"is_genre":false,"weight":"incidental","content_rating":"safe"}],
+          "source":{"anilist":{"id":104973},"my_anime_list":{"id":118646},"manga_updates":{"id":"d5ohj6w"},"kitsu":{"id":54519}}}}
+        """;
+
+    private const string MangaBakaWorks = """
+        {"status":200,"pagination":{"next":null},"data":[
+          {"id":"w1p","series_id":9938,"count_type":"main","sequence_string":"1","sequence_numeric":1,"release_date":"2022-06-28",
+           "identifiers":[{"id":"9781975341084","name":"isbn"}],"pages":272,"description":{"desc":"Vol 1 blurb."},
+           "links":[{"type":"publisher","link":"https://yenpress.com/titles/1"}],
+           "collections":[{"medium":"paperback","language":{"iso":"en"},"publisher":{"name":"Yen Press"}}]},
+          {"id":"w1d","series_id":9938,"count_type":"main","sequence_string":"1","sequence_numeric":1,"release_date":"2022-06-28",
+           "identifiers":[{"id":"9781975341091","name":"isbn"}],"pages":272,"description":{"desc":"Vol 1 blurb."},
+           "links":[],"collections":[{"medium":"digital","language":{"iso":"en"},"publisher":{"name":"Yen Press"}}]},
+          {"id":"w2d","series_id":9938,"count_type":"main","sequence_string":"2","sequence_numeric":2,"release_date":"2022-11-22",
+           "identifiers":[{"id":"9781975341114","name":"isbn"}],"pages":272,"description":null,
+           "links":[],"collections":[{"medium":"digital","language":{"iso":"en"},"publisher":{"name":"Yen Press"}}]},
+          {"id":"wfr","series_id":9938,"count_type":"main","sequence_string":"1","sequence_numeric":1,"release_date":"2023-01-01",
+           "identifiers":[],"collections":[{"medium":"paperback","language":{"iso":"fr"},"publisher":{"name":"Kbooks"}}]}]}
+        """;
+
+    [Fact]
+    public async Task MangaBaka_ListsEachVolume_DigitalFirst_AndMapsTheDetails()
+    {
+        using var http = new HttpTest();
+        http.ForCallsTo("*/series/9938").RespondWith(MangaBakaSeries);
+        http.ForCallsTo("*/series/9938/works*").RespondWith(MangaBakaWorks);
+        var provider = new MangaBakaProvider();
+
+        var series = await provider.GetSeriesAsync(new MetadataDetailsRequestDto { Provider = "mangabaka", ProviderId = "9938" });
+
+        Assert.True(series!.PerVolume);
+        Assert.Equal("Why Raeliana Ended Up at the Duke's Mansion", series.Title); // straight apostrophe
+        Assert.Equal(["w1d", "w2d"], series.Books.Select(b => b.ProviderId)); // English only, digital preferred
+        Assert.Equal(["1", "2"], series.Books.Select(b => b.Volume));
+        Assert.Equal("Manhwa · Completed · 9 volumes", series.Note);
+
+        var match = await provider.GetDetailsAsync(new MetadataDetailsRequestDto { Provider = "mangabaka", ProviderId = "w1d" });
+        var m = match!.Metadata;
+        Assert.Equal("1", m.Volume);
+        Assert.Equal("9781975341091", m.Isbn);
+        Assert.Equal("2022-06-28", m.ReleaseDate);
+        Assert.Equal("digital", m.ReleaseFormat);
+        Assert.Equal("Yen Press", m.Publisher);
+        Assert.Equal("Vol 1 blurb.", m.Summary);
+        Assert.Equal(["Go-Rae", "Milcha"], m.Writers!);
+        Assert.Equal(["Go-Rae"], m.Pencillers!);
+        Assert.Equal(["Fantasy", "Romance"], m.Genres!);
+        Assert.Equal(["Fake Engagement"], m.Tags!); // no spoilers, genres or minor tags
+        Assert.Equal(9, m.Count);
+        Assert.Equal("ko", m.OriginalLanguage);
+        Assert.Equal("104973", m.Identifiers!["anilist"]);
+        Assert.Equal("d5ohj6w", m.Identifiers!["mangaupdates"]);
+        Assert.Equal("9938", m.Identifiers!["mangabaka"]);
+        Assert.Equal("w1d", m.Identifiers!["mangabaka-work"]);
+
+        // The series alone: its own summary without the closing source note
+        var seriesOnly = await provider.GetDetailsAsync(new MetadataDetailsRequestDto { Provider = "mangabaka", ProviderId = "9938" });
+        Assert.Equal("Eunha Park thought...", seriesOnly!.Metadata.Summary);
+        Assert.Null(seriesOnly.Metadata.Volume);
     }
 
     [Fact]
