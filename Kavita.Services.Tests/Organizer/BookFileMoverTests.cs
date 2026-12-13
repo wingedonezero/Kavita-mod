@@ -1,0 +1,193 @@
+using System.IO.Abstractions;
+using Kavita.API.Database;
+using Kavita.API.Repositories;
+using Kavita.API.Services.Scanner;
+using Kavita.Database;
+using Kavita.Database.Tests;
+using Kavita.Models.Entities;
+using Kavita.Models.Entities.Progress;
+using Kavita.Services.Organizer;
+using Kavita.Services.Scanner;
+using Kavita.Services.Tests.Helpers;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
+using NSubstitute;
+using Xunit.Abstractions;
+
+namespace Kavita.Services.Tests.Organizer;
+
+/// <summary>
+/// Kavita-mod: the organizer's own moves must keep the series, chapter and file records, and reading progress,
+/// through Kavita's series scan and library scan
+/// </summary>
+public class BookFileMoverTests(ITestOutputHelper output) : AbstractDbTest(output)
+{
+    private const string TestCase = "Flat Series with Specials Folder - Manga.json";
+    private const string SeriesFolder = "My Dress-Up Darling";
+
+    private async Task<(IUnitOfWork UnitOfWork, DataContext Context, ScannerService Scanner, BookFileMover Mover, Library Library)> Setup()
+    {
+        var (unitOfWork, context, _) = await CreateDatabase();
+        var helper = new ScannerHelper(unitOfWork, output);
+        var library = await helper.GenerateScannerData(TestCase);
+        var scanner = helper.CreateServices();
+        await scanner.ScanLibrary(library.Id);
+
+        var directoryService = new DirectoryService(Substitute.For<ILogger<DirectoryService>>(), new FileSystem());
+        var mover = new BookFileMover(Substitute.For<ILogger<BookFileMover>>(), unitOfWork, directoryService,
+            Substitute.For<IFolderWatchService>());
+
+        return (unitOfWork, context, scanner, mover, library);
+    }
+
+    private static async Task<Series> LoadSeries(DataContext context)
+    {
+        context.ChangeTracker.Clear();
+
+        return await context.Series
+            .Include(s => s.Volumes).ThenInclude(v => v.Chapters).ThenInclude(c => c.Files)
+            .AsSplitQuery()
+            .SingleAsync();
+    }
+
+    private static MangaFile Volume1File(Series series) =>
+        series.Volumes.Single(v => v.MinNumber == 1).Chapters.Single().Files.Single();
+
+    private static async Task AddProgress(DataContext context, Series series, MangaFile file)
+    {
+        var chapter = series.Volumes.SelectMany(v => v.Chapters).Single(c => c.Files.Any(f => f.Id == file.Id));
+        var user = await context.AppUser.FirstAsync();
+        context.AppUserProgresses.Add(new AppUserProgress
+        {
+            AppUserId = user.Id, ChapterId = chapter.Id, VolumeId = chapter.VolumeId, SeriesId = series.Id,
+            LibraryId = series.LibraryId, PagesRead = 3,
+        });
+        await context.SaveChangesAsync();
+    }
+
+    [Fact]
+    public async Task MoveFile_KeepsRecordsAndProgress_ThroughSeriesAndLibraryScans()
+    {
+        var (_, context, scanner, mover, library) = await Setup();
+        var series = await LoadSeries(context);
+        var file = Volume1File(series);
+        await AddProgress(context, series, file);
+        var (seriesId, fileId, chapterId) = (series.Id, file.Id, file.ChapterId);
+        var oldPath = file.FilePath;
+
+        var result = await mover.MoveFileAsync(fileId, $"{SeriesFolder}/My Dress-Up Darling Vol. 01.cbz");
+
+        Assert.True(result.Success, result.Error);
+        Assert.False(File.Exists(oldPath));
+        Assert.True(File.Exists(result.NewPath));
+
+        await scanner.ScanSeries(seriesId);
+        await scanner.ScanLibrary(library.Id, forceUpdate: true);
+
+        var after = await LoadSeries(context);
+        var movedFile = Volume1File(after);
+        Assert.Equal(seriesId, after.Id);
+        Assert.Equal(fileId, movedFile.Id);
+        Assert.Equal(chapterId, movedFile.ChapterId);
+        Assert.EndsWith("/My Dress-Up Darling Vol. 01.cbz", movedFile.FilePath);
+        Assert.Single(await context.AppUserProgresses.Where(p => p.ChapterId == chapterId && p.PagesRead == 3).ToListAsync());
+    }
+
+    [Fact]
+    public async Task MoveSeriesFolder_SurvivesScanSeries_WhichOtherwiseDeletesTheSeries()
+    {
+        var (_, context, scanner, mover, library) = await Setup();
+        var series = await LoadSeries(context);
+        var file = Volume1File(series);
+        await AddProgress(context, series, file);
+        var seriesId = series.Id;
+        var fileIds = series.Volumes.SelectMany(v => v.Chapters).SelectMany(c => c.Files).Select(f => f.Id).Order().ToList();
+        var chapterId = file.ChapterId;
+        var root = library.Folders.First().Path;
+
+        var result = await mover.MoveSeriesFolderAsync(seriesId, "My Dress-Up Darling (2018)");
+
+        Assert.True(result.Success, result.Error);
+        Assert.False(Directory.Exists(Path.Join(root, SeriesFolder)));
+        Assert.True(File.Exists(Path.Join(root, "My Dress-Up Darling (2018)", "Specials", "Official Anime Fanbook SP05 (2024) (Digital).cbz")));
+
+        await scanner.ScanSeries(seriesId);
+        await scanner.ScanLibrary(library.Id, forceUpdate: true);
+
+        var after = await LoadSeries(context);
+        Assert.Equal(seriesId, after.Id);
+        Assert.Equal(fileIds, after.Volumes.SelectMany(v => v.Chapters).SelectMany(c => c.Files).Select(f => f.Id).Order().ToList());
+        Assert.All(after.Volumes.SelectMany(v => v.Chapters).SelectMany(c => c.Files),
+            f => Assert.Contains("/My Dress-Up Darling (2018)/", f.FilePath));
+        Assert.Contains("My Dress-Up Darling (2018)", after.FolderPath);
+        Assert.Single(await context.AppUserProgresses.Where(p => p.ChapterId == chapterId).ToListAsync());
+    }
+
+    /// <summary>
+    /// Control: the same rename done outside the organizer. On Kavita 0.9.1.4 Scan Series then deleted the series and
+    /// its progress. Kavita 0.9.2's Scan Series no longer deletes a series whose files it cannot find, and its library
+    /// scan finds the series again by name, so the series and its progress survive. What is still lost is each file's
+    /// own record: the files come back with new ids, so their checksum history starts over. That is what the mover
+    /// still prevents. If the last assertion ever fails, Kavita keeps file records too and the tests above prove less.
+    /// </summary>
+    [Fact]
+    public async Task Control_FolderRenamedOutsideTheOrganizer_FilesGetNewRecords()
+    {
+        var (_, context, scanner, _, library) = await Setup();
+        var series = await LoadSeries(context);
+        await AddProgress(context, series, Volume1File(series));
+        var fileIds = series.Volumes.SelectMany(v => v.Chapters).SelectMany(c => c.Files).Select(f => f.Id).Order().ToList();
+        var root = library.Folders.First().Path;
+
+        Directory.Move(Path.Join(root, SeriesFolder), Path.Join(root, "My Dress-Up Darling (2018)"));
+        await scanner.ScanSeries(series.Id);
+
+        context.ChangeTracker.Clear();
+        Assert.True(await context.Series.AnyAsync(s => s.Id == series.Id));
+
+        await scanner.ScanLibrary(library.Id);
+
+        var after = await LoadSeries(context);
+        var afterIds = after.Volumes.SelectMany(v => v.Chapters).SelectMany(c => c.Files).Select(f => f.Id).Order().ToList();
+        output.WriteLine($"series {series.Id}->{after.Id}; files [{string.Join(",", fileIds)}] -> [{string.Join(",", afterIds)}]; progress {await context.AppUserProgresses.CountAsync()}");
+        Assert.Equal(series.Id, after.Id);
+        Assert.Single(await context.AppUserProgresses.ToListAsync());
+        Assert.NotEqual(fileIds, afterIds);
+    }
+
+    [Fact]
+    public async Task MoveFile_IntoNewFolder_RemovesTheEmptyOldFolder()
+    {
+        var (_, context, _, mover, library) = await Setup();
+        var series = await LoadSeries(context);
+        var special = series.Volumes.SelectMany(v => v.Chapters).SelectMany(c => c.Files)
+            .Single(f => f.FilePath.Contains("/Specials/"));
+        var root = library.Folders.First().Path;
+
+        var result = await mover.MoveFileAsync(special.Id, $"{SeriesFolder}/Extras/Official Anime Fanbook SP05 (2024) (Digital).cbz");
+
+        Assert.True(result.Success, result.Error);
+        Assert.False(Directory.Exists(Path.Join(root, SeriesFolder, "Specials")));
+        Assert.True(Directory.Exists(Path.Join(root, SeriesFolder)));
+    }
+
+    [Theory]
+    [InlineData("My Dress-Up Darling/My Dress-Up Darling v02.cbz", "already exists")]
+    [InlineData("../outside.cbz", "'.' or '..'")]
+    [InlineData("My Dress-Up Darling/Bad: Name.cbz", "not a clean name")]
+    [InlineData("My Dress-Up Darling/Other.epub", "extension")]
+    [InlineData("/absolute/path.cbz", "relative")]
+    public async Task MoveFile_RefusesUnsafeTargets_AndLeavesEverythingAlone(string target, string expectedError)
+    {
+        var (_, context, _, mover, _) = await Setup();
+        var series = await LoadSeries(context);
+        var file = Volume1File(series);
+
+        var result = await mover.MoveFileAsync(file.Id, target);
+
+        Assert.False(result.Success);
+        Assert.Contains(expectedError, result.Error);
+        Assert.True(File.Exists(file.FilePath));
+        Assert.Equal(file.FilePath, Volume1File(await LoadSeries(context)).FilePath);
+    }
+}

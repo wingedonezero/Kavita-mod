@@ -59,3 +59,16 @@ public sealed record BookMetadataWriteResult
     /// </summary>
     public string? BackupPath { get; init; }
 }
+
+/// <summary>
+/// Kavita-mod: what happened when a book or series folder was renamed or moved
+/// </summary>
+public sealed record MoveResult
+{
+    public bool Success { get; init; }
+    public string? Error { get; init; }
+    public string? OldPath { get; init; }
+    public string? NewPath { get; init; }
+
+    public static MoveResult Fail(string error, string? oldPath = null) => new() { Success = false, Error = error, OldPath = oldPath };
+}

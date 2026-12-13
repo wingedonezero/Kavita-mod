@@ -23,6 +23,7 @@ public interface IUnitOfWork
     ISiteThemeRepository SiteThemeRepository { get; }
     IMangaFileRepository MangaFileRepository { get; }
     IFileChecksumRepository FileChecksumRepository { get; } // Kavita-mod
+    IOrganizerRepository OrganizerRepository { get; } // Kavita-mod
     IDeviceRepository DeviceRepository { get; }
     IMediaErrorRepository MediaErrorRepository { get; }
     IScrobbleRepository ScrobbleRepository { get; }
