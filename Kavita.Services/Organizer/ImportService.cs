@@ -4,12 +4,14 @@ using System.Collections.Generic;
 using System.IO;
 using System.IO.Compression;
 using System.Linq;
+using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using Kavita.API.Database;
 using Kavita.API.Services;
 using Kavita.API.Services.Organizer;
 using Kavita.Common.Extensions;
+using Kavita.Models.Entities;
 using Kavita.Models.Entities.Enums;
 using Kavita.Models.Organizer;
 using Kavita.Models.Parser;
@@ -25,7 +27,8 @@ namespace Kavita.Services.Organizer;
 public class ImportService(
     ILogger<ImportService> logger,
     IUnitOfWork unitOfWork,
-    IReadingItemService readingItemService)
+    IReadingItemService readingItemService,
+    IBookNamer bookNamer)
     : IImportService
 {
     public const string BooksFolderKey = "BooksFolder";
@@ -81,12 +84,14 @@ public class ImportService(
         }
 
         var items = new List<ImportItemDto>();
+        var drafts = (await unitOfWork.OrganizerRepository.GetImportDraftPathsAsync(ct)).ToHashSet();
         foreach (var path in FindFiles(settings.ImportFolder))
         {
             ct.ThrowIfCancellationRequested();
             try
             {
-                items.Add(await DescribeAsync(path, settings.ImportFolder, ct));
+                var item = await DescribeAsync(path, settings.ImportFolder, ct);
+                items.Add(item with { HasDraft = drafts.Contains(item.RelativePath) });
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
@@ -107,6 +112,155 @@ public class ImportService(
             ImportFolder = settings.ImportFolder,
             Items = items.OrderBy(i => i.RelativePath, StringComparer.OrdinalIgnoreCase).ToList(),
         };
+    }
+
+    private static readonly JsonSerializerOptions DraftJson = new(JsonSerializerDefaults.Web);
+
+    public async Task<ImportDraftDto> GetDraftAsync(string relativePath, CancellationToken ct = default)
+    {
+        var (importFolder, path) = await ResolveImportFileAsync(relativePath, ct);
+        var saved = await unitOfWork.OrganizerRepository.GetImportDraftAsync(Relative(path, importFolder), ct);
+        if (saved != null)
+        {
+            var draft = JsonSerializer.Deserialize<ImportDraftDto>(saved.DraftJson, DraftJson);
+            if (draft != null) return draft with { RelativePath = saved.RelativePath, Saved = true };
+        }
+
+        return await DraftFromFileAsync(path, importFolder, ct);
+    }
+
+    public async Task<ImportDraftDto> SaveDraftAsync(ImportDraftDto draft, CancellationToken ct = default)
+    {
+        var (importFolder, path) = await ResolveImportFileAsync(draft.RelativePath, ct);
+        var relativePath = Relative(path, importFolder);
+        var toSave = draft with { RelativePath = relativePath, Saved = true };
+        var json = JsonSerializer.Serialize(toSave, DraftJson);
+        var fingerprint = Checksums(new FileInfo(path)).ContentFingerprint;
+
+        var existing = await unitOfWork.OrganizerRepository.GetImportDraftAsync(relativePath, ct);
+        if (existing == null)
+        {
+            unitOfWork.OrganizerRepository.AddImportDraft(new ImportDraft
+            {
+                RelativePath = relativePath, DraftJson = json, ContentFingerprint = fingerprint, UpdatedUtc = DateTime.UtcNow,
+            });
+        }
+        else
+        {
+            existing.DraftJson = json;
+            existing.ContentFingerprint = fingerprint;
+            existing.UpdatedUtc = DateTime.UtcNow;
+        }
+        await unitOfWork.CommitAsync(ct);
+
+        return toSave;
+    }
+
+    public async Task<ImportNamePreviewDto> PreviewNameAsync(ImportDraftDto draft, CancellationToken ct = default)
+    {
+        var (_, path) = await ResolveImportFileAsync(draft.RelativePath, ct);
+        if (draft.LibraryId == null) return new ImportNamePreviewDto { Error = "Choose a library" };
+
+        var library = await unitOfWork.OrganizerRepository.GetLibraryWithFoldersAsync(draft.LibraryId.Value, ct);
+        var libraryFolder = library?.Folders.Select(f => f.Path).FirstOrDefault();
+        if (library == null || libraryFolder == null) return new ImportNamePreviewDto { Error = "The library has no folder" };
+
+        var m = draft.Metadata;
+        var input = new NamingInput
+        {
+            Kind = draft.Kind ?? DefaultKind(library.Type, m),
+            Series = m.Series,
+            Title = m.Title,
+            Volume = m.Volume,
+            Number = m.Number,
+            Year = string.IsNullOrWhiteSpace(m.ReleaseDate) ? null : m.ReleaseDate.Trim()[..Math.Min(4, m.ReleaseDate.Trim().Length)],
+            StartYear = draft.StartYear,
+            Publisher = m.Publisher,
+            Language = m.Language,
+            Edition = draft.Edition,
+            // The real CRC32 is only known once the metadata is written; show where it goes
+            Crc32 = "CRC32",
+            Extension = Path.GetExtension(path),
+        };
+
+        try
+        {
+            var name = bookNamer.Build(input);
+            var target = Path.Join(libraryFolder, name.Folder, name.FileName);
+
+            return new ImportNamePreviewDto
+            {
+                LibraryFolder = Parser.NormalizePath(libraryFolder), Folder = name.Folder, FileName = name.FileName,
+                TargetPath = Parser.NormalizePath(target), TargetExists = File.Exists(target) || Directory.Exists(target),
+            };
+        }
+        catch (ArgumentException ex)
+        {
+            return new ImportNamePreviewDto { LibraryFolder = Parser.NormalizePath(libraryFolder), Error = ex.Message };
+        }
+    }
+
+    /// <summary>
+    /// The kind of book a library holds by default; volume and number decide between volumes and chapters
+    /// </summary>
+    public static BookKind DefaultKind(LibraryType type, BookMetadata metadata) => type switch
+    {
+        LibraryType.Comic or LibraryType.ComicVine => BookKind.Issue,
+        LibraryType.Image => BookKind.Single,
+        LibraryType.Book => string.IsNullOrWhiteSpace(metadata.Series) ? BookKind.Single : BookKind.SeriesBook,
+        _ => string.IsNullOrWhiteSpace(metadata.Volume) && !string.IsNullOrWhiteSpace(metadata.Number)
+            ? BookKind.Chapter
+            : string.IsNullOrWhiteSpace(metadata.Series) ? BookKind.Single : BookKind.Volume,
+    };
+
+    private async Task<ImportDraftDto> DraftFromFileAsync(string path, string importFolder, CancellationToken ct)
+    {
+        var item = await DescribeAsync(path, importFolder, ct);
+        var format = Parser.ParseFormat(path);
+        var comicInfo = format == MangaFormat.Unknown || item.Bytes == 0
+            ? null
+            : readingItemService.ParseFile(path, Path.GetDirectoryName(path)!, importFolder, GuessLibraryType(format, item.FileName), true).Info?.ComicInfo;
+
+        static IList<string>? Split(string? value) => string.IsNullOrWhiteSpace(value)
+            ? null
+            : value.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+
+        return new ImportDraftDto
+        {
+            RelativePath = item.RelativePath,
+            Metadata = new BookMetadata
+            {
+                Title = item.Title,
+                Series = item.Series,
+                Volume = item.Volume,
+                Number = item.Number,
+                Writers = Split(item.Writers),
+                Translators = Split(Blank(comicInfo?.Translator)),
+                Publisher = item.Publisher,
+                Language = item.Language,
+                ReleaseDate = item.Year?.ToString(),
+                Summary = Blank(comicInfo?.Summary),
+                Isbn = item.Isbn,
+                Genres = Split(Blank(comicInfo?.Genre)),
+            },
+            Saved = false,
+        };
+    }
+
+    /// <summary>
+    /// The Import folder and the full path of a file in it, refusing anything outside Import
+    /// </summary>
+    private async Task<(string ImportFolder, string Path)> ResolveImportFileAsync(string relativePath, CancellationToken ct)
+    {
+        var settings = await GetSettingsAsync(ct);
+        if (settings.ImportFolder == null) throw new ArgumentException("Set the Books folder first");
+
+        var full = Path.GetFullPath(Path.Join(settings.ImportFolder, relativePath ?? string.Empty));
+        var root = Path.GetFullPath(settings.ImportFolder).TrimEnd('/') + "/";
+        if (!full.StartsWith(root, StringComparison.Ordinal)) throw new ArgumentException("The path is outside the Import folder");
+        if (!File.Exists(full)) throw new FileNotFoundException("No such file in Import", relativePath);
+
+        return (settings.ImportFolder, full);
     }
 
     /// <summary>

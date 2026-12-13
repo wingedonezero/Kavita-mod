@@ -786,6 +786,32 @@ namespace Kavita.Database.Migrations
                     b.ToTable("ImageFile");
                 });
 
+            modelBuilder.Entity("Kavita.Models.Entities.ImportDraft", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("ContentFingerprint")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("DraftJson")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("RelativePath")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("UpdatedUtc")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("RelativePath")
+                        .IsUnique();
+
+                    b.ToTable("ImportDraft");
+                });
+
             modelBuilder.Entity("Kavita.Models.Entities.Kobo.KoboDeviceProfile", b =>
                 {
                     b.Property<int>("Id")

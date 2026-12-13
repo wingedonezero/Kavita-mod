@@ -15,6 +15,8 @@ import {SideNavCompanionBarComponent} from '../../sidenav/_components/side-nav-c
 import {ResponsiveTableComponent} from '../../shared/_components/responsive-table/responsive-table.component';
 import {LoadingComponent} from '../../shared/loading/loading.component';
 import {BytesPipe} from '../../_pipes/bytes.pipe';
+import {ImportEditModalComponent} from '../import-edit-modal/import-edit-modal.component';
+import {editModal} from '../../_models/modal/modal-options';
 
 /**
  * Kavita-mod: the Import tab. Lists what is waiting in the Import folder and what Kavita makes of it. Read-only.
@@ -64,6 +66,14 @@ export class ImportComponent implements OnInit {
         next: () => this.load(),
         error: err => this.toastr.error(typeof err.error === 'string' ? err.error : 'Could not set the Books folder')
       });
+    });
+  }
+
+  edit(item: ImportItem) {
+    const ref = this.modalService.open(ImportEditModalComponent, editModal());
+    ref.componentInstance.item = item;
+    ref.closed.subscribe((saved: boolean) => {
+      if (saved) this.load();
     });
   }
 

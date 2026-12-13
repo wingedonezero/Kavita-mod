@@ -40,7 +40,10 @@
               <ngx-datatable-column prop="relativePath" [sortable]="true" [draggable]="false" [resizeable]="false" [flexGrow]="3">
                 <ng-template let-column="column" ngx-datatable-header-template>{{t('file-header')}}</ng-template>
                 <ng-template let-item="row" ngx-datatable-cell-template>
-                  <div class="text-break">{{item.relativePath}}</div>
+                  <div class="text-break">
+                    <a href="javascript:void(0)" (click)="edit(item)" [title]="t('edit')">{{item.relativePath}}</a>
+                    @if (item.hasDraft) {<span class="badge bg-success ms-1">{{t('edited')}}</span>}
+                  </div>
                   <div class="small text-muted">
                     <span class="badge me-1" [class.bg-primary]="item.kavitaCanRead" [class.bg-danger]="!item.kavitaCanRead">{{item.extension}}</span>
                     {{item.bytes | bytes}}@if (item.pages) {<span> · {{t('pages', {count: item.pages})}}</span>}
@@ -102,7 +105,10 @@
           <ng-template #cardTemplate let-item let-idx="index">
             <div class="card mb-3">
               <div class="card-body">
-                <h6 class="card-title text-break">{{item.relativePath}}</h6>
+                <h6 class="card-title text-break">
+                  <a href="javascript:void(0)" (click)="edit(item)">{{item.relativePath}}</a>
+                  @if (item.hasDraft) {<span class="badge bg-success ms-1">{{t('edited')}}</span>}
+                </h6>
                 <div class="small text-muted mb-2">
                   <span class="badge me-1" [class.bg-primary]="item.kavitaCanRead" [class.bg-danger]="!item.kavitaCanRead">{{item.extension}}</span>
                   {{item.bytes | bytes}}@if (item.fileCrc32) {<span> · CRC32 {{item.fileCrc32}}</span>}

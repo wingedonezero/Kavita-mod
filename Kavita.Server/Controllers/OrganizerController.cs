@@ -48,6 +48,54 @@ public class OrganizerController(IBookFileMover bookFileMover, IImportService im
     }
 
     /// <summary>
+    /// The saved details for an Import file, or what the file itself says
+    /// </summary>
+    [HttpGet("import/draft")]
+    public async Task<ActionResult<ImportDraftDto>> GetDraft([FromQuery] string path)
+    {
+        try
+        {
+            return Ok(await importService.GetDraftAsync(path, HttpContext.RequestAborted));
+        }
+        catch (System.Exception ex) when (ex is System.ArgumentException or System.IO.FileNotFoundException)
+        {
+            return BadRequest(ex.Message);
+        }
+    }
+
+    /// <summary>
+    /// Saves the details entered for an Import file. Nothing is written to the file.
+    /// </summary>
+    [HttpPost("import/draft")]
+    public async Task<ActionResult<ImportDraftDto>> SaveDraft(ImportDraftDto draft)
+    {
+        try
+        {
+            return Ok(await importService.SaveDraftAsync(draft, HttpContext.RequestAborted));
+        }
+        catch (System.Exception ex) when (ex is System.ArgumentException or System.IO.FileNotFoundException)
+        {
+            return BadRequest(ex.Message);
+        }
+    }
+
+    /// <summary>
+    /// Where the book would go with these details
+    /// </summary>
+    [HttpPost("import/preview-name")]
+    public async Task<ActionResult<ImportNamePreviewDto>> PreviewName(ImportDraftDto draft)
+    {
+        try
+        {
+            return Ok(await importService.PreviewNameAsync(draft, HttpContext.RequestAborted));
+        }
+        catch (System.Exception ex) when (ex is System.ArgumentException or System.IO.FileNotFoundException)
+        {
+            return BadRequest(ex.Message);
+        }
+    }
+
+    /// <summary>
     /// Renames or moves one file inside its library, keeping its records and reading progress
     /// </summary>
     [HttpPost("move-file")]

@@ -23,9 +23,12 @@ public class ImportServiceTests(ITestOutputHelper output) : AbstractDbTest(outpu
         if (Directory.Exists(_books)) Directory.Delete(_books, true);
     }
 
+    private Kavita.API.Database.IUnitOfWork _unitOfWork = null!;
+
     private async Task<ImportService> CreateService()
     {
         var (unitOfWork, _, _) = await CreateDatabase();
+        _unitOfWork = unitOfWork;
         var directoryService = new DirectoryService(Substitute.For<ILogger<DirectoryService>>(), new FileSystem());
         var archiveService = new ArchiveService(Substitute.For<ILogger<ArchiveService>>(), directoryService,
             Substitute.For<IMediaErrorService>());
@@ -34,7 +37,8 @@ public class ImportServiceTests(ITestOutputHelper output) : AbstractDbTest(outpu
         var readingItemService = new ReadingItemService(archiveService, bookService, directoryService,
             Substitute.For<ILogger<ReadingItemService>>());
 
-        return new ImportService(Substitute.For<ILogger<ImportService>>(), unitOfWork, readingItemService);
+        return new ImportService(Substitute.For<ILogger<ImportService>>(), unitOfWork, readingItemService,
+            new Kavita.Services.Organizer.Naming.BookNamer());
     }
 
     private static void MakeCbz(string path)
@@ -105,5 +109,44 @@ public class ImportServiceTests(ITestOutputHelper output) : AbstractDbTest(outpu
         Assert.False(byName["book.mobi"].KavitaCanRead);
         Assert.Contains(byName["book.mobi"].Warnings, w => w.Contains("cannot open .mobi"));
         Assert.Contains(byName["empty.epub"].Warnings, w => w.Contains("empty"));
+    }
+
+    [Fact]
+    public async Task Draft_StartsFromTheFile_IsSaved_AndGivesANamePreview()
+    {
+        var service = await CreateService();
+        Directory.CreateDirectory(_books);
+        await service.SetBooksFolderAsync(_books);
+        MakeCbz(Path.Combine(_books, "Import", "Captain China v01.cbz"));
+        var comics = Path.Combine(_books, "Comics");
+        Directory.CreateDirectory(comics);
+        var library = new Kavita.Models.Builders.LibraryBuilder("Comics", Kavita.Models.Entities.Enums.LibraryType.ComicVine)
+            .WithFolders([new Kavita.Models.Entities.FolderPath { Path = comics }]).Build();
+        _unitOfWork.LibraryRepository.Add(library);
+        await _unitOfWork.CommitAsync();
+
+        var fromFile = await service.GetDraftAsync("Captain China v01.cbz");
+        Assert.False(fromFile.Saved);
+        Assert.Equal("Captain China", fromFile.Metadata.Series);
+
+        await service.SaveDraftAsync(fromFile with
+        {
+            Metadata = fromFile.Metadata with { Volume = null, Number = "1", Publisher = "Avon", ReleaseDate = "1950" },
+            LibraryId = library.Id,
+            StartYear = "1950",
+        });
+        var saved = await service.GetDraftAsync("Captain China v01.cbz");
+        Assert.True(saved.Saved);
+        Assert.Equal("Avon", saved.Metadata.Publisher);
+        Assert.True((await service.ListImportAsync()).Items.Single().HasDraft);
+
+        var preview = await service.PreviewNameAsync(saved);
+        Assert.Null(preview.Error);
+        Assert.Equal("Captain China (1950)", preview.Folder);
+        Assert.Equal("Captain China (1950) #001 - (Avon) (1950) (CRC32).cbz", preview.FileName);
+        Assert.False(preview.TargetExists);
+
+        await Assert.ThrowsAsync<ArgumentException>(() => service.GetDraftAsync("../outside.cbz"));
+        Assert.Equal("Choose a library", (await service.PreviewNameAsync(saved with { LibraryId = null })).Error);
     }
 }

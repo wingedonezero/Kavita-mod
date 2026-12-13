@@ -65,6 +65,9 @@ public sealed record ImportItemDto
     public string? FileCrc32 { get; init; }
     public string? ContentFingerprint { get; init; }
 
+    /// <summary>True when details have been entered and saved for this file</summary>
+    public bool HasDraft { get; init; }
+
     /// <summary>Books and series already in the libraries that this file matches</summary>
     public IList<ImportLibraryMatchDto> Matches { get; init; } = [];
     /// <summary>Things to look at before importing, in plain words</summary>
@@ -85,4 +88,39 @@ public sealed record ImportLibraryMatchDto
     public int LibraryId { get; init; }
     public string LibraryName { get; init; } = string.Empty;
     public string? FilePath { get; init; }
+}
+
+/// <summary>
+/// Kavita-mod: the details entered for one Import file, kept until Apply
+/// </summary>
+public sealed record ImportDraftDto
+{
+    /// <summary>Path relative to the Import folder</summary>
+    public required string RelativePath { get; init; }
+    public BookMetadata Metadata { get; init; } = new();
+    /// <summary>The library the book will go into</summary>
+    public int? LibraryId { get; init; }
+    public BookKind? Kind { get; init; }
+    /// <summary>Year the series began, for its folder name</summary>
+    public string? StartYear { get; init; }
+    /// <summary>Edition label, only for editions other than the original</summary>
+    public string? Edition { get; init; }
+    /// <summary>True when this draft has been saved; false when it is only what the file itself says</summary>
+    public bool Saved { get; init; }
+}
+
+/// <summary>
+/// Kavita-mod: where a book would go with its current draft
+/// </summary>
+public sealed record ImportNamePreviewDto
+{
+    public string? LibraryFolder { get; init; }
+    public string? Folder { get; init; }
+    public string? FileName { get; init; }
+    /// <summary>The full path the book would get</summary>
+    public string? TargetPath { get; init; }
+    /// <summary>True when something already exists at that path</summary>
+    public bool TargetExists { get; init; }
+    /// <summary>Why no name could be made, e.g. a missing series or volume number</summary>
+    public string? Error { get; init; }
 }
