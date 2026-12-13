@@ -286,13 +286,8 @@ public class ProcessSeries(
             return ProcessSeriesResult.UpdateFailed;
         }
 
-        if (seriesAdded && library.AllowMetadataMatching)
-        {
-            // I think we can spawn this in a background job? Do we need to enqueue on a specific queue?
-            // All changes to series after this should be page count etc
-            await externalMetadataService.TryMatchAndLoadMetadataForSeries(series.Id, series.Library.Type,
-                MetadataFetchTrigger.SeriesAdded);
-        }
+        // Kavita-mod: no automatic Kavita+ matching when a series is added. Books arrive through Import with their
+        // details already matched or entered, using the organizer's own providers.
 
         await eventHub.SendMessageAsync(MessageFactory.ScanSeries,
             MessageFactory.ScanSeriesEvent(series.LibraryId, series.Id, series.Name), false);

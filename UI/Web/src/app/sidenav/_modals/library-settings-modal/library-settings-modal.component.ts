@@ -191,7 +191,7 @@ export class LibrarySettingsModalComponent implements OnInit {
 
   formModel = signal<FormModel>({
     id: 0,
-    allowMetadataMatching: true,
+    allowMetadataMatching: false, // Kavita-mod: Kavita+ matching off
     allowScrobbling: true,
     collapseSeriesRelationships: false,
     defaultLanguage: "",
