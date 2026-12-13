@@ -2,7 +2,7 @@ import {HttpClient} from '@angular/common/http';
 import {inject, Injectable} from '@angular/core';
 import {environment} from '../../environments/environment';
 import {
-  ImportApplyBatchItem, ImportApplyResult, ImportDraft, ImportListing, ImportNamePreview, MetadataCandidate, MetadataMatch,
+  ImportApplyBatchItem, ImportApplyResult, ImportDraft, ImportListing, LibraryBook, ImportNamePreview, MetadataCandidate, MetadataMatch,
   MetadataProvider, MetadataSeries, OrganizerSettings
 } from '../_models/organizer/import';
 
@@ -37,7 +37,18 @@ export class OrganizerService {
   }
 
   previewName(draft: ImportDraft) {
+    if (draft.fileId) return this.http.post<ImportNamePreview>(this.baseUrl + 'organizer/library-book/preview-name', draft);
     return this.http.post<ImportNamePreview>(this.baseUrl + 'organizer/import/preview-name', draft);
+  }
+
+  /** A book already in a library, with its details */
+  getLibraryBook(fileId: number) {
+    return this.http.get<LibraryBook>(this.baseUrl + 'organizer/library-book', {params: {fileId}});
+  }
+
+  /** Writes a library book's details into its file and record, renaming it if its name changes */
+  saveLibraryBook(draft: ImportDraft) {
+    return this.http.post<ImportApplyResult>(this.baseUrl + 'organizer/library-book', draft);
   }
 
   apply(relativePath: string, confirmed = false) {

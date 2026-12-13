@@ -179,6 +179,112 @@ public class ImportApplyServiceTests(ITestOutputHelper output) : AbstractDbTest(
         Assert.Contains("https://comicvine.gamespot.com/issue/4000-123/", info.Web);
     }
 
+    private LibraryBookService LibraryBooks() => new(Substitute.For<ILogger<LibraryBookService>>(), _unitOfWork, _import,
+        new BookMetadataWriter(Substitute.For<ILogger<BookMetadataWriter>>()),
+        new BookFileMover(Substitute.For<ILogger<BookFileMover>>(), _unitOfWork,
+            new DirectoryService(Substitute.For<ILogger<DirectoryService>>(), new FileSystem()), Substitute.For<IFolderWatchService>(), _records),
+        Substitute.For<IFolderWatchService>(), _scheduler, _records);
+
+    /// <summary>Puts a file into the Comics library as Kavita's scan would, as one chapter of a series</summary>
+    private async Task<(Series Series, MangaFile File)> AddToLibrary(string path, string seriesName)
+    {
+        var file = new MangaFileBuilder(Kavita.Services.Scanner.Parser.NormalizePath(path), MangaFormat.Archive).Build();
+        var series = new SeriesBuilder(seriesName)
+            .WithVolume(new VolumeBuilder("0").WithChapter(new ChapterBuilder("1").WithFile(file).Build()).Build()).Build();
+        series.FolderPath = Kavita.Services.Scanner.Parser.NormalizePath(Path.GetDirectoryName(path)!);
+        _comics.Series = [series];
+        _unitOfWork.LibraryRepository.Update(_comics);
+        await _unitOfWork.CommitAsync();
+
+        return (series, file);
+    }
+
+    [Fact]
+    public async Task LibraryBook_Edited_IsWrittenRenamedAndKeepsItsFileRecord()
+    {
+        var service = await Setup();
+        MakeCbz("a.cbz");
+        await SaveDraft("a.cbz");
+        var filed = await service.ApplyAsync(new ImportApplyRequestDto { RelativePath = "a.cbz" });
+        Assert.True(filed.Success, filed.Error);
+        var (series, file) = await AddToLibrary(filed.TargetPath!, "Captain China");
+        var books = LibraryBooks();
+
+        var book = await books.GetAsync(file.Id);
+        Assert.True(book.HasRecord);
+        Assert.True(book.CanHoldMetadata);
+        Assert.Equal(file.Id, book.Draft.FileId);
+        Assert.Equal("Captain China", book.Draft.Metadata.Series);
+        Assert.Equal("1950", book.Draft.StartYear);
+
+        var result = await books.SaveAsync(book.Draft with
+        {
+            Metadata = book.Draft.Metadata with { Number = "2", Title = "The Jade Idol" },
+        });
+
+        Assert.True(result.Success, result.Error);
+        Assert.True(result.MetadataWritten);
+        Assert.NotEqual(filed.TargetPath, result.TargetPath);
+        Assert.False(File.Exists(filed.TargetPath));
+        Assert.True(File.Exists(result.TargetPath));
+        Assert.Contains("#002", Path.GetFileName(result.TargetPath!));
+        Assert.Equal("2", _archive.GetComicInfo(result.TargetPath!)!.Number);
+
+        // Kavita's file keeps its id at the new path; the record follows it and holds the new details
+        var moved = await _unitOfWork.OrganizerRepository.GetSeriesWithFilesAsync(series.Id);
+        Assert.Equal(result.TargetPath, moved!.Volumes.Single().Chapters.Single().Files.Single(f => f.Id == file.Id).FilePath);
+        // Kavita 0.9.2's scanner is told to read the file again (see ScanMarks)
+        Assert.Equal(DateTime.UnixEpoch, moved.Volumes.Single().Chapters.Single().Files.Single(f => f.Id == file.Id).FileLastWriteTimeUtc);
+        var record = await _unitOfWork.OrganizerRepository.GetBookRecordByPathAsync(result.TargetPath!);
+        Assert.NotNull(record);
+        Assert.Equal(file.Id, record.MangaFileId);
+        Assert.Contains("The Jade Idol", record.DetailsJson);
+        Assert.Null(await _unitOfWork.OrganizerRepository.GetBookRecordByPathAsync(filed.TargetPath!));
+        await _scheduler.Received().EnqueueScanSeries(_comics.Id, series.Id, true);
+    }
+
+    [Fact]
+    public async Task LibraryBook_WithoutARecord_StartsFromTheFileAndGetsOne()
+    {
+        var service = await Setup();
+        var path = Path.Combine(_books, "Comics", "Old Series", "old name.cbz");
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        MakeCbz("x.cbz");
+        File.Move(Import("x.cbz"), path);
+        var (_, file) = await AddToLibrary(path, "Old Series");
+        var books = LibraryBooks();
+
+        var book = await books.GetAsync(file.Id);
+        Assert.False(book.HasRecord);
+        Assert.Equal("Old Series", book.Draft.Metadata.Series); // the series Kavita put it in
+
+        var result = await books.SaveAsync(book.Draft with { Metadata = book.Draft.Metadata with { Number = "1", ReleaseDate = "1950" } });
+
+        Assert.True(result.Success, result.Error);
+        Assert.Equal("Old Series", _archive.GetComicInfo(result.TargetPath!)!.Series);
+        var record = await _unitOfWork.OrganizerRepository.GetBookRecordByPathAsync(result.TargetPath!);
+        Assert.Equal(file.Id, record!.MangaFileId);
+    }
+
+    [Fact]
+    public async Task LibraryBook_ThatCannotBeNamed_IsLeftUntouched()
+    {
+        await Setup();
+        var path = Path.Combine(_books, "Comics", "Old Series", "old name.cbz");
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        MakeCbz("x.cbz");
+        File.Move(Import("x.cbz"), path);
+        var before = File.ReadAllBytes(path);
+        var (_, file) = await AddToLibrary(path, "Old Series");
+        var books = LibraryBooks();
+        var book = await books.GetAsync(file.Id);
+
+        var result = await books.SaveAsync(book.Draft with { Metadata = book.Draft.Metadata with { Series = null, Title = null } });
+
+        Assert.False(result.Success);
+        Assert.Equal(before, File.ReadAllBytes(path));
+    }
+
     [Fact]
     public async Task BookThatComesBack_IsKnown_AndFiledAgainFromItsRecord()
     {

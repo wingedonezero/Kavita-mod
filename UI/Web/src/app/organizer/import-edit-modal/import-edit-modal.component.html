@@ -11,11 +11,20 @@
     (save)="save()">
 
     <ng-template #title>
-      {{t('title')}} <span class="text-muted small text-break">{{item.relativePath}}</span>
+      {{t(isLibraryBook ? 'title-library' : 'title')}} <span class="text-muted small text-break">{{fileLabel}}</span>
     </ng-template>
 
     <!-- Details: what goes into the book -->
     <ng-template [appEditTab]="Tabs.General">
+      @if (libraryBook(); as book) {
+        <div class="alert alert-info small py-2">
+          {{t(book.canHoldMetadata ? 'library-save-help' : 'library-save-help-record', {library: book.libraryName})}}
+          @if (!book.hasRecord) { {{t('library-no-record')}} }
+        </div>
+      }
+      @if (saving()) {
+        <div class="alert alert-secondary small py-2">{{t('library-saving')}}</div>
+      }
       @if (!loading()) {
         <div class="row">
           <div class="col-md-12 mb-3">
@@ -282,6 +291,7 @@
 
     <!-- The file itself -->
     <ng-template [appEditTab]="Tabs.Info">
+      @if (item; as item) {
       <div class="mb-2"><strong>{{t('file-label')}}</strong> <span class="text-break">{{item.relativePath}}</span></div>
       <div class="mb-2 small text-muted">{{item.extension}} · {{item.bytes | bytes}}@if (item.fileCrc32) {<span> · CRC32 {{item.fileCrc32}}</span>}</div>
       @if (item.contentFingerprint) {
@@ -292,6 +302,14 @@
       }
       @for (warning of item.warnings; track warning) {
         <div class="small text-warning"><i class="fa-solid fa-triangle-exclamation me-1" aria-hidden="true"></i>{{warning}}</div>
+      }
+      }
+      @if (libraryBook(); as book) {
+        <div class="mb-2"><strong>{{t('file-label')}}</strong> <span class="text-break">{{book.filePath}}</span></div>
+        <div class="mb-2 small text-muted">{{book.libraryName}} · {{book.seriesName}} · {{book.bytes | bytes}}@if (book.fileCrc32) {<span> · CRC32 {{book.fileCrc32}}</span>}</div>
+        @if (book.contentFingerprint) {
+          <div class="mb-3 small text-muted text-break">{{t('fingerprint-label')}} {{book.contentFingerprint}}</div>
+        }
       }
     </ng-template>
   </app-edit-modal-shell>

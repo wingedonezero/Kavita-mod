@@ -181,7 +181,7 @@ public class ImportService(
         return records.OrderByDescending(r => r.UpdatedUtc).FirstOrDefault();
     }
 
-    private static ImportDraftDto DraftFromRecord(BookRecord record, string relativePath)
+    internal static ImportDraftDto DraftFromRecord(BookRecord record, string relativePath)
     {
         var details = JsonSerializer.Deserialize<BookMetadata>(record.DetailsJson, BookRecordJson.Options) ?? new BookMetadata();
         var sources = record.SourcesJson == null
@@ -345,7 +345,7 @@ public class ImportService(
             : string.IsNullOrWhiteSpace(metadata.Series) ? BookKind.Single : BookKind.Volume,
     };
 
-    private async Task<ImportDraftDto> DraftFromFileAsync(string path, string importFolder, CancellationToken ct)
+    public async Task<ImportDraftDto> DraftFromFileAsync(string path, string importFolder, CancellationToken ct = default)
     {
         var item = await DescribeAsync(path, importFolder, ct);
         var format = Parser.ParseFormat(path);

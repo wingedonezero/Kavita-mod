@@ -196,8 +196,9 @@ public class BookFileMover(
         file.FilePath = Parser.NormalizePath(path);
         file.FileName = Parser.RemoveExtensionIfSupported(path);
         file.Extension = Path.GetExtension(path).ToLowerInvariant();
-        // A move does not change the file's own write time, so FileLastWriteTimeUtc (how the 0.9.2 scanner tells an
-        // unchanged file) is left as it is: a file that was written to before the move is still read again
+        // MangaFile.UpdateLastModified is gone in Kavita 0.9.2. Its scanner would keep a moved file as it is, since the
+        // size and write time still match; the next scan must read it at its new place, as the earlier scanner did
+        ScanMarks.ReadAgain(file);
     }
 
     /// <summary>

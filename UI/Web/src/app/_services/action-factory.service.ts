@@ -868,6 +868,17 @@ export class ActionFactoryService {
         requiredRoles: [],
         children: [],
       },
+      {
+        action: Action.OrganizerDetails,
+        title: 'organizer-details',
+        description: 'organizer-details-tooltip',
+
+        callback: this.dummyCallback,
+        shouldRender: this.dummyShouldRender,
+
+        requiredRoles: [Role.Admin],
+        children: [],
+      },
     ];
 
     this.chapterActions = [
@@ -1018,6 +1029,17 @@ export class ActionFactoryService {
         shouldRender: this.dummyShouldRender,
 
         requiredRoles: [],
+        children: [],
+      },
+      {
+        action: Action.OrganizerDetails,
+        title: 'organizer-details',
+        description: 'organizer-details-tooltip',
+
+        callback: this.dummyCallback,
+        shouldRender: this.dummyShouldRender,
+
+        requiredRoles: [Role.Admin],
         children: [],
       },
     ];

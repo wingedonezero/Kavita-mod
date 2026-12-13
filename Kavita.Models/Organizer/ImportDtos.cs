@@ -141,6 +141,29 @@ public sealed record ImportDraftDto
     public bool Saved { get; init; }
     /// <summary>True when the draft comes from the organizer's record of a book that has come back: it can be applied as it is</summary>
     public bool FromRecord { get; init; }
+    /// <summary>Set when the draft is for a book already in a library (its file id) rather than one in Import</summary>
+    public int? FileId { get; init; }
+}
+
+/// <summary>
+/// Kavita-mod: a book already in a library, opened in the organizer's editor
+/// </summary>
+public sealed record LibraryBookDto
+{
+    /// <summary>Its details: the organizer's record when there is one, otherwise what the file says</summary>
+    public required ImportDraftDto Draft { get; init; }
+    public required string FilePath { get; init; }
+    public int SeriesId { get; init; }
+    public string SeriesName { get; init; } = string.Empty;
+    public int LibraryId { get; init; }
+    public string LibraryName { get; init; } = string.Empty;
+    public long Bytes { get; init; }
+    public string? FileCrc32 { get; init; }
+    public string? ContentFingerprint { get; init; }
+    /// <summary>True when the organizer has a record of this book</summary>
+    public bool HasRecord { get; init; }
+    /// <summary>False for formats whose details are kept only in the record (e.g. PDF, CBR)</summary>
+    public bool CanHoldMetadata { get; init; }
 }
 
 /// <summary>

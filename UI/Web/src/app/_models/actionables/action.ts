@@ -126,4 +126,8 @@ export enum Action {
   Navigate = 38,
   AddToDashboard = 39,
   AddToSideNav = 40,
+  /**
+   * Kavita-mod: open the organizer's editor for a book already in a library
+   */
+  OrganizerDetails = 41,
 }

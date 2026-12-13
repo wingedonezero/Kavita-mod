@@ -155,6 +155,32 @@ public class BookFileMoverTests(ITestOutputHelper output) : AbstractDbTest(outpu
         Assert.NotEqual(fileIds, afterIds);
     }
 
+    /// <summary>
+    /// Kavita 0.9.2's ordinary scan keeps a file whose size and write time match the database, without reading it.
+    /// A file the organizer renamed must still be read at its new name, as the earlier scanner did: here its new name
+    /// puts it in another volume. (Renamed outside the mark, 0.9.2 leaves it in volume 1.)
+    /// </summary>
+    [Fact]
+    public async Task MoveFile_IsReadAgainByAnOrdinaryScan()
+    {
+        var (_, context, scanner, mover, library) = await Setup();
+        var series = await LoadSeries(context);
+        var file = Volume1File(series);
+        await Task.Delay(1100); // 0.9.2 only trusts a file written in an earlier second than the last scan
+
+        var result = await mover.MoveFileAsync(file.Id, $"{SeriesFolder}/My Dress-Up Darling v09.cbz");
+        Assert.True(result.Success, result.Error);
+
+        await scanner.ScanLibrary(library.Id);
+
+        var after = await LoadSeries(context);
+        Assert.Equal(series.Id, after.Id);
+        Assert.DoesNotContain(after.Volumes, v => v.MinNumber == 1);
+        var moved = after.Volumes.Single(v => v.MinNumber == 9).Chapters.Single().Files.Single();
+        Assert.EndsWith("/My Dress-Up Darling v09.cbz", moved.FilePath);
+        Assert.NotEqual(DateTime.UnixEpoch, moved.FileLastWriteTimeUtc);
+    }
+
     [Fact]
     public async Task MoveFile_IntoNewFolder_RemovesTheEmptyOldFolder()
     {

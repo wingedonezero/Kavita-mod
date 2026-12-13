@@ -12,9 +12,52 @@ namespace Kavita.Server.Controllers;
 /// </summary>
 [Authorize(Policy = PolicyGroups.AdminPolicy)]
 public class OrganizerController(IBookFileMover bookFileMover, IImportService importService, IImportApplyService importApplyService,
-    IMetadataMatchService metadataMatchService)
+    IMetadataMatchService metadataMatchService, ILibraryBookService libraryBookService)
     : BaseApiController
 {
+    /// <summary>
+    /// A book already in a library, with its details for the editor
+    /// </summary>
+    [HttpGet("library-book")]
+    public async Task<ActionResult<LibraryBookDto>> GetLibraryBook([FromQuery] int fileId)
+    {
+        try
+        {
+            return Ok(await libraryBookService.GetAsync(fileId, HttpContext.RequestAborted));
+        }
+        catch (System.IO.FileNotFoundException ex)
+        {
+            return BadRequest(ex.Message);
+        }
+    }
+
+    /// <summary>
+    /// The name a book already in a library would get with these details
+    /// </summary>
+    [HttpPost("library-book/preview-name")]
+    public async Task<ActionResult<ImportNamePreviewDto>> PreviewLibraryBookName(ImportDraftDto draft)
+    {
+        try
+        {
+            return Ok(await libraryBookService.PreviewNameAsync(draft, HttpContext.RequestAborted));
+        }
+        catch (System.IO.FileNotFoundException ex)
+        {
+            return BadRequest(ex.Message);
+        }
+    }
+
+    /// <summary>
+    /// Saves a library book's details: into the file where the format allows, and into its record; renames it if needed
+    /// </summary>
+    [HttpPost("library-book")]
+    public async Task<ActionResult<ImportApplyResultDto>> SaveLibraryBook(ImportDraftDto draft)
+    {
+        var result = await libraryBookService.SaveAsync(draft, HttpContext.RequestAborted);
+
+        return result.Success ? Ok(result) : BadRequest(result);
+    }
+
     /// <summary>
     /// The metadata providers that can be searched
     /// </summary>
