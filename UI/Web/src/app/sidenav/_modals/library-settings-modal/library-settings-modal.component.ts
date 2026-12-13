@@ -128,7 +128,7 @@ export class LibrarySettingsModalComponent implements OnInit {
     manageCollections: new FormControl<boolean>(false, { nonNullable: true, validators: [] }),
     manageReadingLists: new FormControl<boolean>(false, { nonNullable: true, validators: [] }),
     allowScrobbling: new FormControl<boolean>(true, { nonNullable: true, validators: [] }),
-    allowMetadataMatching: new FormControl<boolean>(true, { nonNullable: true, validators: [] }),
+    allowMetadataMatching: new FormControl<boolean>(false, { nonNullable: true, validators: [] }), // Kavita-mod: Kavita+ matching off
     collapseSeriesRelationships: new FormControl<boolean>(false, { nonNullable: true, validators: [] }),
     enableMetadata: new FormControl<boolean>(true, { nonNullable: true, validators: [] }), // required validator doesn't check value, just if true
     removePrefixForSortName: new FormControl<boolean>(false, { nonNullable: true, validators: [] }),
@@ -290,7 +290,7 @@ export class LibrarySettingsModalComponent implements OnInit {
           this.libraryForm.get('allowScrobbling')?.enable();
         }
 
-        this.libraryForm.get('allowMetadataMatching')?.setValue(true);
+        this.libraryForm.get('allowMetadataMatching')?.setValue(false); // Kavita-mod
 
         this.cdRef.markForCheck();
       }),

@@ -694,17 +694,7 @@ export class ActionFactoryService {
           },
         ],
       },
-      {
-        action: Action.Match,
-        title: 'match',
-        description: 'match-tooltip',
-
-        callback: this.dummyCallback,
-        shouldRender: this.dummyShouldRender,
-
-        requiredRoles: [Role.Admin],
-        children: [],
-      },
+      // Kavita-mod: the Kavita+ Match action is removed; matching is done in the organizer's Import editor
       {
         action: Action.Download,
         title: 'download',
