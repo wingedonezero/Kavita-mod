@@ -1,47 +1,67 @@
-#This Dockerfile creates a build for all architectures
+# Kavita-mod image.
+#
+# The final stage is a copy of linuxserver.io's Kavita image
+# (https://github.com/linuxserver/docker-kavita, GPL-3.0): same base, same packages,
+# same /config layout, PUID/PGID handling and s6 start-up scripts (docker/root).
+# The only difference is that Kavita is built from this repository instead of
+# downloading upstream's release package. The two build stages follow upstream's
+# own build.sh / monorepo-build.sh.
 
-#Image that copies in the files and passes them to the main image
-FROM ubuntu:noble AS copytask
+# ---- Web interface ----
+FROM node:24-bookworm AS ui
+WORKDIR /src/UI/Web
+COPY UI/Web/package.json UI/Web/package-lock.json ./
+RUN npm ci --legacy-peer-deps
+COPY UI/Web/ ./
+RUN npm run prod
 
-ARG TARGETPLATFORM
+# ---- Server ----
+FROM mcr.microsoft.com/dotnet/sdk:10.0 AS server
+ENV DOTNET_CLI_TELEMETRY_OPTOUT=1 \
+    DOTNET_NOLOGO=1
+WORKDIR /src
+COPY . .
+RUN dotnet publish Kavita.Server/Kavita.Server.csproj \
+      -c Release --self-contained --runtime linux-x64 -o /out/Kavita
+COPY --from=ui /src/UI/Web/dist/browser/ /out/Kavita/wwwroot/
+RUN rm -rf /out/Kavita/BuildHost-net472 /out/Kavita/BuildHost-netcore /out/Kavita/config/cache-long && \
+    mv /out/Kavita/Kavita.Server /out/Kavita/Kavita && \
+    mkdir -p /out/Kavita/config && \
+    cp Kavita.Server/config/appsettings.json /out/Kavita/config/appsettings-init.json && \
+    cp INSTALL.txt /out/Kavita/README.txt && \
+    cp LICENSE /out/Kavita/LICENSE.txt
 
-#Move the output files to where they need to be
-RUN mkdir /files
-COPY _output/*.tar.gz /files/
-COPY UI/Web/dist/browser /files/wwwroot
-COPY copy_runtime.sh /copy_runtime.sh
+# ---- Runtime (linuxserver.io layout) ----
+FROM ghcr.io/linuxserver/baseimage-ubuntu:resolute
 
-RUN chmod +x /copy_runtime.sh
-RUN /copy_runtime.sh
-RUN chmod +x /Kavita/Kavita
+ARG BUILD_DATE
+ARG VERSION
+LABEL build_version="Kavita-mod version:- ${VERSION} Build-date:- ${BUILD_DATE}"
+LABEL org.opencontainers.image.title="Kavita-mod" \
+      org.opencontainers.image.licenses="GPL-3.0-only"
 
-#Production image
-FROM ubuntu:noble
+ENV HOME="/config"
 
-COPY --from=copytask /Kavita /kavita
-COPY --from=copytask /files/wwwroot /kavita/wwwroot
-COPY Kavita.Server/config/appsettings.json /tmp/config/appsettings.json
+RUN \
+  apt-get update && \
+  apt-get install -y \
+    libjemalloc2 \
+    libicu78 && \
+  echo "**** clean up ****" && \
+  rm -rf \
+    /tmp/* \
+    /var/lib/apt/lists/* \
+    /var/tmp/*
 
-#Installs program dependencies
-ENV DEBIAN_FRONTEND=noninteractive
+COPY --from=server /out/Kavita /app/kavita
 
-RUN apt-get update \
-  && apt-get install -y libicu-dev libgdiplus curl tzdata libjemalloc2 \
-  && rm -rf /var/lib/apt/lists/*
+RUN \
+  chmod +x /app/kavita/Kavita && \
+  cp /app/kavita/config/appsettings-init.json /defaults/ && \
+  rm -rf /app/kavita/config && \
+  ln -s /config /app/kavita/config && \
+  printf "Kavita-mod version: ${VERSION}\nBuild-date: ${BUILD_DATE}" > /build_version
 
-COPY entrypoint.sh /entrypoint.sh
-RUN chmod +x /entrypoint.sh
+COPY docker/root/ /
 
 EXPOSE 5000
-
-WORKDIR /kavita
-
-HEALTHCHECK --interval=30s --timeout=15s --start-period=30s --retries=3 CMD curl -fsS http://localhost:5000/api/health || exit 1
-
-# Enable detection of running in a container
-ENV DOTNET_RUNNING_IN_CONTAINER=true
-# Set the time zone
-ENV TZ=UTC
-
-ENTRYPOINT [ "/bin/bash" ]
-CMD ["/entrypoint.sh"]
