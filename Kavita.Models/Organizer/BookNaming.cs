@@ -6,7 +6,7 @@ namespace Kavita.Models.Organizer;
 /// </summary>
 public enum BookKind
 {
-    /// <summary>A volume of a series (light novels, manga volumes, novel series): Vol. 01</summary>
+    /// <summary>A numbered volume of a series (light novels, manga volumes): Vol. 01</summary>
     Volume = 0,
     /// <summary>A chapter, with or without a volume (manhwa, manga chapters): Ch. 001</summary>
     Chapter = 1,
@@ -14,6 +14,12 @@ public enum BookKind
     Issue = 2,
     /// <summary>A book with no number</summary>
     Single = 3,
+    /// <summary>
+    /// A novel in a series that is known by its own title (The Lord of the Rings, The Witcher). Named like a
+    /// single book, without a number, inside its series folder; the order comes from the series position written
+    /// into its metadata.
+    /// </summary>
+    SeriesBook = 4,
 }
 
 /// <summary>
@@ -52,6 +58,7 @@ public sealed record NamingPatterns
     public string Chapter { get; init; } = Defaults.Chapter;
     public string Issue { get; init; } = Defaults.Issue;
     public string Single { get; init; } = Defaults.Single;
+    public string SeriesBook { get; init; } = Defaults.SeriesBook;
 
     /// <summary>
     /// The patterns agreed in the plan. A part inside &lt; &gt; disappears when any token in it is empty.
@@ -64,6 +71,7 @@ public sealed record NamingPatterns
         public const string Chapter = "{Series}< Vol. {Volume:00}> Ch. {Number:000}< [{Edition}]> -< ({Publisher})>< ({Year})>< ({Crc32})>";
         public const string Issue = "{Series}< ({StartYear})> #{Number:000}< [{Edition}]> -< ({Publisher})>< ({Year})>< ({Crc32})>";
         public const string Single = "{Title}< ({Year})>< [{Edition}]> -< ({Publisher})>< ({Crc32})>";
+        public const string SeriesBook = Single;
     }
 }
 

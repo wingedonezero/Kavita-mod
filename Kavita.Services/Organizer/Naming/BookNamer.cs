@@ -22,6 +22,7 @@ public class BookNamer : IBookNamer
             BookKind.Volume => patterns.Volume,
             BookKind.Chapter => patterns.Chapter,
             BookKind.Issue => patterns.Issue,
+            BookKind.SeriesBook => patterns.SeriesBook,
             _ => patterns.Single,
         };
 
@@ -56,6 +57,10 @@ public class BookNamer : IBookNamer
                 if (string.IsNullOrWhiteSpace(input.Number)) missing.Add(input.Kind == BookKind.Issue ? "issue number" : "chapter number");
                 break;
             case BookKind.Single:
+                if (string.IsNullOrWhiteSpace(input.Title)) missing.Add("title");
+                break;
+            case BookKind.SeriesBook:
+                if (string.IsNullOrWhiteSpace(input.Series)) missing.Add("series");
                 if (string.IsNullOrWhiteSpace(input.Title)) missing.Add("title");
                 break;
         }
