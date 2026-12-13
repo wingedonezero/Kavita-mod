@@ -17,6 +17,8 @@ import {LoadingComponent} from '../../shared/loading/loading.component';
 import {BytesPipe} from '../../_pipes/bytes.pipe';
 import {ImportEditModalComponent} from '../import-edit-modal/import-edit-modal.component';
 import {editModal} from '../../_models/modal/modal-options';
+import {ConfirmService} from '../../shared/confirm.service';
+import {translate} from '@jsverse/transloco';
 
 /**
  * Kavita-mod: the Import tab. Lists what is waiting in the Import folder and what Kavita makes of it. Read-only.
@@ -33,6 +35,8 @@ export class ImportComponent implements OnInit {
   private readonly organizerService = inject(OrganizerService);
   private readonly modalService = inject(ModalService);
   private readonly toastr = inject(ToastrService);
+  private readonly confirmService = inject(ConfirmService);
+  applying = signal<string | null>(null);
   private readonly destroyRef = inject(DestroyRef);
 
   loading = signal(true);
@@ -74,6 +78,28 @@ export class ImportComponent implements OnInit {
     ref.componentInstance.item = item;
     ref.closed.subscribe((saved: boolean) => {
       if (saved) this.load();
+    });
+  }
+
+  apply(item: ImportItem, confirmed = false) {
+    this.applying.set(item.relativePath);
+    this.organizerService.apply(item.relativePath, confirmed).subscribe({
+      next: async result => {
+        this.applying.set(null);
+        if (result.needsConfirmation) {
+          const go = await this.confirmService.confirm(
+            translate('import-page.confirm-apply', {warnings: result.warnings.join('. ')}));
+          if (go) this.apply(item, true);
+          return;
+        }
+        this.toastr.success(translate('import-page.applied', {path: result.targetPath}));
+        result.warnings.forEach(w => this.toastr.info(w));
+        this.load();
+      },
+      error: err => {
+        this.applying.set(null);
+        this.toastr.error(err.error?.error ?? translate('import-page.apply-failed'));
+      }
     });
   }
 

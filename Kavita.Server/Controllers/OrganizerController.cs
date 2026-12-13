@@ -11,8 +11,21 @@ namespace Kavita.Server.Controllers;
 /// Kavita-mod: library organizer. Admin only.
 /// </summary>
 [Authorize(Policy = PolicyGroups.AdminPolicy)]
-public class OrganizerController(IBookFileMover bookFileMover, IImportService importService) : BaseApiController
+public class OrganizerController(IBookFileMover bookFileMover, IImportService importService, IImportApplyService importApplyService)
+    : BaseApiController
 {
+    /// <summary>
+    /// Files one Import book into its library: writes its details into the file, names it, moves it and scans it in.
+    /// When warnings need confirming, nothing is done and they are returned; send again with Confirmed set.
+    /// </summary>
+    [HttpPost("import/apply")]
+    public async Task<ActionResult<ImportApplyResultDto>> Apply(ImportApplyRequestDto request)
+    {
+        var result = await importApplyService.ApplyAsync(request, HttpContext.RequestAborted);
+
+        return result.Success || result.NeedsConfirmation ? Ok(result) : BadRequest(result);
+    }
+
     /// <summary>
     /// The organizer's settings
     /// </summary>

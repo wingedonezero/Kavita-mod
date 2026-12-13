@@ -79,6 +79,7 @@ public static class ApplicationServiceExtensions
         services.AddScoped<IBookNamer, BookNamer>(); // Kavita-mod
         services.AddScoped<IBookFileMover, BookFileMover>(); // Kavita-mod
         services.AddScoped<IImportService, ImportService>(); // Kavita-mod
+        services.AddScoped<IImportApplyService, ImportApplyService>(); // Kavita-mod
         services.AddScoped<ILibraryWatcher, LibraryWatcher>();
         services.AddScoped<ITachiyomiService, TachiyomiService>();
         services.AddScoped<ICollectionTagService, CollectionTagService>();

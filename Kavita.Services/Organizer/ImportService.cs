@@ -91,7 +91,7 @@ public class ImportService(
             try
             {
                 var item = await DescribeAsync(path, settings.ImportFolder, ct);
-                items.Add(item with { HasDraft = drafts.Contains(item.RelativePath) });
+                items.Add(drafts.Contains(item.RelativePath) ? await WithDraftAsync(item, ct) : item);
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
@@ -115,6 +115,33 @@ public class ImportService(
     }
 
     private static readonly JsonSerializerOptions DraftJson = new(JsonSerializerDefaults.Web);
+
+    /// <summary>
+    /// Shows the details entered for a file instead of what the file itself says
+    /// </summary>
+    private async Task<ImportItemDto> WithDraftAsync(ImportItemDto item, CancellationToken ct)
+    {
+        var saved = await unitOfWork.OrganizerRepository.GetImportDraftAsync(item.RelativePath, ct);
+        var draft = saved == null ? null : JsonSerializer.Deserialize<ImportDraftDto>(saved.DraftJson, DraftJson);
+        if (draft == null) return item with { HasDraft = true };
+
+        var m = draft.Metadata;
+        var date = m.ReleaseDate?.Trim();
+
+        return item with
+        {
+            HasDraft = true,
+            Series = m.Series,
+            Title = m.Title,
+            Volume = m.Volume,
+            Number = m.Number,
+            Writers = m.Writers == null ? null : string.Join(", ", m.Writers),
+            Publisher = m.Publisher,
+            Year = date != null && date.Length >= 4 && int.TryParse(date[..4], out var year) ? year : null,
+            Language = m.Language,
+            Isbn = m.Isbn,
+        };
+    }
 
     public async Task<ImportDraftDto> GetDraftAsync(string relativePath, CancellationToken ct = default)
     {

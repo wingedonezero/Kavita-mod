@@ -90,3 +90,14 @@ export interface ImportNamePreview {
   targetExists: boolean;
   error: string | null;
 }
+
+export interface ImportApplyResult {
+  success: boolean;
+  error: string | null;
+  needsConfirmation: boolean;
+  warnings: string[];
+  targetPath: string | null;
+  fileCrc32: string | null;
+  metadataWritten: boolean;
+  packagingFixed: boolean;
+}
