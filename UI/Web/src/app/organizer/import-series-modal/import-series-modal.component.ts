@@ -125,8 +125,8 @@ export class ImportSeriesModalComponent implements OnInit {
 
   ngOnInit() {
     this.queryControl.setValue(this.seriesName);
-    // Comic archives are most likely manga or manhwa; EPUBs light novels
-    this.providerControl.setValue(this.items.some(i => i.format === 'archive') ? 'anilist' : 'ranobedb');
+    // Comic archives are most likely manga or manhwa (MangaBaka lists their volumes); EPUBs light novels
+    this.providerControl.setValue(this.items.some(i => i.format === 'archive') ? 'mangabaka' : 'ranobedb');
     this.organizerService.getProviders().pipe(takeUntilDestroyed(this.destroyRef)).subscribe(providers => {
       this.providers.set(providers.filter(p => p.supportsSeries));
       if (this.providers().length > 0 && !this.providers().some(p => p.id === this.providerControl.value)) {

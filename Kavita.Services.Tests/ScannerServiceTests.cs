@@ -1,4 +1,6 @@
-﻿using Hangfire;
+﻿using Kavita.Models.Organizer;
+using Kavita.Services.Organizer;
+using Hangfire;
 using Kavita.API.Repositories;
 using Kavita.Common.Extensions;
 using Kavita.Database;
@@ -1118,6 +1120,48 @@ public class ScannerServiceTests: AbstractDbTest
         Assert.True(sortedChapters[2].SortOrder.Is(5f));
     }
 
+
+    /// <summary>
+    /// Kavita-mod: a series whose files take a new English name but keep their localized (original-language) name is
+    /// the same series. Kavita used to attach the files to it through the localized name, then remove it as "not
+    /// found" because its old name was no longer seen, losing it. It must survive, keep its id and take the new name.
+    /// </summary>
+    [Fact]
+    public async Task ScanLibrary_NewNameSameLocalizedName_SameSeriesRenamed()
+    {
+        var (unitOfWork, context, _) = await CreateDatabase();
+        var scannerHelper = new ScannerHelper(unitOfWork, _testOutputHelper);
+        ComicInfo Info(string series, string? volume, string? number) => new()
+        {
+            Series = series, LocalizedSeries = "その着せ替え人形は恋をする", Volume = volume ?? string.Empty, Number = number ?? string.Empty,
+        };
+        var library = await scannerHelper.GenerateScannerData("Flat Series - Manga.json", new Dictionary<string, ComicInfo>
+        {
+            ["My Dress-Up Darling v01.cbz"] = Info("Old English Name", "1", null),
+            ["My Dress-Up Darling v02.cbz"] = Info("Old English Name", "2", null),
+            ["My Dress-Up Darling ch 10.cbz"] = Info("Old English Name", null, "10"),
+        });
+        var scanner = scannerHelper.CreateServices();
+        await scanner.ScanLibrary(library.Id);
+
+        var postLib = await unitOfWork.LibraryRepository.GetLibraryForIdAsync(library.Id, LibraryIncludes.Series);
+        var original = Assert.Single(postLib!.Series);
+        Assert.Equal("Old English Name", original.Name);
+
+        // The files are re-tagged with a new English name; the original-language name stays
+        var writer = new BookMetadataWriter(NSubstitute.Substitute.For<Microsoft.Extensions.Logging.ILogger<BookMetadataWriter>>());
+        foreach (var file in Directory.GetFiles(library.Folders.First().Path, "*.cbz", SearchOption.AllDirectories))
+        {
+            Assert.True(writer.Write(file, new BookMetadata { Series = "New English Name" }).Success);
+        }
+        await SetAllSeriesLastScannedInThePast(context, postLib);
+        await scanner.ScanLibrary(library.Id);
+
+        var postLib2 = await unitOfWork.LibraryRepository.GetLibraryForIdAsync(library.Id, LibraryIncludes.Series);
+        var survivor = Assert.Single(postLib2!.Series);
+        Assert.Equal(original.Id, survivor.Id);
+        Assert.Equal("New English Name", survivor.Name);
+    }
 
     /// <summary>
     /// Kavita-mod: the library's Enable Metadata setting is gone; even with the old value stored as off, the details

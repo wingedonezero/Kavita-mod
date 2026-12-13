@@ -587,7 +587,19 @@ public class ScannerService(
         {
             logger.LogDebug("[ScannerService] Removing series that were not found during the scan");
 
-            var removedSeries = await unitOfWork.SeriesRepository.RemoveSeriesNotInListAsync(parsedSeries.Keys.ToList(), library.Id);
+            // Kavita-mod: a series counts as seen by any name its files gave, the localized one included, the same way
+            // files are matched to an existing series. Otherwise a series found by its localized name (e.g. after its
+            // English name changed) had the files attached and was then removed as "not found", files and all.
+            var seen = parsedSeries.Keys.ToList();
+            foreach (var (key, infos) in parsedSeries)
+            {
+                foreach (var localized in infos.Select(i => i.LocalizedSeries).Where(l => !string.IsNullOrWhiteSpace(l)).Distinct())
+                {
+                    seen.Add(new ParsedSeries { Name = localized, NormalizedName = localized.ToNormalized(), Format = key.Format });
+                }
+            }
+
+            var removedSeries = await unitOfWork.SeriesRepository.RemoveSeriesNotInListAsync(seen, library.Id);
             logger.LogDebug("[ScannerService] Found {Count} series to remove: {SeriesList}",
                 removedSeries.Count, string.Join(", ", removedSeries.Select(s => s.Name)));
 
