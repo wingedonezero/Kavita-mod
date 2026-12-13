@@ -74,6 +74,7 @@ public static class ApplicationServiceExtensions
         services.AddScoped<IMetadataService, MetadataService>();
         services.AddScoped<IWordCountAnalyzerService, WordCountAnalyzerService>();
         services.AddScoped<IFileChecksumService, FileChecksumService>(); // Kavita-mod
+        services.AddScoped<IBookMetadataWriter, BookMetadataWriter>(); // Kavita-mod
         services.AddScoped<ILibraryWatcher, LibraryWatcher>();
         services.AddScoped<ITachiyomiService, TachiyomiService>();
         services.AddScoped<ICollectionTagService, CollectionTagService>();
