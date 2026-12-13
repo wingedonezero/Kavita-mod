@@ -770,12 +770,14 @@ public partial class ParseScannedFiles
         await _eventHub.SendMessageAsync(MessageFactory.NotificationProgress,
             MessageFactory.FileScanProgressEvent($"{fileCount} files in {normalizedFolder}", library.Name, ProgressEventType.Updated));
 
+        // Kavita-mod: details are always read (from the organizer's record first, then the file); the library's
+        // Enable Metadata setting is gone, since everything in a library came through Import with checked details
         // Parse files into ParserInfos
         if (fileCount < 100)
         {
             // Process files sequentially
             result.ParserInfos = files
-                .Select(file => _readingItemService.ParseFile(file, normalizedFolder, result.LibraryRoot, library.Type, library.EnableMetadata))
+                .Select(file => _readingItemService.ParseFile(file, normalizedFolder, result.LibraryRoot, library.Type, true))
                 .Where(info => info != null)
                 .ToList()!;
         }
@@ -797,7 +799,7 @@ public partial class ParseScannedFiles
                     // Task.Run keeps the synchronous parser work off the enumerating thread
                     // while the semaphore bounds how many parses run at once.
                     return await Task.Run(() =>
-                        _readingItemService.ParseFile(file, normalizedFolder, result.LibraryRoot, library.Type, library.EnableMetadata));
+                        _readingItemService.ParseFile(file, normalizedFolder, result.LibraryRoot, library.Type, true));
                 }
                 finally
                 {

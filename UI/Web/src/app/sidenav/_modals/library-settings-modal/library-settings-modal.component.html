@@ -137,16 +137,6 @@
             </div>
 
             <div class="row g-0 mt-4 mb-4">
-              <app-setting-switch [title]="t('enable-metadata-label')" [subtitle]="t('enable-metadata-tooltip')">
-                <ng-template>
-                  <div class="form-check form-switch float-end">
-                    <input type="checkbox" role="switch" formControlName="enableMetadata" class="form-check-input">
-                  </div>
-                </ng-template>
-              </app-setting-switch>
-            </div>
-
-            <div class="row g-0 mt-4 mb-4">
               <app-setting-switch [title]="t('manage-collection-label')" [subtitle]="t('manage-collection-tooltip')">
                 <ng-template>
                   <div class="form-check form-switch float-end">
@@ -166,7 +156,8 @@
               </app-setting-switch>
             </div>
 
-            <!-- Kavita-mod: the Kavita+ switches (metadata provider, scrobbling, metadata matching) are removed; matching is done in Import -->
+            <!-- Kavita-mod: the Kavita+ switches (metadata provider, scrobbling, metadata matching) and Enable Metadata are removed;
+                 matching is done in Import, and details are always read (the organizer's record first, then the file) -->
 
             <div class="row g-0 mt-4 mb-4">
               <app-setting-switch [title]="t('folder-watching-label')" [subtitle]="t('folder-watching-tooltip')">

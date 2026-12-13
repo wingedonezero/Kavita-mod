@@ -52,6 +52,7 @@ public class Library : IEntityDate, IHasCoverImage
     /// <summary>
     /// Should Kavita read metadata files from the library
     /// </summary>
+    /// <remarks>Kavita-mod: no longer used; details are always read (the organizer's record first, then the file)</remarks>
     public bool EnableMetadata { get; set; } = true;
     /// <summary>
     /// Should Kavita remove sort articles "The" for the sort name

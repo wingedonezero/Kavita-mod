@@ -229,19 +229,6 @@ export class LibrarySettingsModalComponent implements OnInit {
       }
     }));
 
-    // Turn on/off manage collections/rl
-    this.libraryForm.get('enableMetadata')?.valueChanges.pipe(
-      tap(enabled => {
-        const manageCollectionsFc = this.libraryForm.get('manageCollections');
-        const manageReadingListsFc = this.libraryForm.get('manageReadingLists');
-
-        manageCollectionsFc?.setValue(enabled);
-        manageReadingListsFc?.setValue(enabled);
-
-        this.cdRef.markForCheck();
-      }),
-      takeUntilDestroyed(this.destroyRef)
-    ).subscribe();
 
     // This needs to only apply after first render
     this.libraryForm.get('type')?.valueChanges.pipe(
@@ -312,7 +299,6 @@ export class LibrarySettingsModalComponent implements OnInit {
       this.libraryForm.get('allowMetadataMatching')?.setValue(this.library.allowMetadataMatching);
       this.libraryForm.get('metadataProvider')?.setValue(this.library.metadataProvider);
       this.libraryForm.get('excludePatterns')?.setValue(this.excludePatterns ? this.library.excludePatterns : false);
-      this.libraryForm.get('enableMetadata')?.setValue(this.library.enableMetadata);
       this.libraryForm.get('removePrefixForSortName')?.setValue(this.library.removePrefixForSortName);
       this.libraryForm.get('inheritWebLinksFromFirstChapter')?.setValue(this.library.inheritWebLinksFromFirstChapter);
       this.libraryForm.get('defaultLanguage')?.setValue(this.library.defaultLanguage);
