@@ -2125,7 +2125,8 @@
         "translated-by": "Translated by {{names}}",
         "later-out": "Out in {{language}} but not in your files: volume {{volumes}}",
         "later-coming": "Coming in {{language}}: volume {{volume}} on {{date}}",
-        "later-not-in-language": "Not out in {{language}} yet: volume {{volumes}}"
+        "later-not-in-language": "Not out in {{language}} yet: volume {{volumes}}",
+        "series-only": "{{provider}} knows the series, not its volumes: each file keeps its own volume number and gets the series' details"
     },
     "import-edit-modal": {
         "title": "Edit details",

@@ -39,7 +39,10 @@
                 @if (s.coverUrl) {<img [src]="s.coverUrl" alt="" width="40" class="rounded">}
                 <div class="me-auto">
                   <div><strong>{{s.title}}</strong>@if (s.startYear) {<span class="ms-1">({{s.startYear}})</span>}</div>
-                  <div class="small">{{t('book-count', {count: s.bookCount})}}@if (s.originalLanguage) {<span> · {{t('original-language', {language: s.originalLanguage})}}</span>}</div>
+                  <div class="small">
+                    @if (s.note) {{{s.note}}} @else {{{t('book-count', {count: s.bookCount})}}}
+                    @if (s.originalLanguage) {<span> · {{t('original-language', {language: s.originalLanguage})}}</span>}
+                  </div>
                 </div>
                 @if (loadingSeries() === s.providerId) {<span class="spinner-border spinner-border-sm" aria-hidden="true"></span>}
               </button>
@@ -54,7 +57,7 @@
     @if (chosen(); as series) {
       <div class="d-flex align-items-center gap-2 mb-2">
         @if (series.coverUrl) {<img [src]="series.coverUrl" alt="" width="32" class="rounded">}
-        <span class="me-auto"><strong>{{series.title}}</strong> · {{t('book-count', {count: series.bookCount})}}</span>
+        <span class="me-auto"><strong>{{series.title}}</strong> · {{series.note ?? t('book-count', {count: series.bookCount})}}</span>
         <button class="btn btn-secondary btn-sm" type="button" (click)="changeSeries()" [disabled]="working() !== null">{{t('change-series')}}</button>
       </div>
       <!-- Shared details -->
@@ -181,6 +184,9 @@
         </table>
       </div>
 
+      @if (!series.perVolume) {
+        <div class="small text-muted">{{t('series-only', {provider: series.provider})}}</div>
+      }
       @if (missingVolumes().length > 0) {
         <div class="small text-warning">{{t('missing', {volumes: volumeList(missingVolumes())})}}</div>
       }

@@ -103,8 +103,26 @@ public class ImportApplyService(
 
         await OrganizerLock.Gate.WaitAsync(ct);
         libraryWatcher.StopWatching();
+        string? converted = null;
+        var original = source;
         try
         {
+            // 0. A CBR, CB7 or CBT is repacked as a CBZ first, losslessly and checked page by page, so it can hold details
+            if (ArchiveConverter.NeedsConversion(source))
+            {
+                converted = Path.Join(Path.GetDirectoryName(source)!, $".kavitamod-convert-{Guid.NewGuid():N}.cbz");
+                var conversion = ArchiveConverter.ToCbz(source, converted);
+                if (!conversion.Success)
+                {
+                    converted = null;
+                    return Fail($"Could not repack it as CBZ: {conversion.Error}. Nothing was changed.");
+                }
+                source = converted;
+                warnings.Add(new Warning(
+                    $"Repacked from {Path.GetExtension(original).TrimStart('.').ToUpperInvariant()} as CBZ; all {conversion.Files} files checked identical",
+                    false));
+            }
+
             // 1. Details into the file, where the format allows; the writer checks the content is untouched
             var crc = FileFingerprint.HashWholeFile(source).Crc32;
             BookMetadataWriteResult? written = null;
@@ -124,9 +142,14 @@ public class ImportApplyService(
                             (written != null ? "The details were written into the file; it is still in Import." : "Nothing was changed."));
             }
 
-            // 3. Into the library
+            // 3. Into the library; a repacked archive's original is removed only once the CBZ is in place
             Directory.CreateDirectory(Path.GetDirectoryName(target)!);
             File.Move(source, target, overwrite: false);
+            if (converted != null)
+            {
+                converted = null;
+                File.Delete(original);
+            }
 
             // 4. The organizer's record of the book keeps every detail, including what the file cannot hold; then
             //    done with the draft and any folder in Import it leaves empty
@@ -135,10 +158,10 @@ public class ImportApplyService(
             if (saved != null) unitOfWork.OrganizerRepository.RemoveImportDraft(saved);
             await unitOfWork.CommitAsync(ct);
             bookRecords?.Invalidate();
-            RemoveEmptyFolders(Path.GetDirectoryName(source)!, settings.ImportFolder);
+            RemoveEmptyFolders(Path.GetDirectoryName(original)!, settings.ImportFolder);
 
             logger.LogInformation("[ImportApply] {Source} -> {Target} (CRC32 {Crc}, metadata {Written})",
-                source, target, crc, written != null ? "written" : "not writable");
+                original, target, crc, written != null ? "written" : "not writable");
 
             // 5. The caller has Kavita scan the library
             return new ImportApplyResultDto
@@ -159,6 +182,8 @@ public class ImportApplyService(
         }
         finally
         {
+            // A repacked CBZ that was not filed is thrown away; the original was never touched
+            if (converted != null && File.Exists(converted)) File.Delete(converted);
             await libraryWatcher.StartWatching();
             OrganizerLock.Gate.Release();
         }
@@ -224,7 +249,8 @@ public class ImportApplyService(
     {
         var format = Parser.ParseFormat(path);
 
-        return format is MangaFormat.Epub or MangaFormat.Archive && FileFingerprint.IsZip(path);
+        // A CBR, CB7 or CBT is repacked as CBZ on Apply, so it can hold them too
+        return format is MangaFormat.Epub || format is MangaFormat.Archive && (FileFingerprint.IsZip(path) || ArchiveConverter.NeedsConversion(path));
     }
 
     private sealed record Warning(string Text, bool NeedsConfirming);

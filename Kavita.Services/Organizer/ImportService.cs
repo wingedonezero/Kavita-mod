@@ -195,7 +195,9 @@ public class ImportService(
         try
         {
             var kind = draft.Kind ?? DefaultKind(library.Type, draft.Metadata);
-            var (folder, name, existing) = await BuildTargetAsync(draft, library, kind, "CRC32", Path.GetExtension(path), ct);
+            // A CBR, CB7 or CBT is repacked as CBZ on Apply
+            var extension = ArchiveConverter.NeedsConversion(path) ? ".cbz" : Path.GetExtension(path);
+            var (folder, name, existing) = await BuildTargetAsync(draft, library, kind, "CRC32", extension, ct);
             var target = Path.Join(folder, name.Folder, name.FileName);
 
             return new ImportNamePreviewDto

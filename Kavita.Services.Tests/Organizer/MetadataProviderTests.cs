@@ -131,6 +131,62 @@ public class MetadataProviderTests
         Assert.Contains(match.Notes, n => n.Contains("No de release"));
     }
 
+    /// <summary>Shaped like AniList's real answer for this manhwa (checked 13 December 2026)</summary>
+    private const string AniListRaeliana = """
+        {"data":{"Media":{"id":104973,"idMal":118646,"format":"MANGA","countryOfOrigin":"KR","status":"FINISHED","volumes":9,
+          "isAdult":false,"siteUrl":"https://anilist.co/manga/104973",
+          "title":{"romaji":"Geunyeoga Gongjakjeoro Gaya Haetdeon Sajeong","english":"The Reason Why Raeliana Ended Up at the Duke's Mansion","native":"그녀가 공작저로 가야 했던 사정"},
+          "synonyms":["Why Raeliana Ended Up at the Duke's Mansion"],
+          "description":"Raeliana is <i>reborn</i> in a novel&#039;s world...<br><br>\nShe will survive, no matter what!<br><br>\n(Source: Yen Press)",
+          "startDate":{"year":2017,"month":7,"day":10},
+          "genres":["Comedy","Drama","Mystery","Romance"],
+          "tags":[{"name":"Isekai","rank":90,"isMediaSpoiler":false,"isGeneralSpoiler":false,"isAdult":false,"category":"Setting-Universe"},
+                  {"name":"Full Color","rank":95,"isMediaSpoiler":false,"isGeneralSpoiler":false,"isAdult":false,"category":"Technical"},
+                  {"name":"Secret Identity","rank":70,"isMediaSpoiler":true,"isGeneralSpoiler":false,"isAdult":false,"category":"Theme-Other"},
+                  {"name":"Nobility","rank":40,"isMediaSpoiler":false,"isGeneralSpoiler":false,"isAdult":false,"category":"Theme-Other"}],
+          "staff":{"edges":[{"role":"Story & Art","node":{"name":{"full":"Go-Rae"}}},{"role":"Original Story","node":{"name":{"full":"Milcha"}}},
+                            {"role":"Translator (English)","node":{"name":{"full":"David Odell"}}}]},
+          "coverImage":{"extraLarge":"https://img.example/cover.jpg"},
+          "externalLinks":[{"site":"Yen Press","url":"https://yenpress.com/series/raeliana","type":"INFO","language":"English"},
+                           {"site":"Official Site","url":"https://page.kakao.com/x","type":"INFO","language":"Korean"},
+                           {"site":"Tappytoon","url":"https://tappytoon.com/x","type":"STREAMING","language":"English"}]}}}
+        """;
+
+    [Fact]
+    public async Task AniList_Details_MapsTheSeries_ByTheResearchedRules()
+    {
+        using var http = new HttpTest();
+        http.ForCallsTo("https://graphql.anilist.co").RespondWith(AniListRaeliana);
+
+        var match = await new AniListProvider().GetDetailsAsync(new MetadataDetailsRequestDto { Provider = "anilist", ProviderId = "104973" });
+
+        var m = match!.Metadata;
+        Assert.Equal("The Reason Why Raeliana Ended Up at the Duke's Mansion", m.Series);
+        Assert.Equal("그녀가 공작저로 가야 했던 사정", m.LocalizedSeries);
+        Assert.Equal("Raeliana is reborn in a novel's world...\n\nShe will survive, no matter what!", m.Summary);
+        Assert.Equal(["Go-Rae", "Milcha"], m.Writers!);
+        Assert.Equal(["Go-Rae"], m.Pencillers!);
+        Assert.Equal(["David Odell"], m.Translators!);
+        Assert.Equal(["Isekai"], m.Tags!); // no spoiler, technical or low-rank tags
+        Assert.Equal(["Comedy", "Drama", "Mystery", "Romance"], m.Genres!);
+        Assert.Equal("completed", m.Status);
+        Assert.Equal(9, m.Count);
+        Assert.Equal("ko", m.OriginalLanguage);
+        Assert.Equal("en", m.Language);
+        Assert.Equal("Yen Press", m.Publisher);
+        Assert.Null(m.Volume); // AniList knows the series only
+        Assert.Null(m.AgeRating);
+        Assert.Equal("104973", m.Identifiers!["anilist"]);
+        Assert.Equal("118646", m.Identifiers!["mal"]);
+        Assert.Contains("https://yenpress.com/series/raeliana", m.WebLinks!);
+        Assert.DoesNotContain("https://tappytoon.com/x", m.WebLinks!);
+        Assert.Equal("2017", match.StartYear);
+
+        var series = await new AniListProvider().GetSeriesAsync(new MetadataDetailsRequestDto { Provider = "anilist", ProviderId = "104973" });
+        Assert.False(series!.PerVolume);
+        Assert.Equal("Manhwa · Completed · 9 volumes", series.Note);
+    }
+
     [Fact]
     public async Task OpenLibrary_Edition_ReadsPublisherIsbnLanguageAndDescription()
     {
