@@ -34,6 +34,9 @@ export interface ImportItem {
   year: number | null;
   language: string | null;
   isbn: string | null;
+  /** Series and volume read from the file name alone */
+  nameSeries: string | null;
+  nameVolume: string | null;
   fileCrc32: string | null;
   contentFingerprint: string | null;
   hasDraft: boolean;
@@ -99,6 +102,7 @@ export interface ImportApplyResult {
   needsConfirmation: boolean;
   warnings: string[];
   targetPath: string | null;
+  libraryId: number | null;
   fileCrc32: string | null;
   metadataWritten: boolean;
   packagingFixed: boolean;
@@ -109,6 +113,7 @@ export interface MetadataProvider {
   name: string;
   description: string;
   supportsIsbn: boolean;
+  supportsSeries: boolean;
 }
 
 export interface MetadataCandidate {
@@ -122,6 +127,24 @@ export interface MetadataCandidate {
   coverUrl: string | null;
   note: string | null;
   releaseId: string | null;
+  /** A side book of a series, with no volume number of its own */
+  isExtra: boolean;
+}
+
+export interface MetadataSeries {
+  provider: string;
+  providerId: string;
+  title: string;
+  authors: string | null;
+  startYear: number | null;
+  coverUrl: string | null;
+  providerUrl: string | null;
+  books: MetadataCandidate[];
+}
+
+export interface ImportApplyBatchItem {
+  relativePath: string;
+  result: ImportApplyResult;
 }
 
 export interface MetadataMatch {

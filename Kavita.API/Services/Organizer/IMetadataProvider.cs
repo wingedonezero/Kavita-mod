@@ -19,6 +19,14 @@ public interface IMetadataProvider
 }
 
 /// <summary>
+/// Kavita-mod: a provider that can list a whole series' books in order, for matching many files at once
+/// </summary>
+public interface ISeriesMetadataProvider
+{
+    Task<IList<MetadataSeriesDto>> SearchSeriesAsync(MetadataSearchDto search, CancellationToken ct = default);
+}
+
+/// <summary>
 /// Kavita-mod: all metadata providers in one place
 /// </summary>
 public interface IMetadataMatchService
@@ -30,4 +38,7 @@ public interface IMetadataMatchService
 
     /// <exception cref="System.ArgumentException">Unknown provider</exception>
     Task<MetadataMatchDto?> GetDetailsAsync(MetadataDetailsRequestDto request, CancellationToken ct = default);
+
+    /// <exception cref="System.ArgumentException">Unknown provider, one that cannot list series, or no query</exception>
+    Task<IList<MetadataSeriesDto>> SearchSeriesAsync(MetadataSearchDto search, CancellationToken ct = default);
 }

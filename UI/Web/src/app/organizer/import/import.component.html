@@ -33,9 +33,44 @@
       } @else if (items().length === 0) {
         <p>{{t('empty')}}</p>
       } @else {
+        @if (groups().length > 0) {
+          <div class="card mb-3">
+            <div class="card-body py-2">
+              <div class="small text-muted mb-1">{{t('groups-title')}}</div>
+              @for (group of groups(); track group.key) {
+                <div class="d-flex flex-wrap align-items-center gap-2 py-1">
+                  <strong class="me-auto text-break">{{group.name}}</strong>
+                  <span class="text-muted small">{{t('group-files', {count: group.items.length})}}</span>
+                  <button class="btn btn-secondary btn-sm" type="button" (click)="selectGroup(group)">{{t('select-group')}}</button>
+                  <button class="btn btn-primary btn-sm" type="button" (click)="matchAsSeries(group)">
+                    <i class="fa-solid fa-layer-group me-1" aria-hidden="true"></i>{{t('match-as-series')}}
+                  </button>
+                </div>
+              }
+            </div>
+          </div>
+        }
+
+        @if (selected().size > 0) {
+          <div class="alert alert-secondary d-flex flex-wrap align-items-center gap-2 py-2">
+            <span class="me-auto">{{t('selected-count', {count: selected().size})}}</span>
+            <button class="btn btn-secondary btn-sm" type="button" (click)="clearSelection()">{{t('clear-selection')}}</button>
+            <button class="btn btn-primary btn-sm" type="button" (click)="matchAsSeries()">
+              <i class="fa-solid fa-layer-group me-1" aria-hidden="true"></i>{{t('match-as-series')}}
+            </button>
+          </div>
+        }
+
         <app-responsive-table [rows]="items()" [trackByFn]="trackBy">
           <ng-template #tableTemplate>
             <ngx-datatable class="bootstrap" [rows]="items()" [columnMode]="'flex'" rowHeight="auto" [footerHeight]="50" [limit]="25">
+
+              <ngx-datatable-column name="" [sortable]="false" [draggable]="false" [resizeable]="false" [flexGrow]="0.3">
+                <ng-template let-item="row" ngx-datatable-cell-template>
+                  <input class="form-check-input" type="checkbox" [checked]="isSelected(item)" (change)="toggle(item)"
+                         [attr.aria-label]="t('select-file', {name: item.fileName})">
+                </ng-template>
+              </ngx-datatable-column>
 
               <ngx-datatable-column prop="relativePath" [sortable]="true" [draggable]="false" [resizeable]="false" [flexGrow]="3">
                 <ng-template let-column="column" ngx-datatable-header-template>{{t('file-header')}}</ng-template>
@@ -113,6 +148,8 @@
             <div class="card mb-3">
               <div class="card-body">
                 <h6 class="card-title text-break">
+                  <input class="form-check-input me-2" type="checkbox" [checked]="isSelected(item)" (change)="toggle(item)"
+                         [attr.aria-label]="t('select-file', {name: item.fileName})">
                   <a href="javascript:void(0)" (click)="edit(item)">{{item.relativePath}}</a>
                   @if (item.hasDraft) {<span class="badge bg-success ms-1">{{t('edited')}}</span>}
                 </h6>

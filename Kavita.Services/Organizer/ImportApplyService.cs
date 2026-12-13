@@ -37,6 +37,36 @@ public class ImportApplyService(
 {
     public async Task<ImportApplyResultDto> ApplyAsync(ImportApplyRequestDto request, CancellationToken ct = default)
     {
+        var result = await ApplyOneAsync(request, ct);
+        if (result.Success && result.LibraryId != null) await QueueScanAsync(result.LibraryId.Value);
+
+        return result;
+    }
+
+    public async Task<IList<ImportApplyBatchItemDto>> ApplyManyAsync(ImportApplyBatchRequestDto request, CancellationToken ct = default)
+    {
+        var results = new List<ImportApplyBatchItemDto>();
+        var libraries = new HashSet<int>();
+        foreach (var path in request.RelativePaths.Distinct())
+        {
+            ct.ThrowIfCancellationRequested();
+            var result = await ApplyOneAsync(new ImportApplyRequestDto { RelativePath = path, Confirmed = request.Confirmed }, ct);
+            if (result.Success && result.LibraryId != null) libraries.Add(result.LibraryId.Value);
+            results.Add(new ImportApplyBatchItemDto { RelativePath = path, Result = result });
+        }
+
+        // One scan per library once every book is in place, so a scan never sees half a batch
+        foreach (var libraryId in libraries) await QueueScanAsync(libraryId);
+
+        logger.LogInformation("[ImportApply] Batch of {Count}: {Done} filed, {Waiting} need confirming, {Failed} failed",
+            results.Count, results.Count(r => r.Result.Success), results.Count(r => r.Result.NeedsConfirmation),
+            results.Count(r => !r.Result.Success && !r.Result.NeedsConfirmation));
+
+        return results;
+    }
+
+    private async Task<ImportApplyResultDto> ApplyOneAsync(ImportApplyRequestDto request, CancellationToken ct)
+    {
         var settings = await importService.GetSettingsAsync(ct);
         if (settings.ImportFolder == null) return Fail("Set the Books folder first");
 
@@ -105,12 +135,11 @@ public class ImportApplyService(
             logger.LogInformation("[ImportApply] {Source} -> {Target} (CRC32 {Crc}, metadata {Written})",
                 source, target, crc, written != null ? "written" : "not writable");
 
-            // 5. Have Kavita add it; repeated applies to one library share one queued scan
-            await QueueScanAsync(library.Id);
-
+            // 5. The caller has Kavita scan the library
             return new ImportApplyResultDto
             {
                 Success = true,
+                LibraryId = library.Id,
                 TargetPath = Parser.NormalizePath(target),
                 FileCrc32 = crc,
                 MetadataWritten = written != null,

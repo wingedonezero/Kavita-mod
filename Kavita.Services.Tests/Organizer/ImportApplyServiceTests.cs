@@ -110,6 +110,31 @@ public class ImportApplyServiceTests(ITestOutputHelper output) : AbstractDbTest(
     }
 
     [Fact]
+    public async Task ApplyMany_FilesEachBook_LeavesFailuresInImport_ScansOnce()
+    {
+        var service = await Setup();
+        MakeCbz("Set/one.cbz", "image one");
+        MakeCbz("Set/two.cbz", "image two");
+        MakeCbz("Set/no-details.cbz", "image three");
+        await SaveDraft("Set/one.cbz", new BookMetadata { Series = "Captain China", Number = "1", ReleaseDate = "1950" });
+        await SaveDraft("Set/two.cbz", new BookMetadata { Series = "Captain China", Number = "2", ReleaseDate = "1950" });
+
+        var results = await service.ApplyManyAsync(new ImportApplyBatchRequestDto
+        {
+            RelativePaths = ["Set/one.cbz", "Set/two.cbz", "Set/no-details.cbz"],
+        });
+
+        Assert.Equal(3, results.Count);
+        Assert.True(results[0].Result.Success, results[0].Result.Error);
+        Assert.True(results[1].Result.Success, results[1].Result.Error);
+        Assert.False(results[2].Result.Success);
+        Assert.True(File.Exists(results[0].Result.TargetPath));
+        Assert.True(File.Exists(results[1].Result.TargetPath));
+        Assert.True(File.Exists(Import("Set/no-details.cbz")));
+        await _scheduler.Received(1).ScanLibrary(_comics.Id);
+    }
+
+    [Fact]
     public async Task Apply_WithoutSavedDetails_DoesNothing()
     {
         var service = await Setup();

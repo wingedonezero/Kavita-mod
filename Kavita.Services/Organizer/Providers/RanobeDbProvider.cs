@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
@@ -20,15 +21,18 @@ namespace Kavita.Services.Organizer.Providers;
 /// ISBN, publisher and date. A search lists the books of the best-matching series (or the releases matching an
 /// ISBN); details read one book and choose the release in the preferred language, digital first.
 /// </remarks>
-public partial class RanobeDbProvider : IMetadataProvider
+public partial class RanobeDbProvider : IMetadataProvider, ISeriesMetadataProvider
 {
     private const string Api = "https://ranobedb.org/api/v0";
     private const string Images = "https://images.ranobedb.org/";
     private static readonly PoliteHttp Http = new(TimeSpan.FromMilliseconds(1100));
+    /// <summary>Series details kept briefly, so matching many books of one series reads the series once</summary>
+    private static readonly ConcurrentDictionary<int, (DateTime At, JsonElement Series)> SeriesCache = new();
+    private static readonly TimeSpan SeriesCacheTime = TimeSpan.FromMinutes(15);
 
     public MetadataProviderDto Info { get; } = new()
     {
-        Id = "ranobedb", Name = "RanobeDB", SupportsIsbn = true,
+        Id = "ranobedb", Name = "RanobeDB", SupportsIsbn = true, SupportsSeries = true,
         Description = "Light novels: series, volumes, releases with ISBN and publisher",
     };
 
@@ -40,40 +44,94 @@ public partial class RanobeDbProvider : IMetadataProvider
         if (!string.IsNullOrWhiteSpace(search.Isbn)) return await SearchByIsbnAsync(search.Isbn, ct);
         if (string.IsNullOrWhiteSpace(search.Query)) return [];
 
+        return (await SearchSeriesAsync(search, ct)).SelectMany(series => series.Books).ToList();
+    }
+
+    public async Task<IList<MetadataSeriesDto>> SearchSeriesAsync(MetadataSearchDto search, CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(search.Query)) return [];
+
         using var found = await Http.GetJsonAsync($"{Api}/series?q={Uri.EscapeDataString(search.Query)}&limit=5", ct);
         if (found == null) return [];
 
-        var results = new List<MetadataCandidateDto>();
+        var results = new List<MetadataSeriesDto>();
         var best = found.RootElement.Arr("series")
             .OrderByDescending(s => s.Num("sim_score") ?? 0)
             .Take(2)
+            .Select(s => s.Int("id"))
             .ToList();
-        foreach (var series in best)
+        foreach (var id in best)
         {
-            using var detail = await Http.GetJsonAsync($"{Api}/series/{series.Int("id")}", ct);
-            if (detail == null) continue;
+            if (id == null) continue;
+            var series = await GetSeriesAsync(id.Value, ct);
+            if (series.ValueKind != JsonValueKind.Object) continue;
 
-            var s = detail.RootElement.Prop("series");
-            var seriesTitle = s.Str("title") ?? s.Str("romaji") ?? s.Str("title_orig") ?? "?";
-            var authors = string.Join(", ", s.Arr("staff").Where(x => x.Str("role_type") == "author").Select(StaffName).Distinct());
-            foreach (var book in s.Arr("books"))
+            var seriesTitle = series.Str("title") ?? series.Str("romaji") ?? series.Str("title_orig") ?? "?";
+            var authors = string.Join(", ", series.Arr("staff").Where(x => x.Str("role_type") == "author").Select(StaffName).Distinct());
+            var books = series.Arr("books").ToList();
+            results.Add(new MetadataSeriesDto
             {
-                results.Add(new MetadataCandidateDto
+                Provider = Info.Id,
+                ProviderId = id.Value.ToString(CultureInfo.InvariantCulture),
+                Title = seriesTitle,
+                Authors = authors,
+                StartYear = YearFrom(series.Int("c_start_date")),
+                CoverUrl = books.Select(b => Cover(b.Prop("image"))).FirstOrDefault(c => c != null),
+                ProviderUrl = $"https://ranobedb.org/series/{id.Value}",
+                Books = books.Select(book => new MetadataCandidateDto
                 {
                     Provider = Info.Id,
                     ProviderId = book.Int("id")!.Value.ToString(CultureInfo.InvariantCulture),
                     Title = book.Str("title") ?? book.Str("romaji") ?? book.Str("title_orig") ?? "?",
                     Series = seriesTitle,
-                    Volume = SortOrder(book),
+                    Volume = VolumeNumber(books, book),
+                    IsExtra = !IsMain(book),
                     Authors = authors,
                     Year = YearFrom(ReleaseDateFor(book, search.Language) ?? book.Int("c_release_date")),
                     CoverUrl = Cover(book.Prop("image")),
-                    Note = book.Str("book_type") == "main" ? null : book.Str("book_type"),
-                });
-            }
+                    Note = IsMain(book) ? null : "Side book",
+                }).ToList(),
+            });
         }
 
         return results;
+    }
+
+    /// <summary>
+    /// The series' details, read from RanobeDB at most once every few minutes
+    /// </summary>
+    private static async Task<JsonElement> GetSeriesAsync(int id, CancellationToken ct)
+    {
+        if (SeriesCache.TryGetValue(id, out var cached) && DateTime.UtcNow - cached.At < SeriesCacheTime) return cached.Series;
+
+        using var doc = await Http.GetJsonAsync($"{Api}/series/{id}", ct);
+        if (doc == null) return default;
+
+        var series = doc.RootElement.Prop("series").Clone();
+        SeriesCache[id] = (DateTime.UtcNow, series);
+
+        return series;
+    }
+
+    private static bool IsMain(JsonElement book) => book.Str("book_type") is null or "main";
+
+    /// <summary>
+    /// A book's volume number: its place among the series' main books. RanobeDB's own order also counts side books
+    /// (e.g. "Ex" volumes), so it runs ahead of the printed numbers after the first one. Side books have none.
+    /// </summary>
+    private static string? VolumeNumber(IList<JsonElement> books, JsonElement book)
+    {
+        if (!IsMain(book)) return null;
+
+        var id = book.Int("id");
+        var number = 0;
+        foreach (var b in books.OrderBy(b => b.Num("sort_order") ?? double.MaxValue))
+        {
+            if (IsMain(b)) number++;
+            if (b.Int("id") == id) return number.ToString(CultureInfo.InvariantCulture);
+        }
+
+        return null;
     }
 
     private async Task<IList<MetadataCandidateDto>> SearchByIsbnAsync(string isbn, CancellationToken ct)
@@ -146,11 +204,15 @@ public partial class RanobeDbProvider : IMetadataProvider
         var seriesId = series.Int("id");
         if (seriesId != null)
         {
-            using var seriesDoc = await Http.GetJsonAsync($"{Api}/series/{seriesId}", ct);
-            var s = seriesDoc?.RootElement.Prop("series") ?? default;
+            var s = await GetSeriesAsync(seriesId.Value, ct);
             startYear = YearFrom(s.Int("c_start_date"))?.ToString(CultureInfo.InvariantCulture);
-            var thisBook = s.Arr("books").FirstOrDefault(b => b.Int("id") == book.Int("id"));
-            volume = thisBook.ValueKind == JsonValueKind.Object ? SortOrder(thisBook) : null;
+            var books = s.Arr("books").ToList();
+            var thisBook = books.FirstOrDefault(b => b.Int("id") == book.Int("id"));
+            if (thisBook.ValueKind == JsonValueKind.Object)
+            {
+                volume = VolumeNumber(books, thisBook);
+                if (volume == null) notes.Add("This is a side book of the series, with no volume number of its own");
+            }
         }
 
         var original = book.Arr("editions").FirstOrDefault(e => e.Int("eid") == 0);
@@ -208,13 +270,6 @@ public partial class RanobeDbProvider : IMetadataProvider
     }
 
     private static string StaffName(JsonElement staff) => staff.Str("romaji") ?? staff.Str("name") ?? "?";
-
-    private static string? SortOrder(JsonElement book)
-    {
-        var order = book.Num("sort_order");
-
-        return order?.ToString(CultureInfo.InvariantCulture);
-    }
 
     private static int? ReleaseDateFor(JsonElement book, string lang)
     {

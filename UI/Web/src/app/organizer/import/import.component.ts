@@ -19,6 +19,14 @@ import {ImportEditModalComponent} from '../import-edit-modal/import-edit-modal.c
 import {editModal} from '../../_models/modal/modal-options';
 import {ConfirmService} from '../../shared/confirm.service';
 import {translate} from '@jsverse/transloco';
+import {ImportSeriesModalComponent} from '../import-series-modal/import-series-modal.component';
+
+/** Files in Import whose names point to the same series */
+export interface ImportGroup {
+  key: string;
+  name: string;
+  items: ImportItem[];
+}
 
 /**
  * Kavita-mod: the Import tab. Lists what is waiting in the Import folder and what Kavita makes of it. Read-only.
@@ -45,6 +53,24 @@ export class ImportComponent implements OnInit {
   withWarnings = computed(() => this.items().filter(i => i.warnings.length > 0).length);
   withMatches = computed(() => this.items().filter(i => i.matches.length > 0).length);
 
+  /** Paths of the files ticked for matching as one series */
+  selected = signal<ReadonlySet<string>>(new Set());
+  selectedItems = computed(() => this.items().filter(i => this.selected().has(i.relativePath)));
+  /** Series with more than one file in Import, read from the file names */
+  groups = computed<ImportGroup[]>(() => {
+    const groups = new Map<string, ImportGroup>();
+    for (const item of this.items()) {
+      if (!item.kavitaCanRead) continue;
+      const name = item.nameSeries || item.series;
+      if (!name) continue;
+      const key = name.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
+      const group = groups.get(key) ?? {key, name, items: []};
+      group.items.push(item);
+      groups.set(key, group);
+    }
+    return [...groups.values()].filter(g => g.items.length > 1).sort((a, b) => b.items.length - a.items.length);
+  });
+
   ngOnInit() {
     this.load();
   }
@@ -54,6 +80,8 @@ export class ImportComponent implements OnInit {
     this.organizerService.getImport().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: listing => {
         this.listing.set(listing);
+        const paths = new Set(listing.items.map(i => i.relativePath));
+        this.selected.set(new Set([...this.selected()].filter(p => paths.has(p))));
         this.loading.set(false);
       },
       error: () => this.loading.set(false)
@@ -101,6 +129,40 @@ export class ImportComponent implements OnInit {
         this.toastr.error(err.error?.error ?? translate('import-page.apply-failed'));
       }
     });
+  }
+
+  isSelected(item: ImportItem) {
+    return this.selected().has(item.relativePath);
+  }
+
+  toggle(item: ImportItem) {
+    const next = new Set(this.selected());
+    if (next.has(item.relativePath)) next.delete(item.relativePath); else next.add(item.relativePath);
+    this.selected.set(next);
+  }
+
+  selectGroup(group: ImportGroup) {
+    this.selected.set(new Set(group.items.map(i => i.relativePath)));
+  }
+
+  clearSelection() {
+    this.selected.set(new Set());
+  }
+
+  /** Opens the series match window for the ticked files, or for one group */
+  matchAsSeries(group?: ImportGroup) {
+    const items = group ? group.items : this.selectedItems();
+    if (items.length === 0) return;
+
+    const ref = this.modalService.open(ImportSeriesModalComponent, {size: 'xl', scrollable: true});
+    ref.componentInstance.items = items;
+    ref.componentInstance.seriesName = group?.name ?? (items[0].nameSeries || items[0].series || '');
+    ref.closed.subscribe((changed: boolean) => {
+      if (!changed) return;
+      this.clearSelection();
+      this.load();
+    });
+    ref.dismissed.subscribe(() => this.load());
   }
 
   trackBy(_: number, item: ImportItem) {

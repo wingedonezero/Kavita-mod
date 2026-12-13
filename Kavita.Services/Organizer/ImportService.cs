@@ -392,6 +392,8 @@ public class ImportService(
             Year = comicInfo?.Year > 0 ? comicInfo.Year : null,
             Language = Blank(comicInfo?.LanguageISO),
             Isbn = Blank(comicInfo?.Isbn),
+            NameSeries = canRead ? Blank(Parser.ParseSeries(info.Name, LibraryType.Manga)) : null,
+            NameVolume = canRead ? Number(Parser.ParseVolume(info.Name, LibraryType.Manga)) : null,
             FileCrc32 = sums?.FileCrc32,
             ContentFingerprint = sums?.ContentFingerprint,
             Matches = matches,
