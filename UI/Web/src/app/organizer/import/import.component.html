@@ -79,7 +79,7 @@
                     <a href="javascript:void(0)" (click)="edit(item)" [title]="t('edit')">{{item.relativePath}}</a>
                     @if (item.hasDraft) {<span class="badge bg-success ms-1">{{t('edited')}}</span>}
                   </div>
-                  @if (item.hasDraft) {
+                  @if (canApply(item)) {
                     <button class="btn btn-primary btn-sm mt-1" type="button" (click)="apply(item)" [disabled]="applying() !== null">
                       @if (applying() === item.relativePath) {<span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>}
                       <i class="fa-solid fa-file-export me-1" aria-hidden="true"></i>{{t('apply')}}
@@ -117,11 +117,23 @@
               <ngx-datatable-column prop="matches" [sortable]="false" [draggable]="false" [resizeable]="false" [flexGrow]="2">
                 <ng-template let-column="column" ngx-datatable-header-template>{{t('library-header')}}</ng-template>
                 <ng-template let-item="row" ngx-datatable-cell-template>
+                  @if (item.known; as known) {
+                    @if (!known.stillInLibrary) {
+                      <div class="mb-1">
+                        <span class="badge bg-success me-1">{{t('known')}}</span>{{knownLabel(item)}}
+                        <div class="small text-muted">{{t(known.source === 'record' ? 'known-record' : 'known-library', {library: known.libraryName})}}</div>
+                      </div>
+                    }
+                  }
                   @for (match of item.matches; track match.seriesId + match.kind) {
                     <div>
+                      @if (match.fileMissing) {
+                        <span class="badge bg-success me-1">{{t('match-came-back')}}</span>
+                      } @else {
                       <span class="badge me-1" [class.bg-danger]="match.kind === 'identical-file'"
                             [class.bg-warning]="match.kind === 'same-content'" [class.text-dark]="match.kind === 'same-content'"
                             [class.bg-info]="match.kind === 'series-name'">{{t('match-' + match.kind)}}</span>
+                      }
                       <a [routerLink]="['/library', match.libraryId, 'series', match.seriesId]">{{match.seriesName}}</a>
                       <span class="text-muted small"> ({{match.libraryName}})</span>
                     </div>
@@ -153,7 +165,7 @@
                   <a href="javascript:void(0)" (click)="edit(item)">{{item.relativePath}}</a>
                   @if (item.hasDraft) {<span class="badge bg-success ms-1">{{t('edited')}}</span>}
                 </h6>
-                @if (item.hasDraft) {
+                @if (canApply(item)) {
                   <button class="btn btn-primary btn-sm mb-2" type="button" (click)="apply(item)" [disabled]="applying() !== null">{{t('apply')}}</button>
                 }
                 <div class="small text-muted mb-2">

@@ -149,11 +149,89 @@ public class ImportService(
         var saved = await unitOfWork.OrganizerRepository.GetImportDraftAsync(Relative(path, importFolder), ct);
         if (saved != null)
         {
-            var draft = JsonSerializer.Deserialize<ImportDraftDto>(saved.DraftJson, DraftJson);
-            if (draft != null) return draft with { RelativePath = saved.RelativePath, Saved = true };
+            var savedDraft = JsonSerializer.Deserialize<ImportDraftDto>(saved.DraftJson, DraftJson);
+            if (savedDraft != null) return savedDraft with { RelativePath = saved.RelativePath, Saved = true };
         }
 
-        return await DraftFromFileAsync(path, importFolder, ct);
+        // A book that has come back starts from what the organizer knew about it
+        var fingerprint = Checksums(new FileInfo(path)).ContentFingerprint;
+        var record = await ReturningRecordAsync(fingerprint, ct);
+        if (record != null) return DraftFromRecord(record, Relative(path, importFolder));
+
+        var draft = await DraftFromFileAsync(path, importFolder, ct);
+        var formerly = (await FindMatchesAsync(new FileChecksums(string.Empty, string.Empty, fingerprint, 0, null), null, ct))
+            .FirstOrDefault(m => m.FileMissing);
+
+        // Known only to the library: keep its library and series name, the rest comes from the file
+        return formerly == null
+            ? draft
+            : draft with { LibraryId = formerly.LibraryId, Metadata = draft.Metadata with { Series = formerly.SeriesName } };
+    }
+
+    /// <summary>
+    /// The organizer's record of this book, when the book has left its library (its recorded file is gone)
+    /// </summary>
+    private async Task<BookRecord?> ReturningRecordAsync(string? fingerprint, CancellationToken ct)
+    {
+        if (fingerprint == null) return null;
+
+        var records = await unitOfWork.OrganizerRepository.GetBookRecordsByFingerprintAsync(fingerprint, ct);
+        if (records.Any(r => File.Exists(r.FilePath))) return null; // still in a library: a second copy, not a return
+
+        return records.OrderByDescending(r => r.UpdatedUtc).FirstOrDefault();
+    }
+
+    private static ImportDraftDto DraftFromRecord(BookRecord record, string relativePath)
+    {
+        var details = JsonSerializer.Deserialize<BookMetadata>(record.DetailsJson, BookRecordJson.Options) ?? new BookMetadata();
+        var sources = record.SourcesJson == null
+            ? []
+            : JsonSerializer.Deserialize<Dictionary<string, string>>(record.SourcesJson, BookRecordJson.Options) ?? [];
+
+        return new ImportDraftDto
+        {
+            RelativePath = relativePath,
+            Metadata = details,
+            LibraryId = record.LibraryId,
+            Kind = record.Kind is { } kind ? (BookKind) kind : null,
+            StartYear = record.StartYear,
+            Edition = record.Edition,
+            ProviderIds = details.Identifiers == null ? [] : new Dictionary<string, string>(details.Identifiers),
+            Sources = sources,
+            Saved = false,
+            FromRecord = true,
+        };
+    }
+
+    /// <summary>
+    /// What the organizer or the library knows about a book with this fingerprint, if anything
+    /// </summary>
+    private async Task<KnownBookDto?> RecogniseAsync(string? fingerprint, IList<ImportLibraryMatchDto> matches, CancellationToken ct)
+    {
+        if (fingerprint == null) return null;
+
+        var records = await unitOfWork.OrganizerRepository.GetBookRecordsByFingerprintAsync(fingerprint, ct);
+        var record = records.OrderByDescending(r => File.Exists(r.FilePath)).ThenByDescending(r => r.UpdatedUtc).FirstOrDefault();
+        if (record != null)
+        {
+            var details = JsonSerializer.Deserialize<BookMetadata>(record.DetailsJson, BookRecordJson.Options) ?? new BookMetadata();
+            var library = record.LibraryId == null ? null : await unitOfWork.OrganizerRepository.GetLibraryWithFoldersAsync(record.LibraryId.Value, ct);
+            return new KnownBookDto
+            {
+                Source = "record", Series = details.Series, Volume = details.Volume, Number = details.Number,
+                LibraryId = record.LibraryId, LibraryName = library?.Name, FormerPath = record.FilePath,
+                StillInLibrary = File.Exists(record.FilePath),
+            };
+        }
+
+        var match = matches.Where(m => m.Kind is "identical-file" or "same-content").OrderBy(m => m.FileMissing).FirstOrDefault();
+        return match == null
+            ? null
+            : new KnownBookDto
+            {
+                Source = "library", Series = match.SeriesName, LibraryId = match.LibraryId, LibraryName = match.LibraryName,
+                FormerPath = match.FilePath, StillInLibrary = !match.FileMissing,
+            };
     }
 
     public async Task<ImportDraftDto> SaveDraftAsync(ImportDraftDto draft, CancellationToken ct = default)
@@ -366,6 +444,7 @@ public class ImportService(
         }
 
         var matches = await FindMatchesAsync(sums, parsed?.Series, ct);
+        var known = await RecogniseAsync(sums?.ContentFingerprint, matches, ct);
 
         return new ImportItemDto
         {
@@ -399,6 +478,7 @@ public class ImportService(
             FileCrc32 = sums?.FileCrc32,
             ContentFingerprint = sums?.ContentFingerprint,
             Matches = matches,
+            Known = known,
             Warnings = warnings,
         };
     }
@@ -410,7 +490,9 @@ public class ImportService(
         {
             foreach (var (match, sha) in await unitOfWork.OrganizerRepository.GetFilesByFingerprintAsync(sums.ContentFingerprint, ct))
             {
-                matches.Add(sha == sums.FileSha256 ? match with { Kind = "identical-file" } : match);
+                // A library file that is no longer on disk means the book left and has come back, not a second copy
+                var found = sha == sums.FileSha256 ? match with { Kind = "identical-file" } : match;
+                matches.Add(found with { FileMissing = found.FilePath == null || !File.Exists(found.FilePath) });
             }
         }
 

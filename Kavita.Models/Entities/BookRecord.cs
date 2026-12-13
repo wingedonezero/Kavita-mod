@@ -19,6 +19,12 @@ public class BookRecord
     public string? ContentFingerprint { get; set; }
     /// <summary>CRC32 of the file as filed</summary>
     public string? FileCrc32 { get; set; }
+    /// <summary>How the book was named when filed (BookKind), so it can be filed the same way if it comes back</summary>
+    public int? Kind { get; set; }
+    /// <summary>Year the series began, as used in its folder name</summary>
+    public string? StartYear { get; set; }
+    /// <summary>Edition label, if any</summary>
+    public string? Edition { get; set; }
     /// <summary>Every detail, as JSON (BookMetadata)</summary>
     public required string DetailsJson { get; set; }
     /// <summary>Where each field came from, as JSON: field name → source (e.g. "ranobedb", "manual", "file")</summary>

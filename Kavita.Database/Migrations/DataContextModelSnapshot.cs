@@ -155,11 +155,17 @@ namespace Kavita.Database.Migrations
                     b.Property<string>("DetailsJson")
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("Edition")
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("FileCrc32")
                         .HasColumnType("TEXT");
 
                     b.Property<string>("FilePath")
                         .HasColumnType("TEXT");
+
+                    b.Property<int?>("Kind")
+                        .HasColumnType("INTEGER");
 
                     b.Property<int?>("LibraryId")
                         .HasColumnType("INTEGER");
@@ -168,6 +174,9 @@ namespace Kavita.Database.Migrations
                         .HasColumnType("INTEGER");
 
                     b.Property<string>("SourcesJson")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("StartYear")
                         .HasColumnType("TEXT");
 
                     b.Property<DateTime>("UpdatedUtc")

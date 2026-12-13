@@ -13,6 +13,21 @@ export interface ImportLibraryMatch {
   libraryId: number;
   libraryName: string;
   filePath: string | null;
+  /** The library's file is no longer on disk: the book left and has come back */
+  fileMissing: boolean;
+}
+
+/** A book recognised in Import by its content fingerprint */
+export interface KnownBook {
+  source: 'record' | 'library';
+  series: string | null;
+  volume: string | null;
+  number: string | null;
+  libraryId: number | null;
+  libraryName: string | null;
+  formerPath: string | null;
+  /** That file is still there: this is a second copy, not the book coming back */
+  stillInLibrary: boolean;
 }
 
 export interface ImportItem {
@@ -40,6 +55,7 @@ export interface ImportItem {
   fileCrc32: string | null;
   contentFingerprint: string | null;
   hasDraft: boolean;
+  known: KnownBook | null;
   matches: ImportLibraryMatch[];
   warnings: string[];
 }
@@ -112,6 +128,8 @@ export interface ImportDraft {
   /** Where each field's value came from, by field name (e.g. "title" → "ranobedb", "series" → "manual") */
   sources?: Record<string, string>;
   saved: boolean;
+  /** From the organizer's record of a book that has come back: it can be applied as it is */
+  fromRecord?: boolean;
 }
 
 export interface ImportNamePreview {

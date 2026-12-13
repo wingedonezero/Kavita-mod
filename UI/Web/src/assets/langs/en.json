@@ -1950,7 +1950,11 @@
         "match-as-series": "Match as series",
         "selected-count": "{{count}} files selected",
         "clear-selection": "Clear",
-        "select-file": "Select {{name}}"
+        "select-file": "Select {{name}}",
+        "known": "Known",
+        "known-record": "Came back; its details on record will be used ({{library}})",
+        "known-library": "Came back to {{library}}; match it to fill in its details",
+        "match-came-back": "Its place in the library"
     },
     "import-series-modal": {
         "title": "Match as series · {{count}} files",
