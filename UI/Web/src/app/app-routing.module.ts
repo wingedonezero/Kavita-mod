@@ -25,6 +25,11 @@ export const routes: Routes = [
         loadChildren: () => import('./_routes/settings-routing.module').then(m => m.routes)
       },
       {
+        // Kavita-mod: library organizer
+        path: 'import',
+        loadChildren: () => import('./_routes/organizer-routing.module').then(m => m.routes)
+      },
+      {
         path: 'collections',
         loadChildren: () => import('./_routes/collections-routing.module').then(m => m.routes)
       },

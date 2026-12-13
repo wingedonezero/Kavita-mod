@@ -1,0 +1,128 @@
+<ng-container *transloco="let t; prefix: 'import-page'">
+  <div class="main-container container-fluid">
+    <app-side-nav-companion-bar>
+      <h4 title>{{t('title')}}</h4>
+      @if (listing() && !listing()!.error) {
+        <h5 subtitle>{{t('subtitle', {count: items().length, warnings: withWarnings(), matches: withMatches()})}}</h5>
+      }
+    </app-side-nav-companion-bar>
+
+    <app-loading [loading]="loading()" />
+
+    @if (listing(); as l) {
+      <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+        <div class="text-muted small me-auto">
+          @if (l.importFolder) {
+            {{t('import-folder')}} <code>{{l.importFolder}}</code>
+          } @else {
+            {{t('no-books-folder')}}
+          }
+        </div>
+        <button class="btn btn-secondary btn-sm" type="button" (click)="chooseBooksFolder()">
+          <i class="fa-solid fa-folder-open me-1" aria-hidden="true"></i>{{t(l.booksFolder ? 'change-books-folder' : 'choose-books-folder')}}
+        </button>
+        @if (l.booksFolder) {
+          <button class="btn btn-primary btn-sm" type="button" (click)="load()" [disabled]="loading()">
+            <i class="fa-solid fa-rotate me-1" aria-hidden="true"></i>{{t('refresh')}}
+          </button>
+        }
+      </div>
+
+      @if (l.error) {
+        <div class="alert alert-info">{{l.error}}</div>
+      } @else if (items().length === 0) {
+        <p>{{t('empty')}}</p>
+      } @else {
+        <app-responsive-table [rows]="items()" [trackByFn]="trackBy">
+          <ng-template #tableTemplate>
+            <ngx-datatable class="bootstrap" [rows]="items()" [columnMode]="'flex'" rowHeight="auto" [footerHeight]="50" [limit]="25">
+
+              <ngx-datatable-column prop="relativePath" [sortable]="true" [draggable]="false" [resizeable]="false" [flexGrow]="3">
+                <ng-template let-column="column" ngx-datatable-header-template>{{t('file-header')}}</ng-template>
+                <ng-template let-item="row" ngx-datatable-cell-template>
+                  <div class="text-break">{{item.relativePath}}</div>
+                  <div class="small text-muted">
+                    <span class="badge me-1" [class.bg-primary]="item.kavitaCanRead" [class.bg-danger]="!item.kavitaCanRead">{{item.extension}}</span>
+                    {{item.bytes | bytes}}@if (item.pages) {<span> · {{t('pages', {count: item.pages})}}</span>}
+                    @if (item.fileCrc32) {<span class="ms-1" [title]="item.contentFingerprint ?? ''"> · CRC32 {{item.fileCrc32}}</span>}
+                  </div>
+                </ng-template>
+              </ngx-datatable-column>
+
+              <ngx-datatable-column prop="series" [sortable]="true" [draggable]="false" [resizeable]="false" [flexGrow]="3">
+                <ng-template let-column="column" ngx-datatable-header-template>{{t('reads-as-header')}}</ng-template>
+                <ng-template let-item="row" ngx-datatable-cell-template>
+                  @if (item.kavitaCanRead) {
+                    <div><strong>{{item.series || t('no-series')}}</strong> {{numberLabel(item)}}
+                      @if (item.isSpecial) {<span class="badge bg-secondary ms-1">{{t('special')}}</span>}
+                    </div>
+                    @if (item.title && item.title !== item.series) {<div>{{item.title}}</div>}
+                    <div class="small text-muted">
+                      {{[item.writers, item.publisher, item.year, item.language].filter(x => !!x).join(' · ')}}
+                      @if (item.isbn) {<span> · ISBN {{item.isbn}}</span>}
+                    </div>
+                    <div class="small">
+                      @if (item.hasMetadata) {<span class="text-success">{{t('has-metadata')}}</span>}
+                      @else {<span class="text-muted">{{t('from-name')}}</span>}
+                    </div>
+                  }
+                </ng-template>
+              </ngx-datatable-column>
+
+              <ngx-datatable-column prop="matches" [sortable]="false" [draggable]="false" [resizeable]="false" [flexGrow]="2">
+                <ng-template let-column="column" ngx-datatable-header-template>{{t('library-header')}}</ng-template>
+                <ng-template let-item="row" ngx-datatable-cell-template>
+                  @for (match of item.matches; track match.seriesId + match.kind) {
+                    <div>
+                      <span class="badge me-1" [class.bg-danger]="match.kind === 'identical-file'"
+                            [class.bg-warning]="match.kind === 'same-content'" [class.text-dark]="match.kind === 'same-content'"
+                            [class.bg-info]="match.kind === 'series-name'">{{t('match-' + match.kind)}}</span>
+                      <a [routerLink]="['/library', match.libraryId, 'series', match.seriesId]">{{match.seriesName}}</a>
+                      <span class="text-muted small"> ({{match.libraryName}})</span>
+                    </div>
+                  } @empty {
+                    <span class="text-muted small">{{t('new-to-library')}}</span>
+                  }
+                </ng-template>
+              </ngx-datatable-column>
+
+              <ngx-datatable-column prop="warnings" [sortable]="false" [draggable]="false" [resizeable]="false" [flexGrow]="2">
+                <ng-template let-column="column" ngx-datatable-header-template>{{t('check-header')}}</ng-template>
+                <ng-template let-item="row" ngx-datatable-cell-template>
+                  @for (warning of item.warnings; track warning) {
+                    <div class="small text-warning"><i class="fa-solid fa-triangle-exclamation me-1" aria-hidden="true"></i>{{warning}}</div>
+                  } @empty {
+                    <span class="small text-success"><i class="fa-solid fa-check me-1" aria-hidden="true"></i>{{t('no-problems')}}</span>
+                  }
+                </ng-template>
+              </ngx-datatable-column>
+            </ngx-datatable>
+          </ng-template>
+
+          <ng-template #cardTemplate let-item let-idx="index">
+            <div class="card mb-3">
+              <div class="card-body">
+                <h6 class="card-title text-break">{{item.relativePath}}</h6>
+                <div class="small text-muted mb-2">
+                  <span class="badge me-1" [class.bg-primary]="item.kavitaCanRead" [class.bg-danger]="!item.kavitaCanRead">{{item.extension}}</span>
+                  {{item.bytes | bytes}}@if (item.fileCrc32) {<span> · CRC32 {{item.fileCrc32}}</span>}
+                </div>
+                @if (item.kavitaCanRead) {
+                  <div><strong>{{item.series || t('no-series')}}</strong> {{numberLabel(item)}}</div>
+                  @if (item.title && item.title !== item.series) {<div>{{item.title}}</div>}
+                }
+                @for (match of item.matches; track match.seriesId + match.kind) {
+                  <div class="small">{{t('match-' + match.kind)}}:
+                    <a [routerLink]="['/library', match.libraryId, 'series', match.seriesId]">{{match.seriesName}}</a></div>
+                }
+                @for (warning of item.warnings; track warning) {
+                  <div class="small text-warning">{{warning}}</div>
+                }
+              </div>
+            </div>
+          </ng-template>
+        </app-responsive-table>
+      }
+    }
+  </div>
+</ng-container>

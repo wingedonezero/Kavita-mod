@@ -92,6 +92,7 @@ public static class ApplicationServiceExtensions
         services.AddScoped<IBookMetadataWriter, BookMetadataWriter>(); // Kavita-mod
         services.AddScoped<IBookNamer, BookNamer>(); // Kavita-mod
         services.AddScoped<IBookFileMover, BookFileMover>(); // Kavita-mod
+        services.AddScoped<IImportService, ImportService>(); // Kavita-mod
         services.AddScoped<IFolderWatchService, FolderWatchService>();
         services.AddSingleton<IMountDetectorService, MountDetectorService>();
         // IFileSystem is scoped; a singleton must not hold a scoped instance, and FileSystem keeps no state

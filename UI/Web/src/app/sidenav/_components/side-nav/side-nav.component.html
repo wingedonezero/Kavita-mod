@@ -17,6 +17,11 @@
           </ng-container>
         </app-side-nav-item>
 
+        <!-- Kavita-mod: library organizer -->
+        @if (accountService.hasAdminRole()) {
+          <app-side-nav-item cdkDrag cdkDragDisabled icon="fa-file-import" [title]="t('import')" link="/import/" />
+        }
+
         @if (navStreams$ | async; as streams) {
           @if (showAll) {
             <app-side-nav-item cdkDrag cdkDragDisabled icon="fa fa-chevron-left"
