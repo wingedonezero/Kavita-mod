@@ -743,8 +743,10 @@ public partial class BookService(
         // Creators without a role refinement are assumed to be writers.
         // This handles both: EPUBs with no refinements at all, and EPUBs
         // where only some creators have refinements (mixed case).
+        // Kavita-mod: an EPUB 2 creator carries its role in opf:role (e.g. "trl" for a translator); use it when known.
         var unrefinedCreators = epubBook.Schema.Package.Metadata.Creators
             .Where(c => string.IsNullOrEmpty(c.Id) || !refinedCreatorIds.Contains(c.Id))
+            .Where(c => string.IsNullOrEmpty(c.Role) || !ApplyRole(c.Role.Trim().ToLowerInvariant(), info, c))
             .Select(c => Parser.CleanAuthor(c.Creator))
             .Where(name => !string.IsNullOrEmpty(name))
             .ToList();
@@ -856,39 +858,49 @@ public partial class BookService(
 
     private static void PopulatePerson(EpubMetadataMeta metadataItem, ComicInfo info, EpubMetadataCreator person)
     {
-        switch (metadataItem.Content)
+        ApplyRole(metadataItem.Content, info, person);
+    }
+
+    /// <summary>
+    /// Adds the person to the field for their MARC relator role. Returns false for a role Kavita has no field for.
+    /// </summary>
+    private static bool ApplyRole(string role, ComicInfo info, EpubMetadataCreator person)
+    {
+        switch (role)
         {
             case "art":
             case "artist":
                 info.CoverArtist += AppendAuthor(person);
-                return;
+                return true;
             case "aut":
             case "author":
             case "creator":
             case "cre":
                 info.Writer += AppendAuthor(person);
-                return;
+                return true;
             case "pbl":
             case "publisher":
                 info.Publisher += AppendAuthor(person);
-                return;
+                return true;
             case "trl":
             case "translator":
                 info.Translator += AppendAuthor(person);
-                return;
+                return true;
             case "edt":
             case "editor":
                 info.Editor += AppendAuthor(person);
-                return;
+                return true;
             case "ill":
             case "illustrator":
                 info.Inker += AppendAuthor(person);
-                return;
+                return true;
             case "clr":
             case "colorist":
                 info.Colorist += AppendAuthor(person);
-                return;
+                return true;
         }
+
+        return false;
     }
 
     private static string AppendAuthor(EpubMetadataCreator person)

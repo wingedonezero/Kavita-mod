@@ -155,15 +155,10 @@ public class BookMetadataWriterTests : IDisposable
         Assert.Equal("2", info.Volume);
         Assert.Contains("Jane Austen", info.Writer);
         Assert.DoesNotContain("Old Author", info.Writer);
-        if (epub3)
-        {
-            Assert.Contains("A Translator", info.Translator);
-        }
-        else
-        {
-            // Kavita only reads roles from EPUB 3 refinements; check the EPUB 2 form is written correctly instead
-            Assert.Contains("opf:role=\"trl\">A Translator", Opf(path));
-        }
+        // Kavita-mod: Kavita's reader now honours EPUB 2 opf:role too, so a translator is never read as a writer
+        Assert.Contains("A Translator", info.Translator);
+        Assert.DoesNotContain("A Translator", info.Writer);
+        if (!epub3) Assert.Contains("opf:role=\"trl\">A Translator", Opf(path));
         Assert.Equal("Test House", info.Publisher);
         Assert.Equal("en", info.LanguageISO);
         Assert.Equal(1813, info.Year);
