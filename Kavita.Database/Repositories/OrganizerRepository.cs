@@ -88,4 +88,32 @@ public class OrganizerRepository(DataContext context) : IOrganizerRepository
             .AsNoTracking()
             .ToListAsync(ct);
     }
+
+    public async Task<ImportDraft?> GetImportDraftAsync(string relativePath, CancellationToken ct = default)
+    {
+        return await context.ImportDraft.FirstOrDefaultAsync(d => d.RelativePath == relativePath, ct);
+    }
+
+    public async Task<IList<string>> GetImportDraftPathsAsync(CancellationToken ct = default)
+    {
+        return await context.ImportDraft.Select(d => d.RelativePath).ToListAsync(ct);
+    }
+
+    public void AddImportDraft(ImportDraft draft)
+    {
+        context.ImportDraft.Add(draft);
+    }
+
+    public void RemoveImportDraft(ImportDraft draft)
+    {
+        context.ImportDraft.Remove(draft);
+    }
+
+    public async Task<Library?> GetLibraryWithFoldersAsync(int libraryId, CancellationToken ct = default)
+    {
+        return await context.Library
+            .Include(l => l.Folders)
+            .AsNoTracking()
+            .FirstOrDefaultAsync(l => l.Id == libraryId, ct);
+    }
 }

@@ -1,0 +1,195 @@
+<ng-container *transloco="let t; prefix: 'import-edit-modal'">
+  <app-edit-modal-shell
+    [activeTabId]="activeId"
+    (activeTabIdChange)="changeTab($event)"
+    [formGroup]="editForm"
+    [translocoPrefix]="'import-edit-modal'"
+    [title]="t('title')"
+    (close)="close()"
+    (save)="save()">
+
+    <ng-template #title>
+      {{t('title')}} <span class="text-muted small text-break">{{item.relativePath}}</span>
+    </ng-template>
+
+    <!-- Details: what goes into the book -->
+    <ng-template [appEditTab]="Tabs.General">
+      @if (!loading()) {
+        <div class="row">
+          <div class="col-md-12 mb-3">
+            @if (editForm.get('title'); as c) {
+              <app-setting-item [title]="t('title-label')" [showEdit]="false" [toggleOnViewClick]="false" [control]="c">
+                <ng-template #view><input class="form-control" formControlName="title" type="text" [appFormField]="c"></ng-template>
+              </app-setting-item>
+            }
+          </div>
+        </div>
+        <div class="row">
+          <div class="col-md-6 mb-3">
+            @if (editForm.get('series'); as c) {
+              <app-setting-item [title]="t('series-label')" [showEdit]="false" [toggleOnViewClick]="false" [control]="c">
+                <ng-template #view><input class="form-control" formControlName="series" type="text" [appFormField]="c"></ng-template>
+              </app-setting-item>
+            }
+          </div>
+          <div class="col-md-3 col-6 mb-3">
+            @if (editForm.get('volume'); as c) {
+              <app-setting-item [title]="t('volume-label')" [showEdit]="false" [toggleOnViewClick]="false" [control]="c">
+                <ng-template #view><input class="form-control" formControlName="volume" type="text" inputmode="decimal" [appFormField]="c"></ng-template>
+              </app-setting-item>
+            }
+          </div>
+          <div class="col-md-3 col-6 mb-3">
+            @if (editForm.get('number'); as c) {
+              <app-setting-item [title]="t('number-label')" [showEdit]="false" [toggleOnViewClick]="false" [control]="c">
+                <ng-template #view><input class="form-control" formControlName="number" type="text" inputmode="decimal" [appFormField]="c"></ng-template>
+              </app-setting-item>
+            }
+          </div>
+        </div>
+        <div class="row">
+          <div class="col-md-6 mb-3">
+            @if (editForm.get('writers'); as c) {
+              <app-setting-item [title]="t('writers-label')" [subtitle]="t('comma-help')" [showEdit]="false" [toggleOnViewClick]="false" [control]="c">
+                <ng-template #view><input class="form-control" formControlName="writers" type="text" [appFormField]="c"></ng-template>
+              </app-setting-item>
+            }
+          </div>
+          <div class="col-md-6 mb-3">
+            @if (editForm.get('translators'); as c) {
+              <app-setting-item [title]="t('translators-label')" [subtitle]="t('comma-help')" [showEdit]="false" [toggleOnViewClick]="false" [control]="c">
+                <ng-template #view><input class="form-control" formControlName="translators" type="text" [appFormField]="c"></ng-template>
+              </app-setting-item>
+            }
+          </div>
+        </div>
+        <div class="row">
+          <div class="col-md-6 mb-3">
+            @if (editForm.get('publisher'); as c) {
+              <app-setting-item [title]="t('publisher-label')" [showEdit]="false" [toggleOnViewClick]="false" [control]="c">
+                <ng-template #view><input class="form-control" formControlName="publisher" type="text" [appFormField]="c"></ng-template>
+              </app-setting-item>
+            }
+          </div>
+          <div class="col-md-3 col-6 mb-3">
+            @if (editForm.get('releaseDate'); as c) {
+              <app-setting-item [title]="t('date-label')" [subtitle]="t('date-help')" [showEdit]="false" [toggleOnViewClick]="false" [control]="c">
+                <ng-template #view><input class="form-control" formControlName="releaseDate" type="text" placeholder="yyyy-mm-dd" [appFormField]="c"></ng-template>
+              </app-setting-item>
+            }
+          </div>
+          <div class="col-md-3 col-6 mb-3">
+            @if (editForm.get('language'); as c) {
+              <app-setting-item [title]="t('language-label')" [showEdit]="false" [toggleOnViewClick]="false" [control]="c">
+                <ng-template #view><input class="form-control" formControlName="language" type="text" placeholder="en" [appFormField]="c"></ng-template>
+              </app-setting-item>
+            }
+          </div>
+        </div>
+        <div class="row">
+          <div class="col-md-6 mb-3">
+            @if (editForm.get('isbn'); as c) {
+              <app-setting-item [title]="t('isbn-label')" [showEdit]="false" [toggleOnViewClick]="false" [control]="c">
+                <ng-template #view><input class="form-control" formControlName="isbn" type="text" [appFormField]="c"></ng-template>
+              </app-setting-item>
+            }
+          </div>
+          <div class="col-md-6 mb-3">
+            @if (editForm.get('genres'); as c) {
+              <app-setting-item [title]="t('genres-label')" [subtitle]="t('comma-help')" [showEdit]="false" [toggleOnViewClick]="false" [control]="c">
+                <ng-template #view><input class="form-control" formControlName="genres" type="text" [appFormField]="c"></ng-template>
+              </app-setting-item>
+            }
+          </div>
+        </div>
+        <div class="row">
+          <div class="col-md-12 mb-3">
+            @if (editForm.get('summary'); as c) {
+              <app-setting-item [title]="t('summary-label')" [showEdit]="false" [toggleOnViewClick]="false" [control]="c">
+                <ng-template #view><textarea class="form-control" formControlName="summary" rows="4" [appFormField]="c"></textarea></ng-template>
+              </app-setting-item>
+            }
+          </div>
+        </div>
+      }
+    </ng-template>
+
+    <!-- Filing: library, kind, and the name it would get -->
+    <ng-template [appEditTab]="Tabs.Folder">
+      <div class="row">
+        <div class="col-md-6 mb-3">
+          <app-setting-item [title]="t('library-label')" [showEdit]="false" [toggleOnViewClick]="false">
+            <ng-template #view>
+              <select class="form-select" formControlName="libraryId">
+                <option [ngValue]="null">{{t('choose-library')}}</option>
+                @for (library of libraries(); track library.id) {
+                  <option [ngValue]="library.id">{{library.name}}</option>
+                }
+              </select>
+            </ng-template>
+          </app-setting-item>
+        </div>
+        <div class="col-md-6 mb-3">
+          <app-setting-item [title]="t('kind-label')" [showEdit]="false" [toggleOnViewClick]="false">
+            <ng-template #view>
+              <select class="form-select" formControlName="kind">
+                <option [ngValue]="null">{{t('kind-auto')}}</option>
+                @for (kind of kinds; track kind) {
+                  <option [ngValue]="kind">{{t('kind-' + kind)}}</option>
+                }
+              </select>
+            </ng-template>
+          </app-setting-item>
+        </div>
+      </div>
+      <div class="row">
+        <div class="col-md-6 mb-3">
+          @if (editForm.get('startYear'); as c) {
+            <app-setting-item [title]="t('start-year-label')" [subtitle]="t('start-year-help')" [showEdit]="false" [toggleOnViewClick]="false" [control]="c">
+              <ng-template #view><input class="form-control" formControlName="startYear" type="text" inputmode="numeric" [appFormField]="c"></ng-template>
+            </app-setting-item>
+          }
+        </div>
+        <div class="col-md-6 mb-3">
+          @if (editForm.get('edition'); as c) {
+            <app-setting-item [title]="t('edition-label')" [subtitle]="t('edition-help')" [showEdit]="false" [toggleOnViewClick]="false" [control]="c">
+              <ng-template #view><input class="form-control" formControlName="edition" type="text" [appFormField]="c"></ng-template>
+            </app-setting-item>
+          }
+        </div>
+      </div>
+
+      <h6 class="mt-2">{{t('preview-label')}}</h6>
+      @if (preview(); as p) {
+        @if (p.error) {
+          <div class="alert alert-warning">{{p.error}}</div>
+        } @else {
+          <div class="card"><div class="card-body">
+            <div class="text-muted small">{{p.libraryFolder}}/</div>
+            <div><i class="fa-solid fa-folder me-1" aria-hidden="true"></i>{{p.folder}}/</div>
+            <div class="ms-4 text-break"><i class="fa-solid fa-file me-1" aria-hidden="true"></i>{{p.fileName}}</div>
+          </div></div>
+          <div class="small text-muted mt-1">{{t('crc-help')}}</div>
+          @if (p.targetExists) {
+            <div class="alert alert-danger mt-2">{{t('target-exists')}}</div>
+          }
+        }
+      }
+    </ng-template>
+
+    <!-- The file itself -->
+    <ng-template [appEditTab]="Tabs.Info">
+      <div class="mb-2"><strong>{{t('file-label')}}</strong> <span class="text-break">{{item.relativePath}}</span></div>
+      <div class="mb-2 small text-muted">{{item.extension}} · {{item.bytes | bytes}}@if (item.fileCrc32) {<span> · CRC32 {{item.fileCrc32}}</span>}</div>
+      @if (item.contentFingerprint) {
+        <div class="mb-3 small text-muted text-break">{{t('fingerprint-label')}} {{item.contentFingerprint}}</div>
+      }
+      @for (match of item.matches; track match.seriesId + match.kind) {
+        <div class="small">{{t('match-label')}} {{match.seriesName}} ({{match.libraryName}}) · {{match.kind}}</div>
+      }
+      @for (warning of item.warnings; track warning) {
+        <div class="small text-warning"><i class="fa-solid fa-triangle-exclamation me-1" aria-hidden="true"></i>{{warning}}</div>
+      }
+    </ng-template>
+  </app-edit-modal-shell>
+</ng-container>

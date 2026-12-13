@@ -35,4 +35,14 @@ public interface IOrganizerRepository
     /// Series whose name, localized name or original name normalises to the given value
     /// </summary>
     Task<IList<ImportLibraryMatchDto>> GetSeriesByNormalizedNameAsync(string normalizedName, CancellationToken ct = default);
+
+    Task<ImportDraft?> GetImportDraftAsync(string relativePath, CancellationToken ct = default);
+    Task<IList<string>> GetImportDraftPathsAsync(CancellationToken ct = default);
+    void AddImportDraft(ImportDraft draft);
+    void RemoveImportDraft(ImportDraft draft);
+
+    /// <summary>
+    /// A library with its folders
+    /// </summary>
+    Task<Library?> GetLibraryWithFoldersAsync(int libraryId, CancellationToken ct = default);
 }
