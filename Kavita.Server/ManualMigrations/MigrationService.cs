@@ -248,6 +248,10 @@ public class MigrationService(IUnitOfWork unitOfWork, DataContext context, IVers
 
             #endregion
 
+            #region Kavita-mod
+            await new KavitaMod.ManualMigrateGenreTagCase().RunAsync(context, logger);
+            #endregion
+
             #endregion
 
             //  Update the version in the DB after all migrations are run
