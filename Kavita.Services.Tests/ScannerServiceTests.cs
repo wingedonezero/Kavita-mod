@@ -1417,8 +1417,12 @@ public class ScannerServiceTests: AbstractDbTest
     }
 
 
+    /// <summary>
+    /// Kavita-mod: the library's Enable Metadata setting is gone; even with the old value stored as off, the details
+    /// inside the file are read, so its localized series name joins the two into one series
+    /// </summary>
     [Fact]
-    public async Task ScanLibrary_MetadataDisabled_NoOverrides()
+    public async Task ScanLibrary_MetadataSettingOff_DetailsAreStillRead()
     {
         var (unitOfWork, _, _) = await CreateDatabase();
         var scannerHelper = new ScannerHelper(unitOfWork, _testOutputHelper);
@@ -1445,12 +1449,9 @@ public class ScannerServiceTests: AbstractDbTest
 
         var postLib = await unitOfWork.LibraryRepository.GetLibraryForIdAsync(library.Id, LibraryIncludes.Series);
 
-        // Validate that there are 2 series
         Assert.NotNull(postLib);
-        Assert.Equal(2, postLib.Series.Count);
-
-        Assert.Contains(postLib.Series, x => x.Name == "Immoral Guild");
-        Assert.Contains(postLib.Series, x => x.Name == "Futoku No Guild");
+        var series = Assert.Single(postLib.Series);
+        Assert.Equal("Immoral Guild", series.Name);
     }
 
     /// <summary>

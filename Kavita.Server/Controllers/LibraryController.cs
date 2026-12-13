@@ -74,7 +74,7 @@ public class LibraryController(
             .WithManageReadingLists(dto.ManageReadingLists)
             .WithAllowScrobbling(dto.AllowScrobbling)
             .WithAllowMetadataMatching(dto.AllowMetadataMatching)
-            .WithEnableMetadata(dto.EnableMetadata)
+            .WithEnableMetadata(true) // Kavita-mod: details are always read
             .WithMetadataProvider(dto.MetadataProvider)
             .Build();
         library.SyncFolders(dto.Folders);
@@ -767,7 +767,7 @@ public class LibraryController(
         library.ManageReadingLists = dto.ManageReadingLists;
         library.AllowScrobbling = dto.AllowScrobbling;
         library.AllowMetadataMatching = dto.AllowMetadataMatching;
-        library.EnableMetadata = dto.EnableMetadata;
+        library.EnableMetadata = true; // Kavita-mod: details are always read; the setting is gone
         library.RemovePrefixForSortName = dto.RemovePrefixForSortName;
         library.InheritWebLinksFromFirstChapter = dto.InheritWebLinksFromFirstChapter;
         library.DefaultLanguage = dto.DefaultLanguage;

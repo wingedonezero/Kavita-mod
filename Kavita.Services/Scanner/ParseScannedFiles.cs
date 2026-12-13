@@ -1183,11 +1183,13 @@ public partial class ParseScannedFiles
         var folder = Parser.NormalizePath(result.Folder);
         Interlocked.Add(ref _parsedFileCount, indexes.Count);
 
+        // Kavita-mod: details are always read (from the organizer's record first, then the file); the library's
+        // Enable Metadata setting is gone, since everything in a library came through Import with checked details
         if (indexes.Count < 100)
         {
             foreach (var i in indexes)
             {
-                parsed[i] = _readingItemService.ParseFile(files[i].Path, folder, result.LibraryRoot, library.Type, library.EnableMetadata);
+                parsed[i] = _readingItemService.ParseFile(files[i].Path, folder, result.LibraryRoot, library.Type, true);
             }
             return;
         }
@@ -1202,7 +1204,7 @@ public partial class ParseScannedFiles
             new ParallelOptions { MaxDegreeOfParallelism = maxConcurrency },
             (i, _) =>
             {
-                parsed[i] = _readingItemService.ParseFile(files[i].Path, folder, result.LibraryRoot, library.Type, library.EnableMetadata);
+                parsed[i] = _readingItemService.ParseFile(files[i].Path, folder, result.LibraryRoot, library.Type, true);
                 return ValueTask.CompletedTask;
             });
     }

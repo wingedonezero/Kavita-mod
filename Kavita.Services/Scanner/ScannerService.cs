@@ -699,11 +699,6 @@ public class ScannerService(
     {
         logger.LogInformation("[ScannerService] Beginning file scan on {LibraryName}", library.Name);
 
-        if (!library.EnableMetadata)
-        {
-            logger.LogInformation("[ScannerService] Warning! {LibraryName} has metadata turned off", library.Name);
-        }
-
         // This doesn't work for something like M:/Manga/ and a series has library folder as root
         var shouldUseLibraryScan = !(await unitOfWork.LibraryRepository.DoAnySeriesFoldersMatch(libraryFolderPaths));
         if (!shouldUseLibraryScan)

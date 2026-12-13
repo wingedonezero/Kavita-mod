@@ -44,6 +44,7 @@ public sealed record UpdateLibraryDto
     [Required]
     public bool AllowMetadataMatching { get; init; }
     /// <inheritdoc cref="Library.EnableMetadata"/>
+    /// <remarks>Kavita-mod: ignored; details are always read</remarks>
     [Required]
     public bool EnableMetadata { get; init; }
     /// <inheritdoc cref="Library.RemovePrefixForSortName"/>
