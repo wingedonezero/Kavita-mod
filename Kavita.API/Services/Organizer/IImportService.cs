@@ -29,6 +29,11 @@ public interface IImportService
     Task<ImportDraftDto> GetDraftAsync(string relativePath, CancellationToken ct = default);
 
     /// <summary>
+    /// A draft filled in from what a file itself says, with its path relative to <paramref name="rootFolder"/>
+    /// </summary>
+    Task<ImportDraftDto> DraftFromFileAsync(string path, string rootFolder, CancellationToken ct = default);
+
+    /// <summary>
     /// Saves the details entered for an Import file. Nothing is written to the file.
     /// </summary>
     Task<ImportDraftDto> SaveDraftAsync(ImportDraftDto draft, CancellationToken ct = default);

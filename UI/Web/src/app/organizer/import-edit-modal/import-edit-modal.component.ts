@@ -5,11 +5,11 @@ import {FormControl, FormGroup, ReactiveFormsModule} from '@angular/forms';
 import {NgbActiveModal} from '@ng-bootstrap/ng-bootstrap';
 import {translate, TranslocoDirective} from '@jsverse/transloco';
 import {ToastrService} from '@openng/ngx-toastr';
-import {debounceTime, switchMap} from 'rxjs';
+import {debounceTime, map, switchMap} from 'rxjs';
 import {OrganizerService} from '../../_services/organizer.service';
 import {LibraryService} from '../../_services/library.service';
 import {
-  BookKind, BookMetadata, ImportDraft, ImportItem, ImportNamePreview, MetadataCandidate, MetadataMatch, MetadataProvider
+  BookKind, BookMetadata, ImportDraft, ImportItem, ImportNamePreview, LibraryBook, MetadataCandidate, MetadataMatch, MetadataProvider
 } from '../../_models/organizer/import';
 import {Library} from '../../_models/library/library';
 import {Tabs} from '../../_models/tabs';
@@ -29,6 +29,8 @@ interface CompareRow {
 /**
  * Kavita-mod: edit the details of a file waiting in Import, choose its library and see the name it would get.
  * Saves a draft only; nothing is written to the file until Apply.
+ * Opened with a fileId instead, it edits a book already in a library: Save writes into the file and its record at
+ * once, and renames it if its name changes. The book stays in its library.
  */
 @Component({
   selector: 'app-import-edit-modal',
@@ -44,7 +46,20 @@ export class ImportEditModalComponent implements OnInit {
   private readonly toastr = inject(ToastrService);
   private readonly destroyRef = inject(DestroyRef);
 
-  @Input({required: true}) item!: ImportItem;
+  /** A file in Import */
+  @Input() item: ImportItem | null = null;
+  /** Or a book already in a library, by its file id */
+  @Input() fileId: number | null = null;
+  libraryBook = signal<LibraryBook | null>(null);
+  saving = signal(false);
+
+  get isLibraryBook() {
+    return this.fileId !== null;
+  }
+
+  get fileLabel() {
+    return this.item?.relativePath ?? this.libraryBook()?.draft.relativePath ?? '';
+  }
 
   protected readonly Tabs = Tabs;
   protected readonly kinds = [BookKind.Volume, BookKind.SeriesBook, BookKind.Chapter, BookKind.Issue, BookKind.Single];
@@ -96,7 +111,17 @@ export class ImportEditModalComponent implements OnInit {
     this.organizerService.getProviders().pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(providers => this.providers.set(providers));
 
-    this.organizerService.getDraft(this.item.relativePath).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(draft => {
+    const draft$ = this.isLibraryBook
+      ? this.organizerService.getLibraryBook(this.fileId!).pipe(map(book => {
+          this.libraryBook.set(book);
+          return book.draft;
+        }))
+      : this.organizerService.getDraft(this.item!.relativePath);
+
+    draft$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({error: err => {
+      this.toastr.error(typeof err.error === 'string' ? err.error : 'Could not open the book');
+      this.modal.close(false);
+    }, next: draft => {
       const m = draft.metadata;
       this.editForm.patchValue({
         title: m.title ?? '', series: m.series ?? '', volume: m.volume ?? '', number: m.number ?? '',
@@ -114,9 +139,10 @@ export class ImportEditModalComponent implements OnInit {
       }
       this.queryControl.setValue(m.series ?? m.title ?? '');
       this.isbnControl.setValue(m.isbn ?? '');
+      if (this.isLibraryBook) this.editForm.controls.libraryId.disable({emitEvent: false});
       this.loading.set(false);
       this.refreshPreview();
-    });
+    }});
 
     this.editForm.valueChanges.pipe(
       debounceTime(400),
@@ -230,6 +256,23 @@ export class ImportEditModalComponent implements OnInit {
   }
 
   save() {
+    if (this.isLibraryBook) {
+      this.saving.set(true);
+      this.organizerService.saveLibraryBook(this.toDraft()).subscribe({
+        next: result => {
+          this.saving.set(false);
+          this.toastr.success(translate('import-edit-modal.library-saved'));
+          for (const warning of result.warnings ?? []) this.toastr.warning(warning);
+          this.modal.close(true);
+        },
+        error: err => {
+          this.saving.set(false);
+          this.toastr.error(err.error?.error ?? (typeof err.error === 'string' ? err.error : 'Could not save'));
+        }
+      });
+      return;
+    }
+
     this.organizerService.saveDraft(this.toDraft()).subscribe({
       next: () => this.modal.close(true),
       error: err => this.toastr.error(typeof err.error === 'string' ? err.error : 'Could not save')
@@ -267,14 +310,15 @@ export class ImportEditModalComponent implements OnInit {
       const known = this.sources[field];
       const now = String(value ?? '');
       if (known && (known.value === now || !(field in this.editForm.controls))) sources[field] = known.source;
-      else if (known || now !== '') sources[field] = known ? 'manual' : (this.item.hasMetadata ? 'file' : 'name');
+      else if (known || now !== '') sources[field] = known ? 'manual' : (this.item?.hasMetadata ?? true ? 'file' : 'name');
     }
     for (const field of Object.keys(this.extra)) {
       if (this.sources[field]) sources[field] = this.sources[field].source;
     }
 
     return {
-      relativePath: this.item.relativePath,
+      relativePath: this.item?.relativePath ?? this.libraryBook()?.draft.relativePath ?? '',
+      fileId: this.fileId,
       metadata: {
         ...this.extra,
         title: text(v.title), series: text(v.series), volume: text(v.volume), number: text(v.number),
@@ -283,7 +327,7 @@ export class ImportEditModalComponent implements OnInit {
         isbn: text(v.isbn), genres: list(v.genres), tags: list(v.tags), illustrators: list(v.illustrators),
       },
       sources,
-      libraryId: v.libraryId === null ? null : Number(v.libraryId),
+      libraryId: this.libraryBook()?.libraryId ?? (v.libraryId === null ? null : Number(v.libraryId)),
       kind: v.kind === null || (v.kind as unknown) === '' ? null : Number(v.kind),
       startYear: text(v.startYear),
       edition: text(v.edition),

@@ -130,6 +130,23 @@ export interface ImportDraft {
   saved: boolean;
   /** From the organizer's record of a book that has come back: it can be applied as it is */
   fromRecord?: boolean;
+  /** Set for a book already in a library: its file id */
+  fileId?: number | null;
+}
+
+/** A book already in a library, opened in the organizer's editor */
+export interface LibraryBook {
+  draft: ImportDraft;
+  filePath: string;
+  seriesId: number;
+  seriesName: string;
+  libraryId: number;
+  libraryName: string;
+  bytes: number;
+  fileCrc32: string | null;
+  contentFingerprint: string | null;
+  hasRecord: boolean;
+  canHoldMetadata: boolean;
 }
 
 export interface ImportNamePreview {

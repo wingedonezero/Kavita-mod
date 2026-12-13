@@ -41,6 +41,8 @@ import {ActionItem} from "../_models/actionables/action-item";
 import {EMPTY, filter, from, Observable, of, switchMap, tap} from "rxjs";
 import {ActionEffect, ActionResult} from "../_models/actionables/action-result";
 import {EditChapterModalComponent} from "../_single-module/edit-chapter-modal/edit-chapter-modal.component";
+import {ImportEditModalComponent} from "../organizer/import-edit-modal/import-edit-modal.component";
+import {MangaFile} from "../_models/manga-file";
 import {PageBookmark} from "../_models/readers/page-bookmark";
 import {Router} from "@angular/router";
 import {
@@ -411,6 +413,9 @@ export class ActionService {
           map(() => this.fromAction(action, volume, 'remove'))
         );
 
+      case Action.OrganizerDetails:
+        return this.openOrganizerDetails(action, volume, (volume.chapters ?? []).flatMap(c => c.files ?? []));
+
       case Action.Edit: {
         const ref = this.modalService.open(EditVolumeModalComponent, editModal());
         ref.componentInstance.volume = volume;
@@ -536,6 +541,9 @@ export class ActionService {
       case Action.Download:
         this.downloadService.download(DownloadEntityType.Chapter, chapter, libraryId, seriesId);
         return of(this.fromAction(action, chapter, 'none'));
+
+      case Action.OrganizerDetails:
+        return this.openOrganizerDetails(action, chapter, chapter.files ?? []);
 
       case Action.Edit:
         const ref = this.modalService.open(EditChapterModalComponent, editModal());
@@ -1554,6 +1562,23 @@ export class ActionService {
         callback(false);
       }
     });
+  }
+
+  /**
+   * Kavita-mod: the organizer's editor for the one book file behind a volume or chapter
+   */
+  private openOrganizerDetails<T>(action: ActionItem<T>, entity: T, files: MangaFile[]): Observable<ActionResult<T>> {
+    if (files.length !== 1) {
+      this.toastr.info(translate('actionable.organizer-details-files', {count: files.length}));
+      return EMPTY;
+    }
+
+    const ref = this.modalService.open(ImportEditModalComponent, editModal());
+    ref.componentInstance.fileId = files[0].id;
+    return from(ref.closed).pipe(
+      filter(saved => saved === true),
+      map(() => this.fromAction(action, entity, 'none'))
+    );
   }
 
   private handleEditModal<T>(ref: NgbModalRef, action: ActionItem<T>, fallbackEntity: T): Observable<ActionResult<T>> {
