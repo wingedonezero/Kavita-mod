@@ -116,4 +116,16 @@ public class OrganizerRepository(DataContext context) : IOrganizerRepository
             .AsNoTracking()
             .FirstOrDefaultAsync(l => l.Id == libraryId, ct);
     }
+
+    public async Task<string?> GetSeriesFolderAsync(int libraryId, string normalizedName, CancellationToken ct = default)
+    {
+        if (string.IsNullOrEmpty(normalizedName)) return null;
+
+        return await context.Series
+            .Where(s => s.LibraryId == libraryId &&
+                        (s.NormalizedName == normalizedName || s.NormalizedLocalizedName == normalizedName ||
+                         s.NormalizedOriginalName == normalizedName))
+            .Select(s => s.LowestFolderPath ?? s.FolderPath)
+            .FirstOrDefaultAsync(ct);
+    }
 }

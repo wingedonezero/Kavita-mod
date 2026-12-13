@@ -84,8 +84,8 @@ public class ImportApplyService(
             }
 
             // 2. Its name, with the CRC32 of the finished file
-            var name = bookNamer.Build(ToNamingInput(draft, kind, crc, Path.GetExtension(source)));
-            var target = Path.GetFullPath(Path.Join(libraryFolder, name.Folder, name.FileName));
+            var (folder, name, _) = await importService.BuildTargetAsync(draft, library, kind, crc, Path.GetExtension(source), ct);
+            var target = Path.GetFullPath(Path.Join(folder, name.Folder, name.FileName));
             if (File.Exists(target) || Directory.Exists(target))
             {
                 return Fail($"Something already exists at {target}. " +
@@ -207,28 +207,6 @@ public class ImportApplyService(
         Isbn = m.Isbn ?? string.Empty,
         Genres = m.Genres ?? [],
     };
-
-    private static NamingInput ToNamingInput(ImportDraftDto draft, BookKind kind, string crc, string extension)
-    {
-        var m = draft.Metadata;
-        var date = m.ReleaseDate?.Trim();
-
-        return new NamingInput
-        {
-            Kind = kind,
-            Series = m.Series,
-            Title = m.Title,
-            Volume = m.Volume,
-            Number = m.Number,
-            Year = string.IsNullOrEmpty(date) ? null : date[..Math.Min(4, date.Length)],
-            StartYear = draft.StartYear,
-            Publisher = m.Publisher,
-            Language = m.Language,
-            Edition = draft.Edition,
-            Crc32 = crc,
-            Extension = extension,
-        };
-    }
 
     /// <summary>
     /// Removes folders inside Import left empty, never Import itself

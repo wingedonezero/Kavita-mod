@@ -184,4 +184,30 @@ public class ImportApplyServiceTests(ITestOutputHelper output) : AbstractDbTest(
         Assert.Equal(before, File.ReadAllBytes(result.TargetPath!));
         Assert.EndsWith(".pdf", result.TargetPath);
     }
+
+    [Fact]
+    public async Task Apply_SeriesAlreadyInTheLibrary_JoinsItsExistingFolder()
+    {
+        var service = await Setup();
+        var existingFolder = Path.Combine(_books, "Comics", "Captain China (1949)");
+        Directory.CreateDirectory(existingFolder);
+        var series = new SeriesBuilder("Captain China").Build();
+        series.FolderPath = Kavita.Services.Scanner.Parser.NormalizePath(existingFolder);
+        series.LowestFolderPath = series.FolderPath;
+        _comics.Series = [series];
+        _unitOfWork.LibraryRepository.Update(_comics);
+        await _unitOfWork.CommitAsync();
+        MakeCbz("a.cbz");
+        await SaveDraft("a.cbz");
+
+        var preview = await _import.PreviewNameAsync(await _import.GetDraftAsync("a.cbz"));
+        Assert.True(preview.ExistingSeriesFolder);
+        Assert.Equal("Captain China (1949)", preview.Folder);
+
+        var result = await service.ApplyAsync(new ImportApplyRequestDto { RelativePath = "a.cbz" });
+
+        Assert.True(result.Success, result.Error);
+        Assert.StartsWith(Kavita.Services.Scanner.Parser.NormalizePath(existingFolder) + "/", result.TargetPath);
+        Assert.False(Directory.Exists(Path.Combine(_books, "Comics", "Captain China (1950)")));
+    }
 }

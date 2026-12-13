@@ -11,9 +11,60 @@ namespace Kavita.Server.Controllers;
 /// Kavita-mod: library organizer. Admin only.
 /// </summary>
 [Authorize(Policy = PolicyGroups.AdminPolicy)]
-public class OrganizerController(IBookFileMover bookFileMover, IImportService importService, IImportApplyService importApplyService)
+public class OrganizerController(IBookFileMover bookFileMover, IImportService importService, IImportApplyService importApplyService,
+    IMetadataMatchService metadataMatchService)
     : BaseApiController
 {
+    /// <summary>
+    /// The metadata providers that can be searched
+    /// </summary>
+    [HttpGet("providers")]
+    public ActionResult<System.Collections.Generic.IList<MetadataProviderDto>> GetProviders()
+    {
+        return Ok(metadataMatchService.GetProviders());
+    }
+
+    /// <summary>
+    /// Searches one provider by title or ISBN. Only runs when asked; nothing is looked up in the background.
+    /// </summary>
+    [HttpPost("search")]
+    public async Task<ActionResult<System.Collections.Generic.IList<MetadataCandidateDto>>> Search(MetadataSearchDto search)
+    {
+        try
+        {
+            return Ok(await metadataMatchService.SearchAsync(search, HttpContext.RequestAborted));
+        }
+        catch (System.ArgumentException ex)
+        {
+            return BadRequest(ex.Message);
+        }
+        catch (Flurl.Http.FlurlHttpException ex)
+        {
+            return StatusCode(502, $"{search.Provider} did not answer: {ex.Message}");
+        }
+    }
+
+    /// <summary>
+    /// Everything a provider says about one search result, to compare and choose from
+    /// </summary>
+    [HttpPost("match-details")]
+    public async Task<ActionResult<MetadataMatchDto>> MatchDetails(MetadataDetailsRequestDto request)
+    {
+        try
+        {
+            var match = await metadataMatchService.GetDetailsAsync(request, HttpContext.RequestAborted);
+            return match == null ? NotFound() : Ok(match);
+        }
+        catch (System.ArgumentException ex)
+        {
+            return BadRequest(ex.Message);
+        }
+        catch (Flurl.Http.FlurlHttpException ex)
+        {
+            return StatusCode(502, $"{request.Provider} did not answer: {ex.Message}");
+        }
+    }
+
     /// <summary>
     /// Files one Import book into its library: writes its details into the file, names it, moves it and scans it in.
     /// When warnings need confirming, nothing is done and they are returned; send again with Confirmed set.

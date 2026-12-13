@@ -1,13 +1,16 @@
+import {SlicePipe} from '@angular/common';
 import {ChangeDetectionStrategy, Component, DestroyRef, inject, Input, OnInit, signal} from '@angular/core';
 import {takeUntilDestroyed} from '@angular/core/rxjs-interop';
 import {FormControl, FormGroup, ReactiveFormsModule} from '@angular/forms';
 import {NgbActiveModal} from '@ng-bootstrap/ng-bootstrap';
-import {TranslocoDirective} from '@jsverse/transloco';
+import {translate, TranslocoDirective} from '@jsverse/transloco';
 import {ToastrService} from '@openng/ngx-toastr';
 import {debounceTime, switchMap} from 'rxjs';
 import {OrganizerService} from '../../_services/organizer.service';
 import {LibraryService} from '../../_services/library.service';
-import {BookKind, ImportDraft, ImportItem, ImportNamePreview} from '../../_models/organizer/import';
+import {
+  BookKind, ImportDraft, ImportItem, ImportNamePreview, MetadataCandidate, MetadataMatch, MetadataProvider
+} from '../../_models/organizer/import';
 import {Library} from '../../_models/library/library';
 import {Tabs} from '../../_models/tabs';
 import {EditModalShellComponent} from '../../shared/edit-modal-shell/edit-modal-shell.component';
@@ -15,6 +18,13 @@ import {EditTabDirective} from '../../shared/_directive/edit-tab.directive';
 import {SettingItemComponent} from '../../settings/_components/setting-item/setting-item.component';
 import {FormFieldDirective} from '../../_directives/form-field.directive';
 import {BytesPipe} from '../../_pipes/bytes.pipe';
+
+interface CompareRow {
+  field: string;
+  current: string;
+  incoming: string;
+  use: boolean;
+}
 
 /**
  * Kavita-mod: edit the details of a file waiting in Import, choose its library and see the name it would get.
@@ -25,7 +35,7 @@ import {BytesPipe} from '../../_pipes/bytes.pipe';
   templateUrl: './import-edit-modal.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [ReactiveFormsModule, TranslocoDirective, EditModalShellComponent, EditTabDirective, SettingItemComponent,
-    FormFieldDirective, BytesPipe]
+    FormFieldDirective, BytesPipe, SlicePipe]
 })
 export class ImportEditModalComponent implements OnInit {
   protected readonly modal = inject(NgbActiveModal);
@@ -42,6 +52,18 @@ export class ImportEditModalComponent implements OnInit {
   loading = signal(true);
   libraries = signal<Library[]>([]);
   preview = signal<ImportNamePreview | null>(null);
+  providerIds: Record<string, string> = {};
+
+  // Search tab
+  providers = signal<MetadataProvider[]>([]);
+  providerControl = new FormControl<string>('ranobedb', {nonNullable: true});
+  queryControl = new FormControl<string>('', {nonNullable: true});
+  isbnControl = new FormControl<string>('', {nonNullable: true});
+  searching = signal(false);
+  searchError = signal<string | null>(null);
+  candidates = signal<MetadataCandidate[] | null>(null);
+  match = signal<MetadataMatch | null>(null);
+  compareRows = signal<CompareRow[]>([]);
 
   editForm = new FormGroup({
     title: new FormControl<string>(''),
@@ -65,6 +87,8 @@ export class ImportEditModalComponent implements OnInit {
   ngOnInit() {
     this.libraryService.getLibraries().pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(libraries => this.libraries.set(libraries));
+    this.organizerService.getProviders().pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(providers => this.providers.set(providers));
 
     this.organizerService.getDraft(this.item.relativePath).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(draft => {
       const m = draft.metadata;
@@ -75,6 +99,9 @@ export class ImportEditModalComponent implements OnInit {
         summary: m.summary ?? '', isbn: m.isbn ?? '', genres: (m.genres ?? []).join(', '),
         libraryId: draft.libraryId, kind: draft.kind, startYear: draft.startYear ?? '', edition: draft.edition ?? '',
       });
+      this.providerIds = {...(draft.providerIds ?? {})};
+      this.queryControl.setValue(m.series ?? m.title ?? '');
+      this.isbnControl.setValue(m.isbn ?? '');
       this.loading.set(false);
       this.refreshPreview();
     });
@@ -84,6 +111,85 @@ export class ImportEditModalComponent implements OnInit {
       switchMap(() => this.organizerService.previewName(this.toDraft())),
       takeUntilDestroyed(this.destroyRef)
     ).subscribe(preview => this.preview.set(preview));
+  }
+
+  search(byIsbn: boolean) {
+    const query = byIsbn ? null : this.queryControl.value.trim();
+    const isbn = byIsbn ? this.isbnControl.value.trim() : null;
+    if (!query && !isbn) return;
+
+    this.searching.set(true);
+    this.searchError.set(null);
+    this.match.set(null);
+    this.organizerService.search(this.providerControl.value, query, isbn).subscribe({
+      next: results => {
+        this.candidates.set(results);
+        this.searching.set(false);
+      },
+      error: err => {
+        this.searchError.set(typeof err.error === 'string' ? err.error : 'The search failed');
+        this.searching.set(false);
+      }
+    });
+  }
+
+  pick(candidate: MetadataCandidate) {
+    this.searching.set(true);
+    this.organizerService.matchDetails(candidate).subscribe({
+      next: match => {
+        this.match.set(match);
+        this.compareRows.set(this.buildCompare(match));
+        this.searching.set(false);
+      },
+      error: err => {
+        this.searchError.set(typeof err.error === 'string' ? err.error : 'Could not load the details');
+        this.searching.set(false);
+      }
+    });
+  }
+
+  toggleRow(row: CompareRow) {
+    this.compareRows.update(rows => rows.map(r => r === row ? {...r, use: !r.use} : r));
+  }
+
+  /** Copies the ticked fields from the match into the form; nothing is saved until Save */
+  useSelected() {
+    const match = this.match();
+    if (!match) return;
+
+    const patch: Record<string, string> = {};
+    for (const row of this.compareRows().filter(r => r.use)) {
+      patch[row.field] = row.incoming;
+    }
+    this.editForm.patchValue(patch);
+    this.providerIds[match.provider] = match.providerId;
+    this.toastr.info(translate('import-edit-modal.match-used'));
+    this.activeId = Tabs.General;
+  }
+
+  private buildCompare(match: MetadataMatch): CompareRow[] {
+    const v = this.editForm.getRawValue();
+    const m = match.metadata;
+    const join = (list: string[] | null) => (list ?? []).join(', ');
+    const rows: CompareRow[] = [
+      {field: 'title', current: v.title ?? '', incoming: m.title ?? '', use: false},
+      {field: 'series', current: v.series ?? '', incoming: m.series ?? '', use: false},
+      {field: 'volume', current: v.volume ?? '', incoming: m.volume ?? '', use: false},
+      {field: 'writers', current: v.writers ?? '', incoming: join(m.writers), use: false},
+      {field: 'translators', current: v.translators ?? '', incoming: join(m.translators), use: false},
+      {field: 'publisher', current: v.publisher ?? '', incoming: m.publisher ?? '', use: false},
+      {field: 'releaseDate', current: v.releaseDate ?? '', incoming: m.releaseDate ?? '', use: false},
+      {field: 'language', current: v.language ?? '', incoming: m.language ?? '', use: false},
+      {field: 'isbn', current: v.isbn ?? '', incoming: m.isbn ?? '', use: false},
+      {field: 'genres', current: v.genres ?? '', incoming: join(m.genres), use: false},
+      {field: 'summary', current: v.summary ?? '', incoming: m.summary ?? '', use: false},
+      {field: 'startYear', current: v.startYear ?? '', incoming: match.startYear ?? '', use: false},
+    ];
+
+    // Tick what the provider has and differs from now; leave the rest for the user to decide
+    return rows
+      .filter(r => r.incoming !== '')
+      .map(r => ({...r, use: r.incoming.trim() !== r.current.trim()}));
   }
 
   refreshPreview() {
@@ -124,6 +230,7 @@ export class ImportEditModalComponent implements OnInit {
       kind: v.kind === null || (v.kind as unknown) === '' ? null : Number(v.kind),
       startYear: text(v.startYear),
       edition: text(v.edition),
+      providerIds: this.providerIds,
       saved: true,
     };
   }

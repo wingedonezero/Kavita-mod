@@ -45,4 +45,9 @@ public interface IOrganizerRepository
     /// A library with its folders
     /// </summary>
     Task<Library?> GetLibraryWithFoldersAsync(int libraryId, CancellationToken ct = default);
+
+    /// <summary>
+    /// The folder of a series in a library whose name normalises to the given value, if there is one
+    /// </summary>
+    Task<string?> GetSeriesFolderAsync(int libraryId, string normalizedName, CancellationToken ct = default);
 }

@@ -56,4 +56,7 @@ export enum Tabs {
   MyChanges = 'my-changes-tab',
   ScrobbleHolds = 'scrobble-holds-tab',
 
+  // Kavita-mod: metadata search in the Import editor
+  Match = 'match-tab',
+
 }
