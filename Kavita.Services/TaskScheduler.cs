@@ -310,47 +310,27 @@ public class TaskScheduler : ITaskScheduler
     #region StatsTasks
 
 
-    public async Task ScheduleStatsTasks(CancellationToken cancellationToken = default)
+    /// <summary>
+    /// Kavita-mod: usage stats are never sent. Removes the job left behind by an older install, if any.
+    /// </summary>
+    public Task ScheduleStatsTasks(CancellationToken cancellationToken = default)
     {
-        var allowStatCollection = (await _unitOfWork.SettingsRepository.GetSettingsDtoAsync(cancellationToken)).AllowStatCollection;
-        if (!allowStatCollection)
-        {
-            _logger.LogDebug("User has opted out of stat collection, not registering tasks");
-            RecurringJob.RemoveIfExists(ReportStatsTaskId);
-            return;
-        }
-
-        var hour = Rnd.Next(0, 22);
-        _logger.LogDebug("Scheduling stat collection daily at {Hour}:00", hour);
-
-        RecurringJob.AddOrUpdate(ReportStatsTaskId, () => _statsService.Send(CancellationToken.None), Cron.Daily(hour), RecurringJobOptions);
+        RecurringJob.RemoveIfExists(ReportStatsTaskId);
+        return Task.CompletedTask;
     }
 
-
     /// <summary>
-    /// Upon cancelling stat, we do report to the Stat service that we are no longer going to be reporting
+    /// Kavita-mod: usage stats are never sent.
     /// </summary>
     public void CancelStatsTasks()
     {
-        _logger.LogDebug("Stopping Stat collection as user has opted out");
         RecurringJob.RemoveIfExists(ReportStatsTaskId);
-        _statsService.SendCancellation();
     }
 
     /// <summary>
-    /// First time run stat collection. Executes immediately on a background thread. Does not block.
+    /// Kavita-mod: usage stats are never sent.
     /// </summary>
-    /// <remarks>Schedules it for 1 day in the future to ensure we don't have users that try the software out</remarks>
-    public async Task RunStatCollection()
-    {
-        var allowStatCollection  = (await _unitOfWork.SettingsRepository.GetSettingsDtoAsync()).AllowStatCollection;
-        if (!allowStatCollection)
-        {
-            _logger.LogDebug("User has opted out of stat collection, not sending stats");
-            return;
-        }
-        BackgroundJob.Schedule(() => _statsService.Send(), DateTimeOffset.Now.AddDays(1));
-    }
+    public Task RunStatCollection() => Task.CompletedTask;
 
 
     // TODO: See if we can bring this to an Extension and make all cases do it this way (the check then call)

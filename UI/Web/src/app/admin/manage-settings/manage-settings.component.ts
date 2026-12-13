@@ -130,11 +130,6 @@ export class ManageSettingsComponent implements OnInit {
   protected kepubifyStatus = signal<KepubifyStatus | null>(null);
   protected readonly kepubifyChecking = computed(() => this.kepubifyStatus()?.status === KepubifyCheckStatus.Checking);
 
-  allowStatsTooltip = translate('manage-settings.allow-stats-tooltip-part-1') + ' <a href="' +
-    WikiLink.DataCollection +
-    '" rel="noopener noreferrer" target="_blank">wiki</a> ' +
-    translate('manage-settings.allow-stats-tooltip-part-2');
-
   constructor() {
     toObservable(this.formModel).pipe(
       distinctUntilChanged(),
