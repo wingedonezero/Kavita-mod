@@ -21,6 +21,7 @@ using Kavita.Services.Images;
 using Kavita.Services.Kobo;
 using Kavita.Services.Metadata;
 using Kavita.Services.Organizer;
+using Kavita.Services.Organizer.Naming;
 using Kavita.Services.Plus;
 using Kavita.Services.Plus.ScrobbleService;
 using Kavita.Services.Reading;
@@ -89,6 +90,7 @@ public static class ApplicationServiceExtensions
         services.AddScoped<IWordCountAnalyzerService, WordCountAnalyzerService>();
         services.AddScoped<IFileChecksumService, FileChecksumService>(); // Kavita-mod
         services.AddScoped<IBookMetadataWriter, BookMetadataWriter>(); // Kavita-mod
+        services.AddScoped<IBookNamer, BookNamer>(); // Kavita-mod
         services.AddScoped<IFolderWatchService, FolderWatchService>();
         services.AddSingleton<IMountDetectorService, MountDetectorService>();
         // IFileSystem is scoped; a singleton must not hold a scoped instance, and FileSystem keeps no state
