@@ -44,57 +44,88 @@ public partial class RanobeDbProvider : IMetadataProvider, ISeriesMetadataProvid
         if (!string.IsNullOrWhiteSpace(search.Isbn)) return await SearchByIsbnAsync(search.Isbn, ct);
         if (string.IsNullOrWhiteSpace(search.Query)) return [];
 
-        return (await SearchSeriesAsync(search, ct)).SelectMany(series => series.Books).ToList();
+        var results = new List<MetadataCandidateDto>();
+        foreach (var found in (await SearchSeriesAsync(search, ct)).Take(2))
+        {
+            var series = await GetSeriesAsync(new MetadataDetailsRequestDto
+            {
+                Provider = Info.Id, ProviderId = found.ProviderId, Language = search.Language,
+            }, ct);
+            if (series != null) results.AddRange(series.Books);
+        }
+
+        return results;
     }
 
     public async Task<IList<MetadataSeriesDto>> SearchSeriesAsync(MetadataSearchDto search, CancellationToken ct = default)
     {
         if (string.IsNullOrWhiteSpace(search.Query)) return [];
 
-        using var found = await Http.GetJsonAsync($"{Api}/series?q={Uri.EscapeDataString(search.Query)}&limit=5", ct);
+        using var found = await Http.GetJsonAsync($"{Api}/series?q={Uri.EscapeDataString(search.Query)}&limit=8", ct);
         if (found == null) return [];
 
-        var results = new List<MetadataSeriesDto>();
-        var best = found.RootElement.Arr("series")
+        return found.RootElement.Arr("series")
             .OrderByDescending(s => s.Num("sim_score") ?? 0)
-            .Take(2)
-            .Select(s => s.Int("id"))
-            .ToList();
-        foreach (var id in best)
-        {
-            if (id == null) continue;
-            var series = await GetSeriesAsync(id.Value, ct);
-            if (series.ValueKind != JsonValueKind.Object) continue;
-
-            var seriesTitle = series.Str("title") ?? series.Str("romaji") ?? series.Str("title_orig") ?? "?";
-            var authors = string.Join(", ", series.Arr("staff").Where(x => x.Str("role_type") == "author").Select(StaffName).Distinct());
-            var books = series.Arr("books").ToList();
-            results.Add(new MetadataSeriesDto
+            .Where(s => s.Int("id") != null)
+            .Select(s => new MetadataSeriesDto
             {
                 Provider = Info.Id,
-                ProviderId = id.Value.ToString(CultureInfo.InvariantCulture),
-                Title = seriesTitle,
-                Authors = authors,
-                StartYear = YearFrom(series.Int("c_start_date")),
-                CoverUrl = books.Select(b => Cover(b.Prop("image"))).FirstOrDefault(c => c != null),
-                ProviderUrl = $"https://ranobedb.org/series/{id.Value}",
-                Books = books.Select(book => new MetadataCandidateDto
+                ProviderId = s.Int("id")!.Value.ToString(CultureInfo.InvariantCulture),
+                Title = s.Str("title") ?? s.Str("romaji") ?? s.Str("title_orig") ?? "?",
+                StartYear = YearFrom(s.Int("c_start_date")),
+                CoverUrl = Cover(s.Prop("book").Prop("image")),
+                ProviderUrl = $"https://ranobedb.org/series/{s.Int("id")}",
+                BookCount = s.Int("c_num_books") ?? 0,
+                OriginalLanguage = s.Str("olang"),
+            })
+            .ToList();
+    }
+
+    public async Task<MetadataSeriesDto?> GetSeriesAsync(MetadataDetailsRequestDto request, CancellationToken ct = default)
+    {
+        if (!int.TryParse(request.ProviderId, NumberStyles.Integer, CultureInfo.InvariantCulture, out var id)) return null;
+
+        var series = await GetSeriesAsync(id, ct);
+        if (series.ValueKind != JsonValueKind.Object) return null;
+
+        var lang = request.Language;
+        var seriesTitle = series.Str("title") ?? series.Str("romaji") ?? series.Str("title_orig") ?? "?";
+        var authors = string.Join(", ", series.Arr("staff").Where(x => x.Str("role_type") == "author").Select(StaffName).Distinct());
+        var books = series.Arr("books").ToList();
+
+        return new MetadataSeriesDto
+        {
+            Provider = Info.Id,
+            ProviderId = request.ProviderId,
+            Title = seriesTitle,
+            Authors = authors,
+            StartYear = YearFrom(series.Int("c_start_date")),
+            CoverUrl = books.Select(b => Cover(b.Prop("image"))).FirstOrDefault(c => c != null),
+            ProviderUrl = $"https://ranobedb.org/series/{id}",
+            BookCount = books.Count,
+            OriginalLanguage = series.Str("olang"),
+            OriginalTitleLatin = series.Str("romaji_orig") ?? series.Str("romaji"),
+            Books = books.Select(book =>
+            {
+                var inLanguage = ReleaseDateFor(book, lang);
+                return new MetadataCandidateDto
                 {
                     Provider = Info.Id,
                     ProviderId = book.Int("id")!.Value.ToString(CultureInfo.InvariantCulture),
-                    Title = book.Str("title") ?? book.Str("romaji") ?? book.Str("title_orig") ?? "?",
+                    // A book not out in this language has only its original title; its romanised form reads better
+                    Title = (inLanguage == null ? book.Str("romaji") : null) ?? book.Str("title") ?? book.Str("romaji") ?? book.Str("title_orig") ?? "?",
                     Series = seriesTitle,
                     Volume = VolumeNumber(books, book),
                     IsExtra = !IsMain(book),
                     Authors = authors,
-                    Year = YearFrom(ReleaseDateFor(book, search.Language) ?? book.Int("c_release_date")),
+                    Year = YearFrom(inLanguage ?? book.Int("c_release_date")),
+                    ReleaseDate = DateFrom(inLanguage),
+                    InLanguage = inLanguage != null,
                     CoverUrl = Cover(book.Prop("image")),
                     Note = IsMain(book) ? null : "Side book",
-                }).ToList(),
-            });
-        }
-
-        return results;
+                };
+            }).ToList(),
+        };
     }
 
     /// <summary>

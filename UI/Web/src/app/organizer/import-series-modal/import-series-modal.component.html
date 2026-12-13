@@ -26,26 +26,37 @@
     </div>
     @if (searchError(); as error) {<div class="alert alert-danger">{{error}}</div>}
 
-    @if (results(); as results) {
-      @if (results.length === 0) {
-        <p class="text-muted">{{t('no-results')}}</p>
-      } @else if (results.length > 1 || !chosen()) {
-        <div class="list-group mb-3">
-          @for (s of results; track s.providerId) {
-            <button type="button" class="list-group-item list-group-item-action d-flex gap-3 align-items-center"
-                    [class.active]="chosen()?.providerId === s.providerId" (click)="choose(s)">
-              @if (s.coverUrl) {<img [src]="s.coverUrl" alt="" width="40" class="rounded">}
-              <div>
-                <div><strong>{{s.title}}</strong> @if (s.startYear) {<span>({{s.startYear}})</span>}</div>
-                <div class="small">{{s.authors}} · {{t('book-count', {count: s.books.length})}}</div>
-              </div>
-            </button>
-          }
-        </div>
+    @if (!chosen()) {
+      @if (results(); as results) {
+        @if (results.length === 0) {
+          <p class="text-muted">{{t('no-results')}}</p>
+        } @else {
+          <p class="small text-muted mb-1">{{t('choose-series')}}</p>
+          <div class="list-group mb-3">
+            @for (s of results; track s.providerId) {
+              <button type="button" class="list-group-item list-group-item-action d-flex gap-3 align-items-center"
+                      (click)="choose(s)" [disabled]="loadingSeries() !== null">
+                @if (s.coverUrl) {<img [src]="s.coverUrl" alt="" width="40" class="rounded">}
+                <div class="me-auto">
+                  <div><strong>{{s.title}}</strong>@if (s.startYear) {<span class="ms-1">({{s.startYear}})</span>}</div>
+                  <div class="small">{{t('book-count', {count: s.bookCount})}}@if (s.originalLanguage) {<span> · {{t('original-language', {language: s.originalLanguage})}}</span>}</div>
+                </div>
+                @if (loadingSeries() === s.providerId) {<span class="spinner-border spinner-border-sm" aria-hidden="true"></span>}
+              </button>
+            }
+          </div>
+        }
+      } @else {
+        <p class="small text-muted">{{t('search-first')}}</p>
       }
     }
 
     @if (chosen(); as series) {
+      <div class="d-flex align-items-center gap-2 mb-2">
+        @if (series.coverUrl) {<img [src]="series.coverUrl" alt="" width="32" class="rounded">}
+        <span class="me-auto"><strong>{{series.title}}</strong> · {{t('book-count', {count: series.bookCount})}}</span>
+        <button class="btn btn-secondary btn-sm" type="button" (click)="changeSeries()" [disabled]="working() !== null">{{t('change-series')}}</button>
+      </div>
       <!-- Shared details -->
       <form [formGroup]="shared" class="card mb-3">
         <div class="card-body">
@@ -132,8 +143,12 @@
                           [disabled]="working() !== null || !!row.outcome?.ok" [attr.aria-label]="t('book-for', {name: row.item.fileName})">
                     <option value="none">{{t('choose-book')}}</option>
                     <option value="">{{t('leave-out')}}</option>
-                    @for (b of books(); track b.providerId) {
-                      <option [value]="b.providerId" [selected]="b.providerId === row.bookId">{{bookLabel(b)}}</option>
+                    @for (group of bookGroups(); track group.key) {
+                      <optgroup [label]="t('group-' + group.key, {language: languageName()})">
+                        @for (b of group.books; track b.providerId) {
+                          <option [value]="b.providerId" [selected]="b.providerId === row.bookId">{{bookLabel(b)}}</option>
+                        }
+                      </optgroup>
                     }
                   </select>
                 </td>
@@ -150,7 +165,10 @@
                   } @else if (status === 'left-out') {
                     {{t('left-out')}}
                   } @else if (match) {
-                    {{[match.metadata.releaseDate, match.metadata.isbn ? 'ISBN ' + match.metadata.isbn : null, match.metadata.translators?.join(', ')].filter(x => !!x).join(' · ')}}
+                    <div>{{[match.metadata.releaseDate, match.metadata.isbn ? 'ISBN ' + match.metadata.isbn : null].filter(x => !!x).join(' · ')}}</div>
+                    @if (match.metadata.translators?.length) {
+                      <div class="text-muted">{{t('translated-by', {names: match.metadata.translators!.join(', ')})}}</div>
+                    }
                   } @else if (row.bookId && failedDetails().has(row.bookId)) {
                     <span class="text-danger">{{t('details-failed')}}</span>
                   } @else {
@@ -164,10 +182,17 @@
       </div>
 
       @if (missingVolumes().length > 0) {
-        <div class="small text-warning">{{t('missing', {volumes: missingVolumes().join(', ')})}}</div>
+        <div class="small text-warning">{{t('missing', {volumes: volumeList(missingVolumes())})}}</div>
       }
-      @if (laterBooks() > 0) {
-        <div class="small text-muted">{{t('later', {count: laterBooks()})}}</div>
+      @let later = laterVolumes();
+      @if (later.out.length > 0) {
+        <div class="small text-muted">{{t('later-out', {language: languageName(), volumes: volumeList(later.out.map(b => b.volume!))})}}</div>
+      }
+      @for (b of later.coming; track b.providerId) {
+        <div class="small text-muted">{{t('later-coming', {language: languageName(), volume: b.volume, date: b.releaseDate})}}</div>
+      }
+      @if (later.notInLanguage.length > 0) {
+        <div class="small text-muted">{{t('later-not-in-language', {language: languageName(), volumes: volumeList(later.notInLanguage)})}}</div>
       }
     }
   </div>

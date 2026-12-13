@@ -46,18 +46,29 @@ public class MetadataProviderTests
     public async Task RanobeDb_SeriesSearch_NumbersOnlyMainVolumes_SideBooksHaveNone()
     {
         using var http = new HttpTest();
-        http.ForCallsTo("*/series?q=*").RespondWith("""{"series":[{"id":9001,"sim_score":1}]}""");
+        http.ForCallsTo("*/series?q=*").RespondWith("""
+            {"series":[{"id":9001,"sim_score":1,"title":"Side Book Series","c_start_date":20140399,"c_num_books":4,"olang":"ja",
+                        "book":{"image":{"filename":"v1.jpg"}}}]}
+            """);
         http.ForCallsTo("*/series/9001").RespondWith(RanobeSeriesWithSideBook);
+        var provider = new RanobeDbProvider();
 
-        var found = await new RanobeDbProvider().SearchSeriesAsync(new MetadataSearchDto { Provider = "ranobedb", Query = "side book" });
+        var found = await provider.SearchSeriesAsync(new MetadataSearchDto { Provider = "ranobedb", Query = "side book" });
+        var listed = Assert.Single(found);
+        Assert.Equal("Side Book Series", listed.Title);
+        Assert.Equal(4, listed.BookCount);
+        Assert.Empty(listed.Books);
 
-        var series = Assert.Single(found);
-        Assert.Equal("9001", series.ProviderId);
+        var series = await provider.GetSeriesAsync(new MetadataDetailsRequestDto { Provider = "ranobedb", ProviderId = "9001" });
+        Assert.NotNull(series);
+        Assert.Equal("9001", series!.ProviderId);
         Assert.Equal(2014, series.StartYear);
         Assert.Equal("Ainana Hiro", series.Authors);
         Assert.Equal(["1", "2", null, "3"], series.Books.Select(b => b.Volume));
         Assert.Equal([false, false, true, false], series.Books.Select(b => b.IsExtra));
         Assert.Equal(2017, series.Books[0].Year);
+        Assert.Equal("2017-01-31", series.Books[0].ReleaseDate);
+        Assert.Equal([true, false, false, false], series.Books.Select(b => b.InLanguage));
     }
 
     [Fact]

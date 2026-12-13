@@ -57,6 +57,7 @@ export class ImportSeriesModalComponent implements OnInit {
   searching = signal(false);
   searchError = signal<string | null>(null);
   results = signal<MetadataSeries[] | null>(null);
+  loadingSeries = signal<string | null>(null);
   chosen = signal<MetadataSeries | null>(null);
 
   shared = new FormGroup({
@@ -78,6 +79,13 @@ export class ImportSeriesModalComponent implements OnInit {
 
   books = computed(() => this.chosen()?.books ?? []);
   mainBooks = computed(() => this.books().filter(b => !b.isExtra && b.volume));
+  /** The book list for the dropdowns: volumes out in this language, side books, then volumes not out in it */
+  bookGroups = computed(() => [
+    {key: 'volumes', books: this.mainBooks().filter(b => b.inLanguage)},
+    {key: 'side-books', books: this.books().filter(b => b.isExtra)},
+    {key: 'not-in-language', books: this.mainBooks().filter(b => !b.inLanguage)},
+  ].filter(g => g.books.length > 0));
+  languageName = computed(() => this.chosen() ? this.displayLanguage(this.shared.value.language || 'en') : '');
 
   statuses = computed(() => {
     const counts = new Map<string, number>();
@@ -99,16 +107,19 @@ export class ImportSeriesModalComponent implements OnInit {
 
   /** Main volumes up to the highest one paired that have no file */
   missingVolumes = computed(() => {
-    const paired = new Set(this.rows().map(r => r.bookId).filter(id => !!id));
-    const main = this.mainBooks();
-    const last = Math.max(-1, ...main.map((b, i) => paired.has(b.providerId) ? i : -1));
+    const {main, paired, last} = this.pairedMain();
     return main.slice(0, last + 1).filter(b => !paired.has(b.providerId)).map(b => b.volume!);
   });
-  laterBooks = computed(() => {
-    const paired = new Set(this.rows().map(r => r.bookId).filter(id => !!id));
-    const main = this.mainBooks();
-    const last = Math.max(-1, ...main.map((b, i) => paired.has(b.providerId) ? i : -1));
-    return main.length - last - 1;
+  /** Volumes after the last one paired: out in this language, still to come in it, and not in it at all */
+  laterVolumes = computed(() => {
+    const {main, last} = this.pairedMain();
+    const later = main.slice(last + 1);
+    const today = new Date().toISOString().slice(0, 10);
+    return {
+      out: later.filter(b => b.inLanguage && (!b.releaseDate || b.releaseDate <= today)),
+      coming: later.filter(b => b.inLanguage && !!b.releaseDate && b.releaseDate > today),
+      notInLanguage: later.filter(b => !b.inLanguage).map(b => b.volume!),
+    };
   });
 
   ngOnInit() {
@@ -127,8 +138,6 @@ export class ImportSeriesModalComponent implements OnInit {
     });
     this.rows.set(this.sortedItems().map(item => ({item, bookId: null})));
     this.pairByControl.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => this.pair());
-
-    if (this.seriesName) this.search();
   }
 
   search() {
@@ -142,13 +151,30 @@ export class ImportSeriesModalComponent implements OnInit {
       .subscribe({
         next: results => {
           this.results.set(results);
-          if (results.length === 1) this.choose(results[0]);
+          this.chosen.set(null);
         },
         error: err => this.searchError.set(typeof err.error === 'string' ? err.error : translate('import-series-modal.search-failed')),
       });
   }
 
-  choose(series: MetadataSeries) {
+  /** Reads the chosen series with its books, then pairs the files */
+  choose(found: MetadataSeries) {
+    this.loadingSeries.set(found.providerId);
+    this.organizerService.getSeries(found.provider, found.providerId, this.shared.value.language || 'en')
+      .pipe(finalize(() => this.loadingSeries.set(null)), takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: series => this.useSeries(series),
+        error: err => this.searchError.set(typeof err.error === 'string' ? err.error : translate('import-series-modal.search-failed')),
+      });
+  }
+
+  /** Back to the search results to choose another series */
+  changeSeries() {
+    this.chosen.set(null);
+    this.rows.set(this.sortedItems().map(item => ({item, bookId: null})));
+  }
+
+  private useSeries(series: MetadataSeries) {
     this.chosen.set(series);
     this.details.set(new Map());
     this.failedDetails.set(new Set());
@@ -188,9 +214,44 @@ export class ImportSeriesModalComponent implements OnInit {
     return bookId ? this.books().find(b => b.providerId === bookId) : undefined;
   }
 
+  /** A short label: "Vol. 12 · 2020-10-20", with the book's own title only when it says more than its number */
   bookLabel(book: MetadataCandidate) {
-    return book.isExtra ? translate('import-series-modal.side-book', {title: book.title})
-      : translate('import-series-modal.volume-option', {volume: book.volume, title: book.title});
+    const chosen = this.chosen();
+    let title = book.title;
+    for (const prefix of [chosen?.title, chosen?.originalTitleLatin]) {
+      if (prefix && title.toLowerCase().startsWith(prefix.toLowerCase())) {
+        title = title.slice(prefix.length).replace(/^[\s,:\-–]+/, '');
+        break;
+      }
+    }
+    if (/^(vol\.?|volume)?\s*[\d.]+$/i.test(title)) title = '';
+    const parts = [book.isExtra ? translate('import-series-modal.side-book') : `Vol. ${book.volume}`];
+    if (title) parts.push(title);
+    if (book.releaseDate) parts.push(book.releaseDate);
+    else if (book.year) parts.push(String(book.year));
+    return parts.join(' · ');
+  }
+
+  private pairedMain() {
+    const paired = new Set(this.rows().map(r => r.bookId).filter(id => !!id));
+    const main = this.mainBooks();
+    const last = Math.max(-1, ...main.map((b, i) => paired.has(b.providerId) ? i : -1));
+    return {main, paired, last};
+  }
+
+  /** "27–36" for a run of numbers, otherwise a list */
+  volumeList(volumes: string[]) {
+    const numbers = volumes.map(Number);
+    const isRun = volumes.length > 2 && numbers.every((n, i) => Number.isInteger(n) && (i === 0 || n === numbers[i - 1] + 1));
+    return isRun ? `${volumes[0]}–${volumes[volumes.length - 1]}` : volumes.join(', ');
+  }
+
+  private displayLanguage(code: string) {
+    try {
+      return new Intl.DisplayNames(['en'], {type: 'language'}).of(code) ?? code;
+    } catch {
+      return code;
+    }
   }
 
   /** Swaps a two-part name ("Ainana Hiro" becomes "Hiro Ainana") for every writer */

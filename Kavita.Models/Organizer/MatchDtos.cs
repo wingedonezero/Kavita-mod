@@ -51,6 +51,10 @@ public sealed record MetadataCandidateDto
     public string? ReleaseId { get; init; }
     /// <summary>True for a side book of a series (e.g. an "Ex" volume), which has no volume number of its own</summary>
     public bool IsExtra { get; init; }
+    /// <summary>Release date in the language asked for ("yyyy", "yyyy-MM" or "yyyy-MM-dd"), when it has one</summary>
+    public string? ReleaseDate { get; init; }
+    /// <summary>True when the book has a release in the language asked for (possibly still to come)</summary>
+    public bool InLanguage { get; init; } = true;
 }
 
 /// <summary>
@@ -66,7 +70,13 @@ public sealed record MetadataSeriesDto
     public int? StartYear { get; init; }
     public string? CoverUrl { get; init; }
     public string? ProviderUrl { get; init; }
-    /// <summary>The series' books in reading order; main volumes carry their volume number</summary>
+    /// <summary>How many books the series has, in all languages</summary>
+    public int BookCount { get; init; }
+    /// <summary>The series' original language, e.g. "ja"</summary>
+    public string? OriginalLanguage { get; init; }
+    /// <summary>The original title in Latin letters, which titles of books not out in the asked language often start with</summary>
+    public string? OriginalTitleLatin { get; init; }
+    /// <summary>The series' books in reading order; main volumes carry their volume number. Empty in search results.</summary>
     public IList<MetadataCandidateDto> Books { get; init; } = [];
 }
 
