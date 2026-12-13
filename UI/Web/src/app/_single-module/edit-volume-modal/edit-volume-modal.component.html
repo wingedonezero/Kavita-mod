@@ -88,6 +88,18 @@
             @for (file of files; track file.id) {
               <div>
                 <span>{{file.filePath}}</span><span class="dot-separator mx-2"></span><span>{{file.bytes | bytes}}</span>
+                <!-- Kavita-mod: file checksums -->
+                <div class="text-muted small">
+                  @if (file.fileCrc32) {
+                    <span [title]="'SHA-256 ' + file.fileSha256">{{t('crc32-label')}} {{file.fileCrc32}}</span>
+                    @if (file.contentFingerprint) {
+                      <span class="dot-separator mx-2"></span>
+                      <span [title]="file.contentFingerprint">{{t('fingerprint-label')}} {{file.contentFingerprint | slice:0:15}}</span>
+                    }
+                  } @else {
+                    <span>{{t('checksum-pending')}}</span>
+                  }
+                </div>
               </div>
             }
           </ng-template>

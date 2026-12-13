@@ -1,5 +1,6 @@
 ﻿
 using System;
+using System.Collections.Generic;
 using System.IO;
 using Kavita.Models.Entities.Enums;
 using Kavita.Models.Entities.Interfaces;
@@ -53,6 +54,33 @@ public class MangaFile : IEntityDate
     /// </summary>
     public DateTime LastFileAnalysis { get; set; }
     public DateTime LastFileAnalysisUtc { get; set; }
+
+    #region Kavita-mod: file checksums
+
+    /// <summary>
+    /// Fingerprint of the book's content that ignores its metadata. For zip-based books (EPUB, CBZ) it is built
+    /// from each entry's CRC32 and size, leaving out the metadata entries, so writing metadata does not change it.
+    /// Other formats use a hash of the whole file. Prefixed with the method, e.g. "z1:" or "f1:".
+    /// </summary>
+    public string? ContentFingerprint { get; set; }
+    /// <summary>
+    /// CRC32 of the whole file as 8 uppercase hex characters. This is the checksum used in file names.
+    /// </summary>
+    public string? FileCrc32 { get; set; }
+    /// <summary>
+    /// SHA-256 of the whole file as lowercase hex, for integrity checks
+    /// </summary>
+    public string? FileSha256 { get; set; }
+    /// <summary>
+    /// When the checksums above were last worked out (UTC)
+    /// </summary>
+    public DateTime? ChecksumsUpdatedUtc { get; set; }
+    /// <summary>
+    /// Every distinct set of checksums this file has had
+    /// </summary>
+    public ICollection<MangaFileChecksum> ChecksumHistory { get; set; } = [];
+
+    #endregion
 
 
     // Relationship Mapping

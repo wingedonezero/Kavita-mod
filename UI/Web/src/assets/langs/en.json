@@ -3589,7 +3589,10 @@
         "last-read-label": "{{sort-field-pipe.read-progress}}",
         "range-hours": "{{value}} {{hourWord}}",
         "read-time-label": "Read Time",
-        "files-label": "Files"
+        "files-label": "Files",
+        "crc32-label": "CRC32",
+        "fingerprint-label": "Content",
+        "checksum-pending": "Not checksummed yet"
     },
 
     "edit-volume-modal": {
@@ -3610,6 +3613,9 @@
         "size-label": "{{edit-chapter-modal.size-label}}",
         "id-label": "{{edit-chapter-modal.id-label}}",
         "files-label": "{{edit-chapter-modal.files-label}}",
+        "crc32-label": "{{edit-chapter-modal.crc32-label}}",
+        "fingerprint-label": "{{edit-chapter-modal.fingerprint-label}}",
+        "checksum-pending": "{{edit-chapter-modal.checksum-pending}}",
         "cover-image-description": "{{edit-series-modal.cover-image-description}}"
     },
 

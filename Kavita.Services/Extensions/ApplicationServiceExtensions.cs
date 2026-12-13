@@ -2,6 +2,7 @@ using System.IO.Abstractions;
 using Kavita.API.Services;
 using Kavita.API.Services.Helpers;
 using Kavita.API.Services.Metadata;
+using Kavita.API.Services.Organizer;
 using Kavita.API.Services.Plus;
 using Kavita.API.Services.Reading;
 using Kavita.API.Services.ReadingLists;
@@ -11,6 +12,7 @@ using Kavita.Models.Entities.Enums;
 using Kavita.Services.Helpers;
 using Kavita.Services.HostedServices;
 using Kavita.Services.Metadata;
+using Kavita.Services.Organizer;
 using Kavita.Services.Plus;
 using Kavita.Services.Plus.ScrobbleService;
 using Kavita.Services.Reading;
@@ -71,6 +73,7 @@ public static class ApplicationServiceExtensions
         services.AddScoped<IProcessSeries, ProcessSeries>();
         services.AddScoped<IMetadataService, MetadataService>();
         services.AddScoped<IWordCountAnalyzerService, WordCountAnalyzerService>();
+        services.AddScoped<IFileChecksumService, FileChecksumService>(); // Kavita-mod
         services.AddScoped<ILibraryWatcher, LibraryWatcher>();
         services.AddScoped<ITachiyomiService, TachiyomiService>();
         services.AddScoped<ICollectionTagService, CollectionTagService>();

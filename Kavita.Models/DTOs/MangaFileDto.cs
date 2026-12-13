@@ -32,4 +32,15 @@ public sealed record MangaFileDto
     /// </summary>
     public string? KoreaderHash { get; set; }
 
+    #region Kavita-mod: file checksums
+    /// <inheritdoc cref="Kavita.Models.Entities.MangaFile.ContentFingerprint"/>
+    public string? ContentFingerprint { get; set; }
+    /// <inheritdoc cref="Kavita.Models.Entities.MangaFile.FileCrc32"/>
+    public string? FileCrc32 { get; set; }
+    /// <inheritdoc cref="Kavita.Models.Entities.MangaFile.FileSha256"/>
+    public string? FileSha256 { get; set; }
+    /// <inheritdoc cref="Kavita.Models.Entities.MangaFile.ChecksumsUpdatedUtc"/>
+    public DateTime? ChecksumsUpdatedUtc { get; set; }
+    #endregion
+
 }

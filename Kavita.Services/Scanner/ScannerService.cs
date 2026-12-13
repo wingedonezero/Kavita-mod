@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Threading;
 using System.Threading.Channels;
 using System.Threading.Tasks;
 using Hangfire;
@@ -11,6 +12,7 @@ using Kavita.API.Database;
 using Kavita.API.Repositories;
 using Kavita.API.Services;
 using Kavita.API.Services.Metadata;
+using Kavita.API.Services.Organizer;
 using Kavita.API.Services.Scanner;
 using Kavita.API.Services.SignalR;
 using Kavita.Common.Extensions;
@@ -204,6 +206,7 @@ public class ScannerService(
         {
             BackgroundJob.Enqueue(() => metadataService.GenerateCoversForSeries(serverSettings, series.LibraryId, seriesId, false, false));
             BackgroundJob.Enqueue(() => wordCountAnalyzerService.ScanSeries(library.Id, seriesId, bypassFolderOptimizationChecks));
+            BackgroundJob.Enqueue<IFileChecksumService>(s => s.ScanSeries(library.Id, seriesId, false, CancellationToken.None)); // Kavita-mod
             return;
         }
 
@@ -320,6 +323,8 @@ public class ScannerService(
 
                 await metadataService.GenerateCoversForSeries(serverSettings, scopedLibrary.Id, processedSeriesId.Value, bypassFolderOptimizationChecks, false);
                 await wordCountAnalyzerService.ScanSeries(scopedLibrary.Id, processedSeriesId.Value, bypassFolderOptimizationChecks);
+                var checksumSeriesId = processedSeriesId.Value;
+                BackgroundJob.Enqueue<IFileChecksumService>(s => s.ScanSeries(scopedLibrary.Id, checksumSeriesId, false, CancellationToken.None)); // Kavita-mod
             }
         }
 
@@ -563,6 +568,10 @@ public class ScannerService(
 
             logger.LogDebug("[ScannerService] Library {LibraryName} Step 5: Remove Deleted Series", library.Name);
             await RemoveSeriesNotFound(parsedSeries, library);
+
+            // Kavita-mod: checksum new and changed files in the background
+            var checksumLibraryId = library.Id;
+            BackgroundJob.Enqueue<IFileChecksumService>(s => s.ScanLibrary(checksumLibraryId, false, CancellationToken.None));
         }
         else
         {

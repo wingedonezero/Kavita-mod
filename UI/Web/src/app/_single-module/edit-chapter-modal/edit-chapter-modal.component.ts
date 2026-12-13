@@ -1,3 +1,4 @@
+import {SlicePipe} from '@angular/common';
 import {
   ChangeDetectionStrategy,
   ChangeDetectorRef,
@@ -86,6 +87,7 @@ const blackList = [Action.Edit, Action.IncognitoRead, Action.AddToReadingList];
     DefaultDatePipe,
     UtcToLocalTimePipe,
     BytesPipe,
+    SlicePipe,
     ImageComponent,
     SafeHtmlPipe,
     ReadTimePipe,

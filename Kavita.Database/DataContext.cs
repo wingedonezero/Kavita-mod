@@ -44,6 +44,7 @@ public sealed class DataContext : IdentityDbContext<AppUser, AppRole, int,
     public DbSet<Volume> Volume { get; set; } = null!;
     public DbSet<AppUser> AppUser { get; set; } = null!;
     public DbSet<MangaFile> MangaFile { get; set; } = null!;
+    public DbSet<MangaFileChecksum> MangaFileChecksum { get; set; } = null!; // Kavita-mod
     public DbSet<AppUserProgress> AppUserProgresses { get; set; } = null!;
     public DbSet<AppUserRating> AppUserRating { get; set; } = null!;
     public DbSet<ServerSetting> ServerSetting { get; set; } = null!;
@@ -580,6 +581,22 @@ public sealed class DataContext : IdentityDbContext<AppUser, AppRole, int,
         {
             entity.HasIndex(f => f.FilePath)
                 .HasDatabaseName("IX_MangaFile_FilePath");
+            // Kavita-mod: duplicate lookups by content
+            entity.HasIndex(f => f.ContentFingerprint)
+                .HasDatabaseName("IX_MangaFile_ContentFingerprint");
+        });
+
+        // Kavita-mod: checksum history, removed with its file
+        builder.Entity<MangaFileChecksum>(entity =>
+        {
+            entity.HasOne(c => c.MangaFile)
+                .WithMany(f => f.ChecksumHistory)
+                .HasForeignKey(c => c.MangaFileId)
+                .OnDelete(DeleteBehavior.Cascade);
+            entity.HasIndex(c => c.ContentFingerprint)
+                .HasDatabaseName("IX_MangaFileChecksum_ContentFingerprint");
+            entity.HasIndex(c => c.FileCrc32)
+                .HasDatabaseName("IX_MangaFileChecksum_FileCrc32");
         });
 
         // AppUserBookmark composite for user lookups

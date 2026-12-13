@@ -1,3 +1,4 @@
+import {SlicePipe} from '@angular/common';
 import {ChangeDetectionStrategy, ChangeDetectorRef, Component, inject, Input, OnInit, signal} from '@angular/core';
 import {FormControl, FormGroup, FormsModule, ReactiveFormsModule} from "@angular/forms";
 import {NgbActiveModal} from "@ng-bootstrap/ng-bootstrap";
@@ -58,6 +59,7 @@ import {MangaFormat} from "../../_models/manga-format";
     DefaultDatePipe,
     UtcToLocalTimePipe,
     BytesPipe,
+    SlicePipe,
     ReadTimePipe,
     EditExternalMetadataFormComponent,
     EditModalShellComponent,
