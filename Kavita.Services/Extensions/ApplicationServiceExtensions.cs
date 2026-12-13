@@ -13,6 +13,7 @@ using Kavita.Services.Helpers;
 using Kavita.Services.HostedServices;
 using Kavita.Services.Metadata;
 using Kavita.Services.Organizer;
+using Kavita.Services.Organizer.Naming;
 using Kavita.Services.Plus;
 using Kavita.Services.Plus.ScrobbleService;
 using Kavita.Services.Reading;
@@ -75,6 +76,7 @@ public static class ApplicationServiceExtensions
         services.AddScoped<IWordCountAnalyzerService, WordCountAnalyzerService>();
         services.AddScoped<IFileChecksumService, FileChecksumService>(); // Kavita-mod
         services.AddScoped<IBookMetadataWriter, BookMetadataWriter>(); // Kavita-mod
+        services.AddScoped<IBookNamer, BookNamer>(); // Kavita-mod
         services.AddScoped<ILibraryWatcher, LibraryWatcher>();
         services.AddScoped<ITachiyomiService, TachiyomiService>();
         services.AddScoped<ICollectionTagService, CollectionTagService>();
