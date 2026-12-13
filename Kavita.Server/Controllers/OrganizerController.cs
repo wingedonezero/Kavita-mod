@@ -47,6 +47,26 @@ public class OrganizerController(IBookFileMover bookFileMover, IImportService im
     /// <summary>
     /// Everything a provider says about one search result, to compare and choose from
     /// </summary>
+    /// <summary>
+    /// Kavita-mod: searches a provider for a series and lists its books in order, for matching many files at once
+    /// </summary>
+    [HttpPost("search-series")]
+    public async Task<ActionResult<System.Collections.Generic.IList<MetadataSeriesDto>>> SearchSeries(MetadataSearchDto search)
+    {
+        try
+        {
+            return Ok(await metadataMatchService.SearchSeriesAsync(search, HttpContext.RequestAborted));
+        }
+        catch (System.ArgumentException ex)
+        {
+            return BadRequest(ex.Message);
+        }
+        catch (Flurl.Http.FlurlHttpException ex)
+        {
+            return StatusCode(502, $"{search.Provider} did not answer: {ex.Message}");
+        }
+    }
+
     [HttpPost("match-details")]
     public async Task<ActionResult<MetadataMatchDto>> MatchDetails(MetadataDetailsRequestDto request)
     {
@@ -69,6 +89,16 @@ public class OrganizerController(IBookFileMover bookFileMover, IImportService im
     /// Files one Import book into its library: writes its details into the file, names it, moves it and scans it in.
     /// When warnings need confirming, nothing is done and they are returned; send again with Confirmed set.
     /// </summary>
+    /// <summary>
+    /// Kavita-mod: files several Import books one after another with one library scan at the end. Books that fail or
+    /// need confirming stay in Import and are reported; the others go ahead.
+    /// </summary>
+    [HttpPost("import/apply-batch")]
+    public async Task<ActionResult<System.Collections.Generic.IList<ImportApplyBatchItemDto>>> ApplyBatch(ImportApplyBatchRequestDto request)
+    {
+        return Ok(await importApplyService.ApplyManyAsync(request, HttpContext.RequestAborted));
+    }
+
     [HttpPost("import/apply")]
     public async Task<ActionResult<ImportApplyResultDto>> Apply(ImportApplyRequestDto request)
     {

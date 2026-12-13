@@ -2,7 +2,8 @@ import {HttpClient} from '@angular/common/http';
 import {inject, Injectable} from '@angular/core';
 import {environment} from '../../environments/environment';
 import {
-  ImportApplyResult, ImportDraft, ImportListing, ImportNamePreview, MetadataCandidate, MetadataMatch, MetadataProvider, OrganizerSettings
+  ImportApplyBatchItem, ImportApplyResult, ImportDraft, ImportListing, ImportNamePreview, MetadataCandidate, MetadataMatch,
+  MetadataProvider, MetadataSeries, OrganizerSettings
 } from '../_models/organizer/import';
 
 /**
@@ -41,6 +42,14 @@ export class OrganizerService {
 
   apply(relativePath: string, confirmed = false) {
     return this.http.post<ImportApplyResult>(this.baseUrl + 'organizer/import/apply', {relativePath, confirmed});
+  }
+
+  applyBatch(relativePaths: string[], confirmed = false) {
+    return this.http.post<ImportApplyBatchItem[]>(this.baseUrl + 'organizer/import/apply-batch', {relativePaths, confirmed});
+  }
+
+  searchSeries(provider: string, query: string, language = 'en') {
+    return this.http.post<MetadataSeries[]>(this.baseUrl + 'organizer/search-series', {provider, query, language});
   }
 
   getProviders() {

@@ -1,0 +1,193 @@
+<ng-container *transloco="let t; prefix: 'import-series-modal'">
+  <div class="modal-header">
+    <h4 class="modal-title">{{t('title', {count: items.length})}}</h4>
+    <button type="button" class="btn-close" [attr.aria-label]="t('close')" (click)="close()"></button>
+  </div>
+
+  <div class="modal-body">
+    <!-- Search -->
+    <div class="row g-2 align-items-end mb-3">
+      <div class="col-auto">
+        <label class="form-label" for="series-provider">{{t('provider-label')}}</label>
+        <select id="series-provider" class="form-select" [formControl]="providerControl">
+          @for (p of providers(); track p.id) {<option [value]="p.id">{{p.name}}</option>}
+        </select>
+      </div>
+      <div class="col">
+        <label class="form-label" for="series-query">{{t('query-label')}}</label>
+        <input id="series-query" class="form-control" [formControl]="queryControl" (keydown.enter)="search()">
+      </div>
+      <div class="col-auto">
+        <button class="btn btn-primary" type="button" (click)="search()" [disabled]="searching()">
+          @if (searching()) {<span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>}
+          {{t('search')}}
+        </button>
+      </div>
+    </div>
+    @if (searchError(); as error) {<div class="alert alert-danger">{{error}}</div>}
+
+    @if (results(); as results) {
+      @if (results.length === 0) {
+        <p class="text-muted">{{t('no-results')}}</p>
+      } @else if (results.length > 1 || !chosen()) {
+        <div class="list-group mb-3">
+          @for (s of results; track s.providerId) {
+            <button type="button" class="list-group-item list-group-item-action d-flex gap-3 align-items-center"
+                    [class.active]="chosen()?.providerId === s.providerId" (click)="choose(s)">
+              @if (s.coverUrl) {<img [src]="s.coverUrl" alt="" width="40" class="rounded">}
+              <div>
+                <div><strong>{{s.title}}</strong> @if (s.startYear) {<span>({{s.startYear}})</span>}</div>
+                <div class="small">{{s.authors}} · {{t('book-count', {count: s.books.length})}}</div>
+              </div>
+            </button>
+          }
+        </div>
+      }
+    }
+
+    @if (chosen(); as series) {
+      <!-- Shared details -->
+      <form [formGroup]="shared" class="card mb-3">
+        <div class="card-body">
+          <div class="small text-muted mb-2">
+            {{t('shared-help')}}
+            @if (series.providerUrl) {<a [href]="series.providerUrl" target="_blank" rel="noopener noreferrer" class="ms-1">{{t('view-on', {provider: series.provider})}}</a>}
+          </div>
+          <div class="row g-2">
+            <div class="col-md-6">
+              <label class="form-label" for="shared-series">{{t('series-label')}}</label>
+              <input id="shared-series" class="form-control" formControlName="series">
+            </div>
+            <div class="col-md-6">
+              <label class="form-label" for="shared-writers">{{t('writers-label')}}</label>
+              <div class="input-group">
+                <input id="shared-writers" class="form-control" formControlName="writers">
+                <button class="btn btn-secondary" type="button" (click)="swapNameOrder()" [title]="t('swap-help')">{{t('swap')}}</button>
+              </div>
+            </div>
+            <div class="col-md-4">
+              <label class="form-label" for="shared-publisher">{{t('publisher-label')}}</label>
+              <input id="shared-publisher" class="form-control" formControlName="publisher" [placeholder]="t('from-each-book')">
+            </div>
+            <div class="col-md-4">
+              <label class="form-label" for="shared-library">{{t('library-label')}}</label>
+              <select id="shared-library" class="form-select" formControlName="libraryId">
+                <option [ngValue]="null">{{t('choose-library')}}</option>
+                @for (l of libraries(); track l.id) {<option [ngValue]="l.id">{{l.name}}</option>}
+              </select>
+            </div>
+            <div class="col-md-2">
+              <label class="form-label" for="shared-start">{{t('start-year-label')}}</label>
+              <input id="shared-start" class="form-control" formControlName="startYear">
+            </div>
+            <div class="col-md-2">
+              <label class="form-label" for="shared-language">{{t('language-label')}}</label>
+              <input id="shared-language" class="form-control" formControlName="language">
+            </div>
+          </div>
+        </div>
+      </form>
+
+      <!-- Pairing -->
+      <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+        <label class="text-muted" for="pair-by">{{t('pair-by')}}</label>
+        <select id="pair-by" class="form-select form-select-sm w-auto" [formControl]="pairByControl">
+          <option value="name">{{t('pair-name')}}</option>
+          <option value="order">{{t('pair-order')}}</option>
+          <option value="inside">{{t('pair-inside')}}</option>
+        </select>
+        <button class="btn btn-secondary btn-sm" type="button" (click)="pair()">{{t('re-pair')}}</button>
+        <span class="ms-auto small text-muted">
+          @if (fetchingId()) {
+            <span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>
+          }
+          {{t('details-progress', {done: detailsReady(), total: readyRows().length})}}
+          @if (failedDetails().size > 0) {
+            <button class="btn btn-link btn-sm p-0 ms-1" type="button" (click)="retryFailed()">{{t('retry')}}</button>
+          }
+        </span>
+      </div>
+
+      <div class="table-responsive">
+        <table class="table table-sm align-middle">
+          <thead>
+            <tr>
+              <th scope="col">{{t('file-header')}}</th>
+              <th scope="col" style="width: 34%">{{t('book-header')}}</th>
+              <th scope="col">{{t('details-header')}}</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (row of rows(); track row.item.relativePath; let i = $index) {
+              @let status = statuses()[i];
+              @let match = row.bookId ? details().get(row.bookId) : undefined;
+              <tr [class.table-warning]="status === 'conflict'" [class.table-danger]="status === 'unpaired'"
+                  [class.text-muted]="status === 'left-out'">
+                <td class="text-break small">
+                  {{row.item.relativePath}}
+                  @if (row.item.nameVolume) {<div class="text-muted">{{t('name-says', {volume: row.item.nameVolume})}}</div>}
+                </td>
+                <td>
+                  <select class="form-select form-select-sm" [value]="row.bookId ?? 'none'" (change)="setBook(i, $any($event.target).value)"
+                          [disabled]="working() !== null || !!row.outcome?.ok" [attr.aria-label]="t('book-for', {name: row.item.fileName})">
+                    <option value="none">{{t('choose-book')}}</option>
+                    <option value="">{{t('leave-out')}}</option>
+                    @for (b of books(); track b.providerId) {
+                      <option [value]="b.providerId" [selected]="b.providerId === row.bookId">{{bookLabel(b)}}</option>
+                    }
+                  </select>
+                </td>
+                <td class="small">
+                  @if (row.outcome; as outcome) {
+                    <span [class.text-success]="outcome.ok" [class.text-danger]="!outcome.ok">
+                      <i class="fa-solid me-1" [class.fa-check]="outcome.ok" [class.fa-triangle-exclamation]="!outcome.ok" aria-hidden="true"></i>
+                      <span class="text-break">{{outcome.text}}</span>
+                    </span>
+                  } @else if (status === 'conflict') {
+                    <i class="fa-solid fa-triangle-exclamation me-1" aria-hidden="true"></i>{{t('conflict')}}
+                  } @else if (status === 'unpaired') {
+                    <i class="fa-solid fa-circle-question me-1" aria-hidden="true"></i>{{t('unpaired')}}
+                  } @else if (status === 'left-out') {
+                    {{t('left-out')}}
+                  } @else if (match) {
+                    {{[match.metadata.releaseDate, match.metadata.isbn ? 'ISBN ' + match.metadata.isbn : null, match.metadata.translators?.join(', ')].filter(x => !!x).join(' · ')}}
+                  } @else if (row.bookId && failedDetails().has(row.bookId)) {
+                    <span class="text-danger">{{t('details-failed')}}</span>
+                  } @else {
+                    <span class="text-muted">{{t('details-waiting')}}</span>
+                  }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+
+      @if (missingVolumes().length > 0) {
+        <div class="small text-warning">{{t('missing', {volumes: missingVolumes().join(', ')})}}</div>
+      }
+      @if (laterBooks() > 0) {
+        <div class="small text-muted">{{t('later', {count: laterBooks()})}}</div>
+      }
+    }
+  </div>
+
+  <div class="modal-footer">
+    @if (chosen()) {
+      <span class="me-auto small">
+        {{t('summary', {ready: readyRows().length, conflicts: conflictCount(), unpaired: unpairedCount()})}}
+      </span>
+    }
+    <button type="button" class="btn btn-secondary" (click)="close()">{{t('close')}}</button>
+    @if (chosen()) {
+      <button type="button" class="btn btn-secondary" (click)="saveDrafts()" [disabled]="!allDetailsReady() || working() !== null">
+        @if (working() === 'saving') {<span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>}
+        {{t('save-drafts')}}
+      </button>
+      <button type="button" class="btn btn-primary" (click)="apply()" [disabled]="!allDetailsReady() || working() !== null">
+        @if (working() === 'applying') {<span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>}
+        {{t('apply', {count: readyRows().length})}}
+      </button>
+    }
+  </div>
+</ng-container>

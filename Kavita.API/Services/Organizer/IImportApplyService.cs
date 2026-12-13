@@ -11,4 +11,11 @@ namespace Kavita.API.Services.Organizer;
 public interface IImportApplyService
 {
     Task<ImportApplyResultDto> ApplyAsync(ImportApplyRequestDto request, CancellationToken ct = default);
+
+    /// <summary>
+    /// Files several books one after another, each checked and written on its own, then scans each library once.
+    /// A book that fails or needs confirming stays in Import; the others go ahead.
+    /// </summary>
+    Task<System.Collections.Generic.IList<ImportApplyBatchItemDto>> ApplyManyAsync(ImportApplyBatchRequestDto request,
+        CancellationToken ct = default);
 }

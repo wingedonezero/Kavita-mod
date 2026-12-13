@@ -62,6 +62,11 @@ public sealed record ImportItemDto
     public string? Language { get; init; }
     public string? Isbn { get; init; }
 
+    /// <summary>The series read from the file name alone, ignoring what is inside the file</summary>
+    public string? NameSeries { get; init; }
+    /// <summary>The volume number read from the file name alone</summary>
+    public string? NameVolume { get; init; }
+
     public string? FileCrc32 { get; init; }
     public string? ContentFingerprint { get; init; }
 
@@ -140,6 +145,25 @@ public sealed record ImportApplyRequestDto
 }
 
 /// <summary>
+/// Kavita-mod: a request to file several Import books, one after another, with one library scan at the end
+/// </summary>
+public sealed record ImportApplyBatchRequestDto
+{
+    public IList<string> RelativePaths { get; init; } = [];
+    /// <summary>Go ahead despite warnings that need confirming</summary>
+    public bool Confirmed { get; init; }
+}
+
+/// <summary>
+/// Kavita-mod: what happened to one book of a batch
+/// </summary>
+public sealed record ImportApplyBatchItemDto
+{
+    public required string RelativePath { get; init; }
+    public required ImportApplyResultDto Result { get; init; }
+}
+
+/// <summary>
 /// Kavita-mod: what happened when an Import book was applied
 /// </summary>
 public sealed record ImportApplyResultDto
@@ -150,6 +174,8 @@ public sealed record ImportApplyResultDto
     public bool NeedsConfirmation { get; init; }
     public IList<string> Warnings { get; init; } = [];
     public string? TargetPath { get; init; }
+    /// <summary>The library the book was filed into</summary>
+    public int? LibraryId { get; init; }
     public string? FileCrc32 { get; init; }
     /// <summary>True when the details were written into the file; false for formats that cannot hold them</summary>
     public bool MetadataWritten { get; init; }

@@ -32,6 +32,47 @@ public class MetadataProviderTests
         {"release":{"id":3,"publishers":[{"name":"Yen On","publisher_type":"imprint"},{"name":"Yen Press","publisher_type":"publisher"}],"books":[]}}
         """;
 
+    /// <summary>A series with a side book ("Ex") between its main volumes, as Death March has</summary>
+    private const string RanobeSeriesWithSideBook = """
+        {"series":{"id":9001,"title":"Side Book Series","c_start_date":20140399,
+          "staff":[{"role_type":"author","name":"愛七ひろ","romaji":"Ainana Hiro"}],
+          "books":[{"id":9101,"sort_order":1,"book_type":"main","title":"Side Book Series, Vol. 1","image":{"filename":"v1.jpg"},"c_release_dates":{"en":20170131}},
+                   {"id":9102,"sort_order":2,"book_type":"main","title":"Side Book Series, Vol. 2"},
+                   {"id":9103,"sort_order":3,"book_type":"sub","title":"Side Book Series Ex"},
+                   {"id":9104,"sort_order":4,"book_type":"main","title":"Side Book Series, Vol. 3"}]}}
+        """;
+
+    [Fact]
+    public async Task RanobeDb_SeriesSearch_NumbersOnlyMainVolumes_SideBooksHaveNone()
+    {
+        using var http = new HttpTest();
+        http.ForCallsTo("*/series?q=*").RespondWith("""{"series":[{"id":9001,"sim_score":1}]}""");
+        http.ForCallsTo("*/series/9001").RespondWith(RanobeSeriesWithSideBook);
+
+        var found = await new RanobeDbProvider().SearchSeriesAsync(new MetadataSearchDto { Provider = "ranobedb", Query = "side book" });
+
+        var series = Assert.Single(found);
+        Assert.Equal("9001", series.ProviderId);
+        Assert.Equal(2014, series.StartYear);
+        Assert.Equal("Ainana Hiro", series.Authors);
+        Assert.Equal(["1", "2", null, "3"], series.Books.Select(b => b.Volume));
+        Assert.Equal([false, false, true, false], series.Books.Select(b => b.IsExtra));
+        Assert.Equal(2017, series.Books[0].Year);
+    }
+
+    [Fact]
+    public async Task RanobeDb_Details_AfterASideBook_GivesThePrintedVolumeNumber()
+    {
+        using var http = new HttpTest();
+        http.ForCallsTo("*/book/9104").RespondWith(RanobeBook.Replace("\"id\":12975", "\"id\":9104").Replace("\"id\":3464", "\"id\":9001"));
+        http.ForCallsTo("*/series/9001").RespondWith(RanobeSeriesWithSideBook);
+        http.ForCallsTo("*/release/3").RespondWith(RanobeRelease);
+
+        var match = await new RanobeDbProvider().GetDetailsAsync(new MetadataDetailsRequestDto { Provider = "ranobedb", ProviderId = "9104" });
+
+        Assert.Equal("3", match!.Metadata.Volume);
+    }
+
     [Fact]
     public async Task RanobeDb_Details_PreferredLanguageDigitalRelease()
     {

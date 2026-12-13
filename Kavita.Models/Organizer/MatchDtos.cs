@@ -14,6 +14,8 @@ public sealed record MetadataProviderDto
     /// <summary>What it is good for, shown to the user</summary>
     public string Description { get; init; } = string.Empty;
     public bool SupportsIsbn { get; init; }
+    /// <summary>True when the provider can list a whole series' books in order (for matching many files at once)</summary>
+    public bool SupportsSeries { get; init; }
 }
 
 /// <summary>
@@ -47,6 +49,25 @@ public sealed record MetadataCandidateDto
     public string? Note { get; init; }
     /// <summary>A release or edition id inside the book, when the search found one (e.g. by ISBN)</summary>
     public string? ReleaseId { get; init; }
+    /// <summary>True for a side book of a series (e.g. an "Ex" volume), which has no volume number of its own</summary>
+    public bool IsExtra { get; init; }
+}
+
+/// <summary>
+/// Kavita-mod: a series found by a provider, with its books in order
+/// </summary>
+public sealed record MetadataSeriesDto
+{
+    public required string Provider { get; init; }
+    public required string ProviderId { get; init; }
+    public required string Title { get; init; }
+    public string? Authors { get; init; }
+    /// <summary>Year the series began</summary>
+    public int? StartYear { get; init; }
+    public string? CoverUrl { get; init; }
+    public string? ProviderUrl { get; init; }
+    /// <summary>The series' books in reading order; main volumes carry their volume number</summary>
+    public IList<MetadataCandidateDto> Books { get; init; } = [];
 }
 
 /// <summary>
