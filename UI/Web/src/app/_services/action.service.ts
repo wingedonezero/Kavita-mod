@@ -42,6 +42,7 @@ import {EMPTY, filter, from, Observable, of, switchMap, tap} from "rxjs";
 import {ActionEffect, ActionResult} from "../_models/actionables/action-result";
 import {EditChapterModalComponent} from "../_single-module/edit-chapter-modal/edit-chapter-modal.component";
 import {ImportEditModalComponent} from "../organizer/import-edit-modal/import-edit-modal.component";
+import {ImportSeriesModalComponent} from "../organizer/import-series-modal/import-series-modal.component";
 import {MangaFile} from "../_models/manga-file";
 import {PageBookmark} from "../_models/readers/page-bookmark";
 import {Router} from "@angular/router";
@@ -227,6 +228,15 @@ export class ActionService {
         const modalRef = this.modalService.open(EditSeriesModalComponent, editModal());
         modalRef.componentInstance.series = series;
         return this.handleEditModal(modalRef, action, series);
+      }
+
+      case Action.OrganizerDetails: {
+        const ref = this.modalService.open(ImportSeriesModalComponent, {size: 'xl', scrollable: true});
+        ref.componentInstance.librarySeriesId = series.id;
+        return from(ref.closed).pipe(
+          filter(saved => saved === true),
+          map(() => this.fromAction(action, series, 'none'))
+        );
       }
 
       case Action.AddToReadingList: {

@@ -147,6 +147,19 @@ export interface LibraryBook {
   contentFingerprint: string | null;
   hasRecord: boolean;
   canHoldMetadata: boolean;
+  format: string;
+  kavitaVolume: string | null;
+  kavitaNumber: string | null;
+}
+
+/** A series already in a library, with its books */
+export interface LibrarySeries {
+  seriesId: number;
+  seriesName: string;
+  libraryId: number;
+  libraryName: string;
+  books: LibraryBook[];
+  missing: string[];
 }
 
 export interface ImportNamePreview {

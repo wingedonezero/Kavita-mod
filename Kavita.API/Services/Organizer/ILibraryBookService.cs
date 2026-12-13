@@ -21,4 +21,15 @@ public interface ILibraryBookService
     /// its name changes (keeping its ids and reading progress) and rescans the series
     /// </summary>
     Task<ImportApplyResultDto> SaveAsync(ImportDraftDto draft, CancellationToken ct = default);
+
+    /// <summary>A series' books, each with its details, for matching the series again</summary>
+    /// <exception cref="System.IO.FileNotFoundException">No such series</exception>
+    Task<LibrarySeriesDto> GetSeriesAsync(int seriesId, CancellationToken ct = default);
+
+    /// <summary>
+    /// Saves several books one after another, each written and checked on its own, then rescans once. One that
+    /// fails is left as it was; the others go ahead.
+    /// </summary>
+    Task<System.Collections.Generic.IList<ImportApplyBatchItemDto>> SaveManyAsync(
+        System.Collections.Generic.IList<ImportDraftDto> drafts, CancellationToken ct = default);
 }

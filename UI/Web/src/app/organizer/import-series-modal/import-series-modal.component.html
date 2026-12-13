@@ -1,10 +1,24 @@
 <ng-container *transloco="let t; prefix: 'import-series-modal'">
   <div class="modal-header">
-    <h4 class="modal-title">{{t('title', {count: items.length})}}</h4>
+    <h4 class="modal-title">
+      @if (librarySeries(); as ls) {
+        {{t('title-library', {name: ls.seriesName, library: ls.libraryName})}}
+      } @else {
+        {{t('title', {count: items.length})}}
+      }
+    </h4>
     <button type="button" class="btn-close" [attr.aria-label]="t('close')" (click)="close()"></button>
   </div>
 
   <div class="modal-body">
+    @if (librarySeries(); as ls) {
+      <div class="alert alert-info small py-2">
+        {{t('library-help', {count: ls.books.length})}}
+        @if (ls.missing.length > 0) {<div class="text-warning mt-1">{{t('library-missing', {count: ls.missing.length})}}</div>}
+      </div>
+    } @else if (isLibrary) {
+      <div class="text-muted small mb-2"><span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>{{t('library-loading')}}</div>
+    }
     <!-- Search -->
     <div class="row g-2 align-items-end mb-3">
       <div class="col-auto">
@@ -211,6 +225,12 @@
     }
     <button type="button" class="btn btn-secondary" (click)="close()">{{t('close')}}</button>
     @if (chosen()) {
+      @if (isLibrary) {
+        <button type="button" class="btn btn-primary" (click)="saveToLibrary()" [disabled]="!allDetailsReady() || working() !== null">
+          @if (working() === 'applying') {<span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>}
+          {{t('library-save', {count: readyRows().length})}}
+        </button>
+      } @else {
       <button type="button" class="btn btn-secondary" (click)="saveDrafts()" [disabled]="!allDetailsReady() || working() !== null">
         @if (working() === 'saving') {<span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>}
         {{t('save-drafts')}}
@@ -219,6 +239,7 @@
         @if (working() === 'applying') {<span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>}
         {{t('apply', {count: readyRows().length})}}
       </button>
+      }
     }
   </div>
 </ng-container>
