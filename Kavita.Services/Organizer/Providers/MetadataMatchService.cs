@@ -40,15 +40,18 @@ public class MetadataMatchService(ILogger<MetadataMatchService> logger, IEnumera
     public async Task<IList<MetadataSeriesDto>> SearchSeriesAsync(MetadataSearchDto search, CancellationToken ct = default)
     {
         if (string.IsNullOrWhiteSpace(search.Query)) throw new ArgumentException("Enter a series name to search for");
-        if (Find(search.Provider) is not ISeriesMetadataProvider provider)
-        {
-            throw new ArgumentException($"{search.Provider} cannot list a series' books");
-        }
-
         logger.LogInformation("[MetadataMatch] Searching {Provider} for series {Query}", search.Provider, search.Query);
 
-        return await provider.SearchSeriesAsync(search, ct);
+        return await SeriesProvider(search.Provider).SearchSeriesAsync(search, ct);
     }
+
+    public async Task<MetadataSeriesDto?> GetSeriesAsync(MetadataDetailsRequestDto request, CancellationToken ct = default)
+    {
+        return await SeriesProvider(request.Provider).GetSeriesAsync(request, ct);
+    }
+
+    private ISeriesMetadataProvider SeriesProvider(string id) =>
+        Find(id) as ISeriesMetadataProvider ?? throw new ArgumentException($"{id} cannot list a series' books");
 
     private IMetadataProvider Find(string id) =>
         _providers.TryGetValue(id, out var provider) ? provider : throw new ArgumentException($"Unknown provider '{id}'");

@@ -23,7 +23,11 @@ public interface IMetadataProvider
 /// </summary>
 public interface ISeriesMetadataProvider
 {
+    /// <summary>Series matching a name, without their books, to choose from</summary>
     Task<IList<MetadataSeriesDto>> SearchSeriesAsync(MetadataSearchDto search, CancellationToken ct = default);
+
+    /// <summary>One series with its books in order</summary>
+    Task<MetadataSeriesDto?> GetSeriesAsync(MetadataDetailsRequestDto request, CancellationToken ct = default);
 }
 
 /// <summary>
@@ -41,4 +45,7 @@ public interface IMetadataMatchService
 
     /// <exception cref="System.ArgumentException">Unknown provider, one that cannot list series, or no query</exception>
     Task<IList<MetadataSeriesDto>> SearchSeriesAsync(MetadataSearchDto search, CancellationToken ct = default);
+
+    /// <exception cref="System.ArgumentException">Unknown provider, or one that cannot list series</exception>
+    Task<MetadataSeriesDto?> GetSeriesAsync(MetadataDetailsRequestDto request, CancellationToken ct = default);
 }

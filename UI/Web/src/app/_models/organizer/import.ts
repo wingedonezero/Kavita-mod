@@ -129,6 +129,10 @@ export interface MetadataCandidate {
   releaseId: string | null;
   /** A side book of a series, with no volume number of its own */
   isExtra: boolean;
+  /** Release date in the language asked for, when it has one */
+  releaseDate: string | null;
+  /** True when the book has a release in the language asked for (possibly still to come) */
+  inLanguage: boolean;
 }
 
 export interface MetadataSeries {
@@ -139,6 +143,10 @@ export interface MetadataSeries {
   startYear: number | null;
   coverUrl: string | null;
   providerUrl: string | null;
+  bookCount: number;
+  originalLanguage: string | null;
+  originalTitleLatin: string | null;
+  /** Empty in search results; filled when one series is read */
   books: MetadataCandidate[];
 }
 

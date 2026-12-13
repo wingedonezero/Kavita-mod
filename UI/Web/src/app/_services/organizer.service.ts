@@ -52,6 +52,10 @@ export class OrganizerService {
     return this.http.post<MetadataSeries[]>(this.baseUrl + 'organizer/search-series', {provider, query, language});
   }
 
+  getSeries(provider: string, providerId: string, language = 'en') {
+    return this.http.post<MetadataSeries>(this.baseUrl + 'organizer/series', {provider, providerId, language});
+  }
+
   getProviders() {
     return this.http.get<MetadataProvider[]>(this.baseUrl + 'organizer/providers');
   }

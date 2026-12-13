@@ -67,6 +67,27 @@ public class OrganizerController(IBookFileMover bookFileMover, IImportService im
         }
     }
 
+    /// <summary>
+    /// Kavita-mod: one series from a provider with its books in order
+    /// </summary>
+    [HttpPost("series")]
+    public async Task<ActionResult<MetadataSeriesDto>> GetSeries(MetadataDetailsRequestDto request)
+    {
+        try
+        {
+            var series = await metadataMatchService.GetSeriesAsync(request, HttpContext.RequestAborted);
+            return series == null ? NotFound() : Ok(series);
+        }
+        catch (System.ArgumentException ex)
+        {
+            return BadRequest(ex.Message);
+        }
+        catch (Flurl.Http.FlurlHttpException ex)
+        {
+            return StatusCode(502, $"{request.Provider} did not answer: {ex.Message}");
+        }
+    }
+
     [HttpPost("match-details")]
     public async Task<ActionResult<MetadataMatchDto>> MatchDetails(MetadataDetailsRequestDto request)
     {
