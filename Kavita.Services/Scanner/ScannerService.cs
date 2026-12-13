@@ -12,6 +12,7 @@ using Kavita.API.Database;
 using Kavita.API.Repositories;
 using Kavita.API.Services;
 using Kavita.API.Services.Metadata;
+using Kavita.API.Services.Organizer;
 using Kavita.API.Services.Scanner;
 using Kavita.API.Services.SignalR;
 using Kavita.Common.Extensions;
@@ -359,6 +360,8 @@ public class ScannerService(
 
                 await metadataServiceScoped.GenerateCoversForSeries(serverSettings, scopedLibrary.Id, result.SeriesId.Value, false, false);
                 await wordCountAnalyzerServiceScoped.ScanSeries(scopedLibrary.Id, result.SeriesId.Value, bypassFolderOptimizationChecks);
+                var checksumSeriesId = result.SeriesId.Value;
+                BackgroundJob.Enqueue<IFileChecksumService>(s => s.ScanSeries(scopedLibrary.Id, checksumSeriesId, false, CancellationToken.None)); // Kavita-mod
             }
 
             seriesLeftToProcess--;
@@ -758,6 +761,10 @@ public class ScannerService(
                     tally.TotalFiles, parsedSeries.Count, sw.ElapsedMilliseconds, library.Name,
                     tally.SeriesAdded, tally.SeriesRemoved, tally.SeriesFailed, tally.ChaptersAdded, tally.ChaptersUpdated, tally.ChaptersRemoved);
             }
+
+            // Kavita-mod: checksum new and changed files in the background
+            var checksumLibraryId = library.Id;
+            BackgroundJob.Enqueue<IFileChecksumService>(s => s.ScanLibrary(checksumLibraryId, false, CancellationToken.None));
         }
         else
         {

@@ -25,6 +25,8 @@ export enum MediaErrorProducer {
   ArchiveService = 1,
   Scanner = 2,
   Kepubify = 3,
+  /** Kavita-mod: file checksums and the organizer */
+  Organizer = 100,
 }
 
 export enum MediaErrorReason {
@@ -41,6 +43,9 @@ export enum MediaErrorReason {
   EpubNotStrict = 11,
   AmbiguousSeries = 12,
   KepubConversionFailed = 13,
+  // Kavita-mod: the organizer's reasons
+  ChecksumFailed = 100,
+  FingerprintFailed = 101,
 }
 
 export const allMediaErrorReasons = allEnums(MediaErrorReason);

@@ -1,3 +1,4 @@
+import {SlicePipe} from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -78,6 +79,7 @@ const blacklist = [Action.Edit, Action.IncognitoRead, Action.AddToReadingList];
     DefaultDatePipe,
     UtcToLocalTimePipe,
     BytesPipe,
+    SlicePipe,
     ReadTimePipe,
     EditExternalMetadataFormComponent,
     EditModalShellComponent,

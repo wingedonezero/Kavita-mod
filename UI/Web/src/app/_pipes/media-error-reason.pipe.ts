@@ -36,6 +36,11 @@ export class MediaErrorReasonPipe implements PipeTransform {
         return this.t('ambiguous-series');
       case MediaErrorReason.KepubConversionFailed:
         return this.t('kepub-conversion-failed');
+      // Kavita-mod: the organizer's reasons
+      case MediaErrorReason.ChecksumFailed:
+        return this.t('checksum-failed');
+      case MediaErrorReason.FingerprintFailed:
+        return this.t('fingerprint-failed');
     }
   }
 

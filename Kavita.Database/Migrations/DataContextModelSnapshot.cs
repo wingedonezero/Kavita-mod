@@ -18,7 +18,7 @@ namespace Kavita.Database.Migrations
         protected override void BuildModel(ModelBuilder modelBuilder)
         {
 #pragma warning disable 612, 618
-            modelBuilder.HasAnnotation("ProductVersion", "10.0.14");
+            modelBuilder.HasAnnotation("ProductVersion", "10.0.16");
 
             modelBuilder.Entity("AppUserCollectionSeries", b =>
                 {
@@ -1094,6 +1094,12 @@ namespace Kavita.Database.Migrations
                     b.Property<int>("ChapterId")
                         .HasColumnType("INTEGER");
 
+                    b.Property<DateTime?>("ChecksumsUpdatedUtc")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ContentFingerprint")
+                        .HasColumnType("TEXT");
+
                     b.Property<DateTime>("Created")
                         .HasColumnType("TEXT");
 
@@ -1103,6 +1109,9 @@ namespace Kavita.Database.Migrations
                     b.Property<string>("Extension")
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("FileCrc32")
+                        .HasColumnType("TEXT");
+
                     b.Property<DateTime?>("FileLastWriteTimeUtc")
                         .HasColumnType("TEXT");
 
@@ -1110,6 +1119,9 @@ namespace Kavita.Database.Migrations
                         .HasColumnType("TEXT");
 
                     b.Property<string>("FilePath")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("FileSha256")
                         .HasColumnType("TEXT");
 
                     b.Property<int>("Format")
@@ -1137,10 +1149,53 @@ namespace Kavita.Database.Migrations
 
                     b.HasIndex("ChapterId");
 
+                    b.HasIndex("ContentFingerprint")
+                        .HasDatabaseName("IX_MangaFile_ContentFingerprint");
+
                     b.HasIndex("FilePath")
                         .HasDatabaseName("IX_MangaFile_FilePath");
 
                     b.ToTable("MangaFile");
+                });
+
+            modelBuilder.Entity("Kavita.Models.Entities.MangaFileChecksum", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<long>("Bytes")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("ContentFingerprint")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("FileCrc32")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("FileSha256")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("MangaFileId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Reason")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("RecordedUtc")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ContentFingerprint")
+                        .HasDatabaseName("IX_MangaFileChecksum_ContentFingerprint");
+
+                    b.HasIndex("FileCrc32")
+                        .HasDatabaseName("IX_MangaFileChecksum_FileCrc32");
+
+                    b.HasIndex("MangaFileId");
+
+                    b.ToTable("MangaFileChecksum");
                 });
 
             modelBuilder.Entity("Kavita.Models.Entities.MediaError", b =>
@@ -4468,6 +4523,17 @@ namespace Kavita.Database.Migrations
                     b.Navigation("Chapter");
                 });
 
+            modelBuilder.Entity("Kavita.Models.Entities.MangaFileChecksum", b =>
+                {
+                    b.HasOne("Kavita.Models.Entities.MangaFile", "MangaFile")
+                        .WithMany("ChecksumHistory")
+                        .HasForeignKey("MangaFileId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("MangaFile");
+                });
+
             modelBuilder.Entity("Kavita.Models.Entities.MediaError", b =>
                 {
                     b.HasOne("Kavita.Models.Entities.Library", "Library")
@@ -4661,7 +4727,7 @@ namespace Kavita.Database.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
-                    b.HasOne("Kavita.Models.Entities.Chapter", null)
+                    b.HasOne("Kavita.Models.Entities.Chapter", "Chapter")
                         .WithMany("UserProgress")
                         .HasForeignKey("ChapterId")
                         .OnDelete(DeleteBehavior.Cascade)
@@ -4674,6 +4740,8 @@ namespace Kavita.Database.Migrations
                         .IsRequired();
 
                     b.Navigation("AppUser");
+
+                    b.Navigation("Chapter");
                 });
 
             modelBuilder.Entity("Kavita.Models.Entities.Progress.AppUserReadingHistory", b =>
@@ -5369,6 +5437,11 @@ namespace Kavita.Database.Migrations
                     b.Navigation("LibraryFileTypes");
 
                     b.Navigation("Series");
+                });
+
+            modelBuilder.Entity("Kavita.Models.Entities.MangaFile", b =>
+                {
+                    b.Navigation("ChecksumHistory");
                 });
 
             modelBuilder.Entity("Kavita.Models.Entities.Metadata.SeriesMetadata", b =>

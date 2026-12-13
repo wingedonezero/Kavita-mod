@@ -31,6 +31,17 @@ public enum MediaErrorReason
     AmbiguousSeries = 12,
     [Description("Kepub Conversion Failed")]
     KepubConversionFailed = 13,
+    // Kavita-mod: the organizer's reasons, kept well away from upstream's range (0.9.2 replaced free-text messages with reasons)
+    /// <summary>
+    /// Kavita-mod: the file could not be read to checksum it
+    /// </summary>
+    [Description("Checksum Failed")]
+    ChecksumFailed = 100,
+    /// <summary>
+    /// Kavita-mod: the content fingerprint could not be worked out (the file is not the zip its extension says)
+    /// </summary>
+    [Description("Fingerprint Failed")]
+    FingerprintFailed = 101,
 }
 
 public static class MediaErrorReasons
