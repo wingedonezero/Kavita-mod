@@ -53,7 +53,12 @@
           <div class="col-md-6 mb-3">
             @if (editForm.get('writers'); as c) {
               <app-setting-item [title]="t('writers-label')" [subtitle]="t('comma-help')" [showEdit]="false" [toggleOnViewClick]="false" [control]="c">
-                <ng-template #view><input class="form-control" formControlName="writers" type="text" [appFormField]="c"></ng-template>
+                <ng-template #view>
+                  <div class="input-group">
+                    <input class="form-control" formControlName="writers" type="text" [appFormField]="c">
+                    <button class="btn btn-secondary" type="button" (click)="swapNameOrder()" [title]="t('swap-help')">{{t('swap')}}</button>
+                  </div>
+                </ng-template>
               </app-setting-item>
             }
           </div>

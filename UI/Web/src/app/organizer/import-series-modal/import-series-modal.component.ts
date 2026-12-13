@@ -185,7 +185,8 @@ export class ImportSeriesModalComponent implements OnInit {
     this.failedDetails.set(new Set());
     this.shared.patchValue({
       series: series.title,
-      writers: (series.authors ?? '').split(',').map(a => this.givenNameFirst(a.trim())).filter(a => !!a).join(', '),
+      // The sources give names given-name-first already; the swap button turns them round if wanted
+      writers: (series.authors ?? '').split(',').map(a => a.trim()).filter(a => !!a).join(', '),
       startYear: series.startYear ? String(series.startYear) : '',
     });
     this.pair();
@@ -455,11 +456,6 @@ export class ImportSeriesModalComponent implements OnInit {
   private normalVolume(volume: string | null | undefined) {
     const n = Number(volume);
     return Number.isFinite(n) ? String(n) : (volume ?? '').trim().toLowerCase();
-  }
-
-  /** RanobeDB writes Japanese names family name first; English covers put the given name first */
-  private givenNameFirst(name: string) {
-    return this.providerControl.value === 'ranobedb' ? this.swap(name) : name;
   }
 
   private swap(name: string) {

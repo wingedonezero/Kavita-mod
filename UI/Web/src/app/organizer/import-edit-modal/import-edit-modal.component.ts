@@ -236,6 +236,16 @@ export class ImportEditModalComponent implements OnInit {
     });
   }
 
+  /** Turns two-part names round ("Hiro Ainana" ↔ "Ainana Hiro"), for names a source gave in the other order */
+  swapNameOrder() {
+    const writers = this.editForm.value.writers ?? '';
+    const swapped = writers.split(',').map(w => w.trim()).filter(w => !!w).map(w => {
+      const parts = w.split(/\s+/);
+      return parts.length === 2 ? `${parts[1]} ${parts[0]}` : w;
+    }).join(', ');
+    this.editForm.patchValue({writers: swapped});
+  }
+
   /** The details a form box does not show */
   private extraFields(m: BookMetadata): Partial<BookMetadata> {
     const shown = new Set(['title', 'series', 'volume', 'number', 'writers', 'translators', 'publisher', 'language',

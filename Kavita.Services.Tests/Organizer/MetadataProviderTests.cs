@@ -63,7 +63,7 @@ public class MetadataProviderTests
         Assert.NotNull(series);
         Assert.Equal("9001", series!.ProviderId);
         Assert.Equal(2014, series.StartYear);
-        Assert.Equal("Ainana Hiro", series.Authors);
+        Assert.Equal("Hiro Ainana", series.Authors); // given name first, as English covers print it
         Assert.Equal(["1", "2", null, "3"], series.Books.Select(b => b.Volume));
         Assert.Equal([false, false, true, false], series.Books.Select(b => b.IsExtra));
         Assert.Equal(2017, series.Books[0].Year);
@@ -99,7 +99,7 @@ public class MetadataProviderTests
         Assert.Equal("Death March to the Parallel World Rhapsody, Vol. 2", m.Title);
         Assert.Equal("Death March to the Parallel World Rhapsody", m.Series);
         Assert.Equal("2", m.Volume);
-        Assert.Equal(["Ainana Hiro"], m.Writers!);
+        Assert.Equal(["Hiro Ainana"], m.Writers!); // given name first, as English covers print it
         Assert.Equal(["Jenny McKeon"], m.Translators!);
         Assert.Equal("Yen Press", m.Publisher);
         Assert.Equal("9780316556149", m.Isbn);
