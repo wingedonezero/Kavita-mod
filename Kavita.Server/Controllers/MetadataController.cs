@@ -29,7 +29,7 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace Kavita.Server.Controllers;
 
-public class MetadataController(IUnitOfWork unitOfWork, IExternalMetadataService metadataService) : BaseApiController
+public class MetadataController(IUnitOfWork unitOfWork) : BaseApiController
 {
 
     /// <summary>
@@ -279,9 +279,8 @@ public class MetadataController(IUnitOfWork unitOfWork, IExternalMetadataService
     }
 
     /// <summary>
-    /// Fetches the details needed from Kavita+ for Series Detail page
+    /// Returns the users' reviews for the Series Detail page. Kavita-mod: no Kavita+ data.
     /// </summary>
-    /// <remarks>This will hit upstream K+ if the data in local db is 2 weeks old</remarks>
     /// <param name="seriesId">Series Id</param>
     /// <param name="libraryType">Library Type</param>
     /// <returns></returns>
@@ -295,51 +294,12 @@ public class MetadataController(IUnitOfWork unitOfWork, IExternalMetadataService
             .OrderByDescending(review => review.Username.Equals(Username!) ? 1 : 0)
             .ToList();
 
-        var ret = await metadataService.TryMatchAndLoadMetadataForSeries(seriesId, libraryType, MetadataFetchTrigger.OnDemand, HttpContext.RequestAborted);
-        if (ret == null)
+        // Kavita-mod: Kavita+ is not used, so only the users' own reviews are returned (no external reviews,
+        // ratings or recommendations).
+        return Ok(new SeriesDetailPlusDto
         {
-            return Ok(new SeriesDetailPlusDto
-            {
-                Reviews = userReviews,
-            });
-        }
-
-        await PrepareSeriesDetail(userReviews, ret);
-        return Ok(ret);
+            Reviews = userReviews,
+        });
     }
 
-    private async Task PrepareSeriesDetail(List<UserReviewDto> userReviews, SeriesDetailPlusDto ret)
-    {
-        var user = await unitOfWork.UserRepository.GetUserByIdAsync(UserId)!;
-
-        userReviews.AddRange(ReviewHelper.SelectSpectrumOfReviews(ret.Reviews.ToList()));
-        ret.Reviews = userReviews;
-
-        if (ret.Recommendations != null && user != null)
-        {
-            // Re-obtain owned series and take into account age restriction and include series progress
-            var seriesIds = ret.Recommendations.OwnedSeries.Select(s => s.Series.Id).ToList();
-            var series = await unitOfWork.SeriesRepository.GetSeriesDtoByIdsAsync(seriesIds, user);
-            var seriesById = series.ToDictionary(s => s.Id);
-
-            ret.Recommendations.OwnedSeries = ret.Recommendations.OwnedSeries
-                .Where(s => seriesById.ContainsKey(s.Series.Id))
-                .Select(s => { s.Series = seriesById[s.Series.Id]; return s; })
-                .ToList();
-
-            // Ensure non-admin's don't see anything about their AgeRating RBS
-            var restriction = new AgeRestriction
-            {
-                AgeRating = user.AgeRestriction,
-                IncludeUnknowns = user.AgeRestrictionIncludeUnknowns
-            };
-            ret.Recommendations.ExternalSeries =
-                RecommendationHelper.FilterExternalRecommendations(ret.Recommendations.ExternalSeries, restriction);
-        }
-
-        if (ret.Recommendations != null && user != null)
-        {
-            ret.Recommendations.OwnedSeries ??= [];
-        }
-    }
 }

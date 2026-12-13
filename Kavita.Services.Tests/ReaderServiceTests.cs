@@ -38,7 +38,7 @@ public class ReaderServiceTests(ITestOutputHelper testOutputHelper) : AbstractDb
         return new ReaderService(unitOfWork, Substitute.For<ILogger<ReaderService>>(),
          Substitute.For<IEventHub>(), Substitute.For<IImagePipeline>(),
              new DirectoryService(Substitute.For<ILogger<DirectoryService>>(), new MockFileSystem()),
-         Substitute.For<IScrobblingService>(), Substitute.For<IReadingSessionService>(),
+         Substitute.For<IReadingSessionService>(),
          Substitute.For<IClientInfoAccessor>(), Substitute.For<IEntityNamingService>(),
          Substitute.For<ILocalizationService>(), Substitute.For<IBookService>());
     }
@@ -3130,7 +3130,7 @@ public class ReaderServiceTests(ITestOutputHelper testOutputHelper) : AbstractDb
             var pipeline = new ImagePipeline(Substitute.For<ILogger<ImagePipeline>>());
             var readerService = new ReaderService(unitOfWork, Substitute.For<ILogger<ReaderService>>(),
                 Substitute.For<IEventHub>(), pipeline, ds,
-                Substitute.For<IScrobblingService>(), Substitute.For<IReadingSessionService>(),
+                Substitute.For<IReadingSessionService>(),
                 Substitute.For<IClientInfoAccessor>(), Substitute.For<IEntityNamingService>(),
                 Substitute.For<ILocalizationService>(), Substitute.For<IBookService>());
 

@@ -387,24 +387,7 @@ public class Startup
                 Console.WriteLine($"Kavita - v{BuildInfo.Version}, boot {BuildInfo.BootId}");
             }
 
-            _ = Task.Run(async () =>
-            {
-                try
-                {
-                    using var scope = app.ApplicationServices.CreateScope();
-                    var licenseService = scope.ServiceProvider.GetRequiredService<ILicenseService>();
-                    await licenseService.HasActiveLicense(true);
-                }
-                catch (Exception ex)
-                {
-                    logger.LogError(ex, "Failed to warm license cache on startup");
-                }
-                finally
-                {
-                    // Always enqueue even if the license check failed (ScheduleKavitaPlusTasks handles invalid/missing license)
-                    BackgroundJob.Enqueue<ITaskScheduler>(s => s.ScheduleKavitaPlusTasks(CancellationToken.None));
-                }
-            });
+            // Kavita-mod: no Kavita+ licence check or Kavita+ jobs at start-up
         });
 
         logger.LogInformation("Starting with base url as {BaseUrl}", basePath);

@@ -151,13 +151,9 @@ export class ActivityEntryRowComponent {
         this.versionService.showUpdateModal('update-available', {update: entry.body as UpdateVersionEvent}, true);
         break;
       case EventAction.Reconnect:
-        this.navigate(['settings'], SettingsTabId.Connections);
-        break;
       case EventAction.OpenMatching:
-        this.navigate(['settings'], SettingsTabId.MatchedMetadata);
-        break;
       case EventAction.OpenScrobbleFailures:
-        this.navigate(['settings'], SettingsTabId.MyActivity, {scrobbleTab: Tabs.Failed});
+        // Kavita-mod: these lead to Kavita+ settings pages, which are removed. Their events only come from Kavita+
         break;
       case EventAction.OpenSeries:
         this.navigate(['library', entry.libraryId, 'series', entry.seriesId]);

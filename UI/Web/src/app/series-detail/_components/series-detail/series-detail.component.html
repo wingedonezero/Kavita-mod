@@ -111,33 +111,6 @@
                 </div>
               }
 
-              @if (showScrobbleControls()) {
-                <div class="col-auto ms-2">
-                  <button class="btn btn-actions" (click)="toggleScrobbling($event)" [ngbTooltip]="t('scrobbling-tooltip', {value: isScrobbling() ? t('on') : t('off')})">
-                    <i class="fa-solid fa-tower-{{isScrobbling() ? 'broadcast' : 'observation'}}" aria-hidden="true"></i>
-                  </button>
-                </div>
-              }
-
-              @if (licenseService.hasActiveLicense()) {
-                <div class="col-auto ms-2 d-none d-md-block">
-                  <button class="btn btn-actions"
-                          [ngbPopover]="kplusPopContent"
-                          popoverClass="kplus-popover"
-                          [autoClose]="'outside'"
-                          triggers="click"
-                          placement="bottom-start"
-                          [attr.aria-label]="t('kavitaplus-audit-alt')">
-                    <i class="fa-solid fa-bolt" aria-hidden="true"></i>
-                  </button>
-                </div>
-                <div class="col-auto ms-2 d-md-none">
-                  <button class="btn btn-actions" [ngbTooltip]="t('kavitaplus-audit-alt')" (click)="openKavitaPlusDrawer()">
-                    <i class="fa-solid fa-bolt" aria-hidden="true"></i>
-                  </button>
-                </div>
-              }
-
               <div class="col-auto ms-2">
                 <div class="card-actions btn-actions" [ngbTooltip]="t('more-alt')">
                   <app-card-actionables [entity]="seriesValue" [actions]="seriesActions()" [labelBy]="seriesValue.name"
@@ -151,10 +124,6 @@
 
             </div>
           </div>
-
-          <ng-template #kplusPopContent>
-            <app-kavitaplus-tooltip [seriesId]="seriesValue.id" />
-          </ng-template>
 
           <div class="mt-2 mb-3">
             <app-read-more [text]="seriesMetadataValue.summary || ''" [useResponsiveLength]="true" />
@@ -354,30 +323,6 @@
             </li>
           }
 
-          @if (hasRecommendations()) {
-            <li [ngbNavItem]="Tabs.Recommendations">
-              <a ngbNavLink>
-                {{Tabs.Recommendations | tabTitle}}
-                <span class="badge rounded-pill text-bg-secondary">{{combinedRecs().length}}</span>
-              </a>
-              <ng-template ngbNavContent>
-                @defer (when activeTabId === Tabs.Recommendations; prefetch on idle) {
-                  <virtual-scroller #scroll [items]="combinedRecs()" [modifyOverflowStyleOfParentScroll]="false" [parentScroll]="companionBar">
-                    <div class="card-container row g-0" #container>
-                      @for(item of scroll.viewPortItems; let idx = $index; track idx) {
-                        @if (asRecommendedSeries(item); as owned) {
-                          <app-series-card class="col-auto mt-2 mb-2" [series]="owned.series" [recommendationSource]="owned.source" [previewOnClick]="true" [recommendedBySeriesId]="seriesId()" />
-                        } @else {
-                          <app-external-series-card class="col-auto mt-2 mb-2" [previewOnClick]="true" [data]="asExternalSeries(item)" [seriesId]="seriesId()" />
-                        }
-                      }
-                    </div>
-                  </virtual-scroller>
-                }
-              </ng-template>
-            </li>
-          }
-
           <li [ngbNavItem]="Tabs.Reviews">
             <a ngbNavLink>
               {{Tabs.Reviews | tabTitle}}
@@ -385,7 +330,7 @@
             </a>
             <ng-template ngbNavContent>
               @defer (when activeTabId === Tabs.Reviews; prefetch on idle) {
-                <app-reviews [userReviews]="reviews()" [plusReviews]="plusReviews()" [series]="seriesValue" />
+                <app-reviews [userReviews]="reviews()" [series]="seriesValue" />
               }
             </ng-template>
           </li>

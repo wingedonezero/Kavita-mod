@@ -57,7 +57,6 @@ import {ModalService} from "../../../_services/modal.service";
 import {Tabs} from "../../../_models/tabs";
 import {TabTitlePipe} from "../../../_pipes/tab-title.pipe";
 import {MetadataProvider} from "../../../_models/kavitaplus/metadata-provider.enum";
-import {MetadataProviderTitlePipe} from "../../../_pipes/metadata-provider-title.pipe";
 import {UtcToLocalTimePipe} from "../../../_pipes/utc-to-local-time.pipe";
 import {UtilityService} from "../../../shared/_services/utility.service";
 import {UploadService} from "../../../_services/upload.service";
@@ -143,7 +142,7 @@ interface FormModel {
   selector: 'app-library-settings-modal',
   imports: [RouterLink, NgbModalModule, NgbNavLink, NgbNavItem, NgbNavContent, NgbTooltip,
     SentenceCasePipe, NgbNav, NgbNavOutlet, CoverImageChooserComponent, TranslocoModule, DefaultDatePipe,
-    FileTypeGroupPipe, EditListComponent, SettingItemComponent, SettingSwitchComponent, SettingButtonComponent, LibraryTypeSubtitlePipe, NgTemplateOutlet, TypeaheadComponent, TabTitlePipe, MetadataProviderTitlePipe, UtcToLocalTimePipe, FormFieldDirective, ValidationErrorsComponent, FormField, SettingSelectComponent, FolderWatchModePipe, FolderWatchModeDescriptionPipe, FolderWatchStatusPipe,
+    FileTypeGroupPipe, EditListComponent, SettingItemComponent, SettingSwitchComponent, SettingButtonComponent, LibraryTypeSubtitlePipe, NgTemplateOutlet, TypeaheadComponent, TabTitlePipe, UtcToLocalTimePipe, FormFieldDirective, ValidationErrorsComponent, FormField, SettingSelectComponent, FolderWatchModePipe, FolderWatchModeDescriptionPipe, FolderWatchStatusPipe,
     FolderWatchStatusDetailPipe, FolderWatchFallbackReasonPipe, TagBadgeComponent, LoadingComponent, TranslocoInjectComponent, TranslocoSlotDirective, FolderCheckWarningsComponent],
   templateUrl: './library-settings-modal.component.html',
   styleUrls: ['./library-settings-modal.component.scss'],

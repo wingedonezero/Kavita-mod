@@ -176,28 +176,7 @@
       </ng-template>
 
       <ng-template [appEditTab]="Tabs.ExternalMetadataIds">
-        @let providerOverride = formGroup.metadataProviderOverride().value();
-        <div class="row g-0 mb-4">
-          <app-setting-item [title]="t('metadata-provider-override-label')" [subtitle]="t('metadata-provider-override-tooltip')"
-                            [canEdit]="true" [control]="formGroup.metadataProviderOverride">
-            <ng-template #view>
-              @if (providerOverride === '') {
-                {{t('metadata-provider-override-default')}}
-              } @else {
-                {{parseInt(providerOverride, 10) | metadataProviderTitle}}
-              }
-            </ng-template>
-            <ng-template #edit>
-              <select class="form-select" [formField]="formGroup.metadataProviderOverride"
-                      [appFormField]="formGroup.metadataProviderOverride">
-                <option [value]="''">{{ t('metadata-provider-override-default') }}</option>
-                @for (metadataProvider of AllMetadataProviders; track metadataProvider) {
-                  <option [value]="metadataProvider">{{ metadataProvider | metadataProviderTitle }}</option>
-                }
-              </select>
-            </ng-template>
-          </app-setting-item>
-        </div>
+        <!-- Kavita-mod: the Kavita+ metadata provider override is removed -->
         <app-edit-external-metadata-form [field]="formGroup"/>
       </ng-template>
     }

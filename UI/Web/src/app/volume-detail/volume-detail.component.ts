@@ -223,7 +223,6 @@ export class VolumeDetailComponent implements OnInit {
 
   // Only populated if the volume has exactly one chapter
   userReviews = signal<UserReview[]>([]);
-  plusReviews = signal<UserReview[]>([]);
   rating = signal(0);
   hasBeenRated = signal(false);
   annotations = signal<Annotation[]>([]);
@@ -349,7 +348,7 @@ export class VolumeDetailComponent implements OnInit {
   });
 
   chapterTabName = computed(() => this.entityTitleService.formatChapterName(this.libraryType(), true));
-  reviewCount = computed(() => this.userReviews().length + this.plusReviews().length);
+  reviewCount = computed(() => this.userReviews().length);
 
 
 
@@ -403,7 +402,6 @@ export class VolumeDetailComponent implements OnInit {
     if (this.volume().chapters.length === 1) {
       this.chapterService.chapterDetailPlus(this.seriesId(), this.volume().chapters[0].id).subscribe(detail => {
         this.userReviews.set(detail.reviews.filter(r => !r.isExternal));
-        this.plusReviews.set(detail.reviews.filter(r => r.isExternal));
         this.rating.set(detail.rating);
         this.hasBeenRated.set(detail.hasBeenRated);
       });

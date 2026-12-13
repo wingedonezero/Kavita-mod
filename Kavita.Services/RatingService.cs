@@ -12,7 +12,7 @@ using Microsoft.Extensions.Logging;
 
 namespace Kavita.Services;
 
-public class RatingService(IUnitOfWork unitOfWork, IScrobblingService scrobblingService, ILogger<RatingService> logger)
+public class RatingService(IUnitOfWork unitOfWork, ILogger<RatingService> logger)
     : IRatingService
 {
     public async Task<bool> UpdateSeriesRating(AppUser user, UpdateRatingDto updateRatingDto,
@@ -38,8 +38,6 @@ public class RatingService(IUnitOfWork unitOfWork, IScrobblingService scrobbling
 
             if (!unitOfWork.HasChanges() || await unitOfWork.CommitAsync(ct))
             {
-                BackgroundJob.Enqueue(() => scrobblingService.ScrobbleSeriesRatingUpdate(user.Id,
-                    updateRatingDto.SeriesId, CancellationToken.None));
                 return true;
             }
         }
@@ -83,8 +81,6 @@ public class RatingService(IUnitOfWork unitOfWork, IScrobblingService scrobbling
 
             await unitOfWork.CommitAsync(ct);
 
-            BackgroundJob.Enqueue(() => scrobblingService.ScrobbleChapterRatingUpdate(user.Id,
-                updateRatingDto.SeriesId, updateRatingDto.ChapterId.Value, CancellationToken.None));
 
             return true;
         }

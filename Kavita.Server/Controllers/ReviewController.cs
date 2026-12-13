@@ -17,8 +17,7 @@ namespace Kavita.Server.Controllers;
 
 public class ReviewController(
     IUnitOfWork unitOfWork,
-    IMapper mapper,
-    IScrobblingService scrobblingService)
+    IMapper mapper)
     : BaseApiController
 {
     /// <summary>
@@ -53,8 +52,6 @@ public class ReviewController(
 
         await unitOfWork.CommitAsync(ct);
 
-        BackgroundJob.Enqueue(() => scrobblingService.ScrobbleSeriesReviewUpdate(user.Id, dto.SeriesId,
-            CancellationToken.None));
 
         return Ok(mapper.Map<UserReviewDto>(rating));
     }
@@ -99,8 +96,6 @@ public class ReviewController(
 
         await unitOfWork.CommitAsync(ct);
 
-        BackgroundJob.Enqueue(() => scrobblingService.ScrobbleChapterReviewUpdate(user.Id, dto.SeriesId,
-            chapterId, CancellationToken.None));
 
         return Ok(mapper.Map<UserReviewDto>(rating));
     }

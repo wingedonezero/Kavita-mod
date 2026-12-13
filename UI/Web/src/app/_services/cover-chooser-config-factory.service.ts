@@ -10,7 +10,6 @@ import {Library, LibraryType} from "../_models/library/library";
 import {UserCollection} from "../_models/collection-tag";
 import {ReadingList} from "../_models/reading-list/reading-list";
 import {Person} from "../_models/metadata/person";
-import {LicenseService} from "./license.service";
 import {ReadingListService} from "./reading-list.service";
 import {PersonService} from "./person.service";
 
@@ -35,7 +34,6 @@ export interface CoverImageChooserConfig {
   selected?: CoverImageOption;
   volumeFunc?: Observable<CoverImageOption[]>;
   chapterFunc?: Observable<CoverImageOption[]>;
-  kavitaplusFunc?: Observable<CoverImageOption[]>;
   otherFunc?: Observable<CoverImageOption[]>;
 }
 
@@ -47,7 +45,6 @@ export class CoverChooserConfigFactoryService {
   private readonly uploadService = inject(UploadService);
   private readonly imageService = inject(ImageService);
   private readonly entityTitleService = inject(EntityTitleService);
-  private readonly licenseService = inject(LicenseService);
   private readonly readinglistService = inject(ReadingListService);
   private readonly personService = inject(PersonService);
 
@@ -77,9 +74,6 @@ export class CoverChooserConfigFactoryService {
           title: this.entityTitleService.computeTitle(v, libraryType, { prioritizeTitleName: false, includeVolume: true }) } as CoverImageOption)))
         : undefined,
       chapterFunc: looseLeafChapters,
-      kavitaplusFunc: this.licenseService.hasActiveLicense() ?
-        this.imageService.getKavitaPlusSeriesCoverImages(series.id) : undefined
-      ,
     };
   }
 
@@ -91,8 +85,6 @@ export class CoverChooserConfigFactoryService {
         url: this.imageService.getVolumeCoverImage(volume.id),
         title: this.entityTitleService.computeTitle(volume, libraryType, { prioritizeTitleName: false, includeVolume: true, fallbackToVolume: true })
       },
-      kavitaplusFunc: this.licenseService.hasActiveLicense() ?
-        this.imageService.getKavitaPlusSeriesCoverImages(volume.seriesId, volume.id) : undefined
     };
   }
 
@@ -101,8 +93,6 @@ export class CoverChooserConfigFactoryService {
       isLocked: chapter.coverImageLocked,
       resetFunc: () => this.uploadService.updateChapterCoverImage(chapter.id, '', false),
       selected: { url: this.imageService.getChapterCoverImage(chapter.id), title: this.entityTitleService.computeTitle(chapter, libraryType) },
-      kavitaplusFunc: this.licenseService.hasActiveLicense() ?
-        this.imageService.getKavitaPlusSeriesCoverImages(seriesId, null, chapter.id) : undefined
     };
   }
 

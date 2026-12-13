@@ -13,7 +13,6 @@ import {AgeRating} from '../_models/metadata/age-rating';
 import {AgeRestriction} from '../_models/metadata/age-restriction';
 import {TextResonse} from '../_types/text-response';
 import {takeUntilDestroyed} from "@angular/core/rxjs-interop";
-import {LicenseService} from "./license.service";
 import {LocalizationService} from "./localization.service";
 import {Annotation} from "../book-reader/_models/annotations/annotation";
 import {AuthKey, ImageOnlyName, OpdsName} from "../_models/user/auth-key";
@@ -48,7 +47,6 @@ export const allRoles = [
 export class AccountService {
 
   private readonly destroyRef = inject(DestroyRef);
-  private readonly licenseService = inject(LicenseService);
   private readonly localizationService = inject(LocalizationService);
   private readonly httpClient = inject(HttpClient);
   private readonly router = inject(Router);
@@ -276,7 +274,6 @@ export class AccountService {
     if (user && !isSameUser) {
       this.messageHub.stopHubConnection();
       this.messageHub.createHubConnection(user);
-      this.licenseService.checkForValidLicense().subscribe();
     }
 
     if (user?.token) {
@@ -483,7 +480,6 @@ export class AccountService {
     return this.httpClient.get<User>(this.baseUrl + 'account/refresh-account').pipe(map((user: User) => {
       if (user) {
         this.setCurrentUser({...user});
-        this.licenseService.checkForValidLicense().subscribe();
       }
       return user;
     }));

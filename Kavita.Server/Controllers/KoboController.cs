@@ -703,11 +703,7 @@ public class KoboController(
 
         await unitOfWork.CommitAsync(ct);
 
-        BackgroundJob.Enqueue<IScrobblingService>(s => s.ScrobbleChapterReviewUpdate(UserId,
-            seriesId.Value, kavitaId, CancellationToken.None));
-        BackgroundJob.Enqueue<IScrobblingService>(s => s.ScrobbleChapterRatingUpdate(UserId,
-            seriesId.Value, kavitaId, CancellationToken.None));
-
+        // Kavita-mod: a rating or review from a Kobo queues no scrobble events (Kavita+ is not used)
         return Ok();
     }
 

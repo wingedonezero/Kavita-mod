@@ -24,18 +24,11 @@ public static class Configuration
     public const string StatsApiUrl = "https://stats.kavitareader.com";
 
 
-    private static string GetKavitaPlusApiUrl()
-    {
-        var environment = Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT");
-        var isDevelopment = environment == Environments.Development;
-
-        if (isDevelopment && string.IsNullOrEmpty(Environment.GetEnvironmentVariable("KAVITAPLUS_PROD")))
-        {
-            return "http://localhost:5020";
-        }
-
-        return "https://plus.kavitareader.com";
-    }
+    /// <summary>
+    /// Kavita-mod: Kavita+ is not used. This points at a closed local port so that any call that is still reached fails
+    /// on this machine instead of going out to Kavita's servers.
+    /// </summary>
+    private static string GetKavitaPlusApiUrl() => "http://127.0.0.1:9";
 
     public static int Port
     {

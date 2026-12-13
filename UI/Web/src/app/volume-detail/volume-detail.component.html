@@ -222,7 +222,7 @@
             </a>
             <ng-template ngbNavContent>
               @defer (when activeTabId === Tabs.Reviews; prefetch on idle) {
-                <app-reviews [userReviews]="userReviews()" [plusReviews]="plusReviews()"
+                <app-reviews [userReviews]="userReviews()"
                              [series]="series()" [volumeId]="volumeId()" [chapter]="volume().chapters[0]" />
               }
             </ng-template>

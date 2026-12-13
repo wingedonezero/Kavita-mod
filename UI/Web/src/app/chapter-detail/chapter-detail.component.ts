@@ -185,7 +185,6 @@ export class ChapterDetailComponent implements OnInit {
     return chapter.webLinks.length > 0 ? chapter.webLinks.split(',') : [];
   });
   userReviews = signal<UserReview[]>([]);
-  plusReviews = signal<UserReview[]>([]);
   ratings = signal<Rating[]>([]);
   rating = signal<number>(0);
   hasBeenRated = signal<boolean>(false);
@@ -216,7 +215,7 @@ export class ChapterDetailComponent implements OnInit {
   activeTabId = Tabs.Details;
 
   chapterActions = computed(() => this.actionFactoryService.getChapterActions(this.seriesId(), this.libraryId(), this.libraryType()));
-  totalReviewCount = computed(() => this.userReviews().length + this.plusReviews().length);
+  totalReviewCount = computed(() => this.userReviews().length);
 
   get ScrollingBlockHeight() {
     if (this.scrollingBlock() === undefined) return 'calc(var(--vh)*100)';
@@ -256,7 +255,6 @@ export class ChapterDetailComponent implements OnInit {
     this.chapterService.chapterDetailPlus(this.seriesId(), this.chapterId()).subscribe(chapterDetail => {
 
     this.userReviews.set(chapterDetail.reviews.filter(r => !r.isExternal));
-    this.plusReviews.set(chapterDetail.reviews.filter(r => r.isExternal));
     this.rating.set(chapterDetail.rating);
     this.hasBeenRated.set(chapterDetail.hasBeenRated);
     this.ratings.set(chapterDetail.ratings);

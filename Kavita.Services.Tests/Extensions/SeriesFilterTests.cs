@@ -57,8 +57,7 @@ public class SeriesFilterTests(ITestOutputHelper outputHelper): AbstractDbTest(o
         // Create read progress on Partial and Full
         var readerService = new ReaderService(unitOfWork, Substitute.For<ILogger<ReaderService>>(),
             Substitute.For<IEventHub>(), Substitute.For<IImagePipeline>(),
-            Substitute.For<IDirectoryService>(), Substitute.For<IScrobblingService>(),
-            Substitute.For<IReadingSessionService>(), Substitute.For<IClientInfoAccessor>(), Substitute.For<IEntityNamingService>(),
+            Substitute.For<IDirectoryService>(),            Substitute.For<IReadingSessionService>(), Substitute.For<IClientInfoAccessor>(), Substitute.For<IEntityNamingService>(),
             Substitute.For<ILocalizationService>(), Substitute.For<IBookService>());
 
         // Select Partial and set pages read to 5 on first chapter
@@ -199,7 +198,6 @@ public class SeriesFilterTests(ITestOutputHelper outputHelper): AbstractDbTest(o
         var readerService = new ReaderService(unitOfWork, Substitute.For<ILogger<ReaderService>>(),
             Substitute.For<IEventHub>(), Substitute.For<IImagePipeline>(),
             Substitute.For<IDirectoryService>(),
-            Substitute.For<IScrobblingService>(),
             Substitute.For<IReadingSessionService>(), Substitute.For<IClientInfoAccessor>(), Substitute.For<IEntityNamingService>(),
             Substitute.For<ILocalizationService>(), Substitute.For<IBookService>());
 
@@ -982,7 +980,7 @@ public class SeriesFilterTests(ITestOutputHelper outputHelper): AbstractDbTest(o
         context.Users.Add(user);
         await context.SaveChangesAsync();
 
-        var ratingService = new RatingService(unitOfWork, Substitute.For<IScrobblingService>(), Substitute.For<ILogger<RatingService>>());
+        var ratingService = new RatingService(unitOfWork, Substitute.For<ILogger<RatingService>>());
 
         // Select 0 Rating
         var zeroRating = await unitOfWork.SeriesRepository.GetSeriesByIdAsync(2);

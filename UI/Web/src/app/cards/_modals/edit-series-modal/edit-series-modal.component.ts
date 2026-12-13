@@ -49,7 +49,6 @@ import {Volume} from "../../../_models/volume";
 import {ConfirmService} from "../../../shared/confirm.service";
 import {EditModalShellComponent} from "../../../shared/edit-modal-shell/edit-modal-shell.component";
 import {EditTabDirective} from "../../../shared/_directive/edit-tab.directive";
-import {MetadataProviderTitlePipe} from "../../../_pipes/metadata-provider-title.pipe";
 import {SeriesService} from "../../../_services/series.service";
 import {ImageService} from "../../../_services/image.service";
 import {LibraryService} from "../../../_services/library.service";
@@ -129,7 +128,6 @@ const blacklist = [Action.Edit, Action.Info, Action.IncognitoRead, Action.Read, 
     EditExternalMetadataFormComponent,
     EditModalShellComponent,
     EditTabDirective,
-    MetadataProviderTitlePipe,
     TimeDifferencePipe,
     FormFieldDirective,
     FormField,
@@ -488,5 +486,4 @@ export class EditSeriesModalComponent implements OnInit {
   protected readonly PersonRole = PersonRole;
   protected readonly Action = Action;
   protected readonly parseInt = parseInt;
-  protected readonly AllMetadataProviders = AllMetadataProviders;
 }

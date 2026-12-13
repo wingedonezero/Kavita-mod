@@ -4,8 +4,7 @@
   @let sideNavCollapsed = navService.sideNavCollapsedSignal();
 
   @if (accountService.currentUser()) {
-    <div class="side-nav-container"
-         [class.no-donate]="licenseService.hasActiveLicense()"
+    <div class="side-nav-container no-donate"
          [class.closed]="sideNavCollapsed"
          [class.hidden]="!sideNavVisible">
       <div class="side-nav" cdkDropList (cdkDropListDropped)="reorderDrop($event)" [cdkDropListDisabled]="accountService.hasReadOnlyRole()">
@@ -115,14 +114,5 @@
   @if (breakpointService.isTabletOrBelow()) {
     <div class="side-nav-overlay" (click)="toggleNavBar()" [class.closed]="sideNavCollapsed"></div>
   }
-
-  <div class="sidenav-bottom" [class.closed]="sideNavCollapsed" [class.hidden]="!sideNavVisible || licenseService.hasActiveLicense()">
-    @if (!licenseService.hasActiveLicense()) {
-      <app-side-nav-item class="donate" icon="fa-heart"
-                        [ngbTooltip]="t('donate-tooltip')"
-                        [link]="WikiLink.Donation"
-                        [external]="true" />
-    }
-  </div>
 
 </ng-container>

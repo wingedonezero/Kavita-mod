@@ -25,7 +25,6 @@ import {PreferenceNavComponent} from "./sidenav/preference-nav/preference-nav.co
 import {UtilityService} from "./shared/_services/utility.service";
 import {TranslocoService} from "@jsverse/transloco";
 import {VersionService} from "./_services/version.service";
-import {LicenseService} from "./_services/license.service";
 import {LocalizationService} from "./_services/localization.service";
 import {BreakpointService} from "./_services/breakpoint.service";
 import {KeyBindService} from "./_services/key-bind.service";
@@ -53,7 +52,6 @@ export class AppComponent implements OnInit {
   private readonly translocoService = inject(TranslocoService);
   private readonly versionService = inject(VersionService); // Needs to be injected to run background job
   private readonly breakpointService = inject(BreakpointService); // Needs to be injected to run background job
-  private readonly licenseService = inject(LicenseService);
   private readonly localizationService = inject(LocalizationService);
   private readonly ngbCanvasConfig = inject(NgbOffcanvasConfig);
   private readonly keyBindService = inject(KeyBindService);
@@ -134,10 +132,6 @@ export class AppComponent implements OnInit {
   setCurrentUser() {
     const user = this.accountService.currentUser();
     if (!user) return;
-
-    if (this.accountService.hasAdminRole()) {
-      this.licenseService.getLicenseInfo().subscribe();
-    }
 
     // Bootstrap anything that's needed
     this.themeService.getThemes().subscribe();

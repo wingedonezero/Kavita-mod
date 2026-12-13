@@ -33,7 +33,6 @@ import {tap} from "rxjs/operators";
 import {AgeRatingPipe} from "../../_pipes/age-rating.pipe";
 import {NgTemplateOutlet} from "@angular/common";
 import {Router} from "@angular/router";
-import {LicenseService} from "../../_services/license.service";
 import {SettingsTabId} from "../../sidenav/preference-nav/preference-nav.component";
 import {applyEach, apply, form, FormField, FormRoot, required, validate} from "@angular/forms/signals";
 import {packAgeRatingMappings} from "../../shared/_components/age-rating-mapper/age-rating-mapper.component";
@@ -93,7 +92,6 @@ function defaultImportSettings(): ImportSettings {
 export class ImportMappingsComponent implements OnInit {
 
   private readonly router = inject(Router);
-  private readonly licenseService = inject(LicenseService);
   private readonly settingsService = inject(SettingsService);
   private readonly toastr = inject(ToastrService);
 
@@ -250,10 +248,7 @@ export class ImportMappingsComponent implements OnInit {
 
     this.settingsService.updateMetadataSettings(newSettings).subscribe({
       next: () => {
-        const fragment = this.licenseService.hasActiveLicense()
-          ? SettingsTabId.Metadata : SettingsTabId.ManageMetadata;
-
-        this.router.navigate(['settings'], { fragment: fragment });
+        this.router.navigate(['settings'], { fragment: SettingsTabId.ManageMetadata });
       }
     });
   }

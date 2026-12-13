@@ -1,4 +1,4 @@
-import {ChangeDetectionStrategy, ChangeDetectorRef, Component, computed, DestroyRef, inject} from '@angular/core';
+import {ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, inject} from '@angular/core';
 import {ManageDevicesComponent} from "../../../user-settings/manage-devices/manage-devices.component";
 import {ManageAuthKeysComponent} from "../../../user-settings/manage-auth-keys/manage-auth-keys.component";
 import {
@@ -28,16 +28,7 @@ import {ManageMediaIssuesComponent} from "../../../admin/manage-media-issues/man
 import {
   ManageCustomizationComponent
 } from "../../../sidenav/_components/manage-customization/manage-customization.component";
-import {
-  ImportMalCollectionComponent
-} from "../../../collections/_components/import-mal-collection/import-mal-collection.component";
-import {LicenseService} from "../../../_services/license.service";
-import {ManageUserTokensComponent} from "../../../admin/manage-user-tokens/manage-user-tokens.component";
 import {EmailHistoryComponent} from "../../../admin/email-history/email-history.component";
-import {ScrobblingHoldsComponent} from "../../../user-settings/user-holds/scrobbling-holds.component";
-import {
-  ManageMetadataSettingsComponent
-} from "../../../admin/manage-metadata-settings/manage-metadata-settings.component";
 import {
   ManageReadingProfilesComponent
 } from "../../../user-settings/manage-reading-profiles/manage-reading-profiles.component";
@@ -52,18 +43,6 @@ import {ServerDevicesComponent} from "../../../admin/server-devices/server-devic
 import {ManageCustomKeyBindsComponent} from "../../../user-settings/custom-key-binds/manage-custom-key-binds.component";
 import {CblManagerComponent} from "../../../user-settings/cbl-manager/cbl-manager.component";
 import {ManageRemapRulesComponent} from "../../../user-settings/manage-remap-rules/manage-remap-rules.component";
-import {KavitaplusActivityComponent} from "../../../user-settings/kavitaplus-activity/kavitaplus-activity.component";
-import {
-  ManageKavitaplusActivityComponent
-} from "../../../admin/kavita-plus/manage-kavitaplus-activity/manage-kavitaplus-activity.component";
-import {ManageScrobblingComponent} from "../../../admin/kavita-plus/manage-scrobling/manage-scrobbling.component";
-import {
-  ManageMatchedMetadataComponent
-} from "../../../admin/kavita-plus/manage-matched-metadata/manage-matched-metadata.component";
-import {LicenseComponent} from "../../../admin/kavita-plus/license/license.component";
-import {
-  ManageScrobbleProvidersComponent
-} from "../../../user-settings/manage-scrobble-providers/manage-scrobble-providers.component";
 import {AccountSettingsComponent} from "../../../user-settings/account-settings/account-settings.component";
 import {ManageKoboComponent} from "../../../user-settings/manage-kobo/manage-kobo.component";
 import {
@@ -78,7 +57,6 @@ import {
     SideNavCompanionBarComponent,
     ThemeManagerComponent,
     TranslocoDirective,
-    LicenseComponent,
     ManageEmailSettingsComponent,
     ManageLibraryComponent,
     ManageMediaSettingsComponent,
@@ -88,15 +66,9 @@ import {
     ManageUsersComponent,
     ServerStatsComponent,
     SettingFragmentPipe,
-    ManageScrobblingComponent,
     ManageMediaIssuesComponent,
     ManageCustomizationComponent,
-    ImportMalCollectionComponent,
-    ManageMatchedMetadataComponent,
-    ManageUserTokensComponent,
     EmailHistoryComponent,
-    ScrobblingHoldsComponent,
-    ManageMetadataSettingsComponent,
     ManageReadingProfilesComponent,
     ManageOpenIDConnectComponent,
     ManagePublicMetadataSettingsComponent,
@@ -109,9 +81,6 @@ import {
     AccountSettingsComponent,
     CblManagerComponent,
     ManageRemapRulesComponent,
-    KavitaplusActivityComponent,
-    ManageKavitaplusActivityComponent,
-    ManageScrobbleProvidersComponent,
     ManageKoboComponent,
     ManageKoboSyncPointsComponent
   ],
@@ -125,11 +94,9 @@ export class SettingsComponent {
   private readonly cdRef = inject(ChangeDetectorRef);
   private readonly destroyRef = inject(DestroyRef);
   private readonly router = inject(Router);
-  protected readonly licenseService = inject(LicenseService);
   protected readonly accountService = inject(AccountService);
 
   fragment: SettingsTabId = SettingsTabId.Account;
-  hasActiveLicense = computed(() => this.licenseService.hasActiveLicense());
 
   constructor() {
     this.route.fragment.pipe(tap(frag => {

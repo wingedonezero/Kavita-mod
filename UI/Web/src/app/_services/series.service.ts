@@ -241,47 +241,12 @@ export class SeriesService {
     return this.httpClient.post(this.baseUrl + 'series/remove-from-on-deck?seriesId=' + seriesId, {});
   }
 
-  getExternalSeriesDetails(seriesId: number, aniListId?: number, malId?: number, mangaBakaId?: number, hardcoverId?: number, recommendedSeriesId?: number) {
-    return this.httpClient.get<ExternalSeriesDetail>(this.baseUrl + `series/external-series-detail?seriesId=${seriesId}&aniListId=` + (aniListId || 0) + '&malId=' + (malId || 0) + '&mangaBakaId=' + (mangaBakaId || 0) + '&hardcoverId=' + (hardcoverId || 0) + '&recommendedSeriesId=' + (recommendedSeriesId || 0));
-  }
-
   getNextExpectedChapterDate(seriesId: number) {
     return this.httpClient.get<NextExpectedChapter>(this.baseUrl + 'series/next-expected?seriesId=' + seriesId);
   }
 
-  matchSeries(model: MatchSeriesRequest) {
-    return this.httpClient.post<MatchSeriesResult>(this.baseUrl + 'series/match', model);
-  }
-
-  updateMatch(seriesId: number, series: ExternalSeriesDetail, edition: ExternalEditionDto | null, provider: MetadataProvider | null) {
-    const ids = {
-      aniListId: series.aniListId ?? null,
-      malId: series.malId ?? null,
-      cbrId: series.cbrId ?? null,
-      mangabakaId: series.mangabakaId ?? null,
-      mangaBakaEditionId: edition?.id ?? null, // NOTE: If we have other providers with editions. This will need updating
-      hardcoverId: series.hardcoverId ?? null,
-      isStandAlone: series.isStandAlone,
-    };
-
-    let url = this.baseUrl + `series/update-match?seriesId=${seriesId}`;
-    if (provider !== null) {
-      url += `&provider=${provider}`;
-    }
-
-    return this.httpClient.post<string>(url, ids, TextResonse);
-  }
-
-  updateDontMatch(seriesId: number, dontMatch: boolean) {
-    return this.httpClient.post<string>(this.baseUrl + `series/dont-match?seriesId=${seriesId}&dontMatch=${dontMatch}`, {}, TextResonse);
-  }
-
   getSeriesWithAnnotations() {
     return this.httpClient.get<Series[]>(this.baseUrl + 'series/series-with-annotations');
-  }
-
-  getMatchInfo(seriesId: number) {
-    return this.httpClient.get<MatchSeriesInfo>(this.baseUrl + 'series/match-info?seriesId=' + seriesId);
   }
 
   resetExternalIds(seriesId: number) {

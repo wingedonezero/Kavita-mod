@@ -161,46 +161,6 @@
             }
           }
 
-          @case (SettingsTabId.KavitaPlusLicense) {
-            @if (accountService.hasAdminRole()) {
-              @defer {
-                <div class="scale col-md-12 mb-4">
-                  <app-license />
-                </div>
-              }
-            }
-          }
-
-          @case (SettingsTabId.ManageKavitaPlusActivity) {
-            @if (hasActiveLicense() && accountService.hasAdminRole()) {
-              @defer {
-                <div class="scale col-md-12 mb-4">
-                  <app-manage-kavitaplus-activity />
-                </div>
-              }
-            }
-          }
-
-          @case (SettingsTabId.MatchedMetadata) {
-            @if (accountService.hasAdminRole() && licenseService.hasActiveLicense()) {
-              @defer {
-                <div class="scale col-md-12 mb-4">
-                  <app-manage-matched-metadata />
-                </div>
-              }
-            }
-          }
-
-          @case (SettingsTabId.ManageUserTokens) {
-            @if (accountService.hasAdminRole()) {
-              @defer {
-                <div class="scale col-md-12 mb-4">
-                  <app-manage-user-tokens />
-                </div>
-              }
-            }
-          }
-
           @case (SettingsTabId.MappingsImport) {
             @if (accountService.hasAdminRole()) {
               @defer {
@@ -211,56 +171,6 @@
             }
           }
 
-          <!-- Kavita+ Tabs (any user, license required) -->
-          @case (SettingsTabId.Scrobbling) {
-            @if (hasActiveLicense()) {
-              @defer {
-                <div class="scale col-md-12 mb-4">
-                  <app-manage-scrobling />
-                </div>
-              }
-            }
-          }
-
-          @case (SettingsTabId.Metadata) {
-            @if (hasActiveLicense()) {
-              @defer {
-                <div class="scale col-md-12 mb-4">
-                  <app-manage-metadata-settings />
-                </div>
-              }
-            }
-          }
-
-          @case (SettingsTabId.ScrobblingHolds) {
-            @if (hasActiveLicense()) {
-              @defer {
-                <div class="scale col-md-12 mb-4">
-                  <app-user-holds />
-                </div>
-              }
-            }
-          }
-
-          @case (SettingsTabId.MyActivity) {
-            @if (hasActiveLicense()) {
-              @defer {
-                <div class="scale col-md-12 mb-4">
-                  <app-kavitaplus-activity />
-                </div>
-              }
-            }
-          }
-
-          @case (SettingsTabId.MALStackImport) {
-            @if (hasActiveLicense()) {
-              @defer {
-                <div class="scale col-md-12 mb-4">
-                  <app-import-mal-collection />
-                </div>
-              }
-            }
-          }
 
           <!-- User Tabs -->
           @case (SettingsTabId.Account) {
@@ -275,13 +185,6 @@
             @defer {
               <div class="col-xxl-6 col-12 mb-4">
                 <app-manga-user-preferences />
-              </div>
-            }
-          }
-          @case (SettingsTabId.Connections) {
-            @defer {
-              <div class="mb-4">
-                <app-manage-scrobble-providers />
               </div>
             }
           }

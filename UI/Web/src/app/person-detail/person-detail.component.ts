@@ -26,7 +26,6 @@ import {translate, TranslocoDirective} from "@jsverse/transloco";
 import {ChapterCardComponent} from "../cards/chapter-card/chapter-card.component";
 import {ColorscapeService} from "../_services/colorscape.service";
 import {ColorScapeKind} from "../_models/theme/colorscape";
-import {LicenseService} from "../_services/license.service";
 import {SafeUrlPipe} from "../_pipes/safe-url.pipe";
 import {EVENTS, MessageHubService} from "../_services/message-hub.service";
 import {BadgeExpanderComponent} from "../shared/badge-expander/badge-expander.component";
@@ -72,7 +71,6 @@ export class PersonDetailComponent {
   private readonly actionService = inject(ActionFactoryService);
   protected readonly imageService = inject(ImageService);
   protected readonly accountService = inject(AccountService);
-  protected readonly licenseService = inject(LicenseService);
   private readonly colorScapeService = inject(ColorscapeService);
   private readonly messageHubService = inject(MessageHubService)
   private readonly metadataService = inject(MetadataService)

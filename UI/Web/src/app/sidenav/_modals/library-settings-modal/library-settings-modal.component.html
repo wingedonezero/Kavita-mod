@@ -38,20 +38,7 @@
             <div class="text-muted mt-2">
               {{formGroup.type().value() | libraryTypeSubtitle}}
             </div>
-
-            @if (lacksKavitaPlusMetadata()) {
-              <div class="kavitaplus-warning d-flex gap-2 mt-1">
-                <i class="fa-solid fa-triangle-exclamation flex-shrink-0" aria-hidden="true"></i>
-                <span>{{t('no-kavitaplus-metadata', {type: selectedTypeName()})}}</span>
-              </div>
-            }
-
-            @if (lacksScrobbling()) {
-              <div class="kavitaplus-warning d-flex gap-2 mt-1">
-                <i class="fa-solid fa-triangle-exclamation flex-shrink-0" aria-hidden="true"></i>
-                <span>{{t('no-kavitaplus-scrobbling', {type: selectedTypeName()})}}</span>
-              </div>
-            }
+            <!-- Kavita-mod: the notes that a library type has no Kavita+ metadata or scrobbling are removed -->
           </div>
 
           <div class="row g-0 mt-4 mb-4">
@@ -299,35 +286,7 @@
             </app-setting-item>
           </div>
 
-          <div class="setting-section-break"></div>
-          <h5 class="mt-4">{{t('kavitaplus-section-title')}}</h5>
-
-          <div class="row g-0 mt-4 mb-4">
-            <app-setting-item [title]="t('metadata-provider-label')" [subtitle]="t('metadata-provider-tooltip')" [canEdit]="validMetadataProviders.hasValue() && validMetadataProviders.value().length > 1">
-              <ng-template #view>
-                {{ formGroup.metadataProvider().value() | metadataProviderTitle }}
-              </ng-template>
-              <ng-template #edit>
-                <app-setting-select [formField]="formGroup.metadataProvider" [options]="validMetadataProviders.hasValue() ? validMetadataProviders.value() : []">
-                  <ng-template #template let-mp>
-                    {{ mp | metadataProviderTitle }}
-                  </ng-template>
-                </app-setting-select>
-              </ng-template>
-            </app-setting-item>
-          </div>
-
-          <!-- Kavita-mod: the Kavita+ "Allow Metadata Matching" switch is removed; matching is done in Import -->
-
-          <div class="row g-0 mt-4 pb-4">
-            <app-setting-switch [title]="t('allow-scrobbling-label')" [subtitle]="t('allow-scrobbling-tooltip')">
-              <ng-template>
-                <div class="form-check form-switch float-end">
-                  <input type="checkbox" role="switch" [formField]="formGroup.allowScrobbling" class="form-check-input">
-                </div>
-              </ng-template>
-            </app-setting-switch>
-          </div>
+          <!-- Kavita-mod: the Kavita+ section (metadata provider, scrobbling, metadata matching) is removed; matching is done in Import -->
 
         </ng-template>
       </li>

@@ -16,7 +16,8 @@ using Kavita.Server.Attributes;
 using Kavita.Services;
 using Kavita.Services.Plus;
 using Microsoft.AspNetCore.Authorization;
-using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc;
+
 using Kavita.Services.Helpers;
 
 namespace Kavita.Server.Controllers;
@@ -28,7 +29,7 @@ namespace Kavita.Server.Controllers;
 [SkipDeviceTracking]
 public class ImageController(IUnitOfWork unitOfWork, IDirectoryService directoryService,
     ILocalizationService localizationService, ICoverDbService coverDbService,
-    IExternalMetadataService externalMetadataService, IImageFileService imageFileService) : BaseApiController
+    IImageFileService imageFileService) : BaseApiController
 {
 
     /// <summary>
@@ -281,30 +282,5 @@ public class ImageController(IUnitOfWork unitOfWork, IDirectoryService directory
 
         var path = Path.Join(directoryService.TempDirectory, filename);
         return PhysicalFile(path);
-    }
-
-
-    [HttpGet("external/series")]
-    [Authorize(PolicyGroups.AdminPolicy)]
-    [SeriesAccess]
-    public async Task<ActionResult<List<ExternalCoverResponseDto>>> GetExternalCoverImagesForSeries(int seriesId)
-    {
-        return Ok(await externalMetadataService.GetExternalCovers(seriesId, null, null, HttpContext.RequestAborted));
-    }
-
-    [HttpGet("external/volume")]
-    [Authorize(PolicyGroups.AdminPolicy)]
-    [VolumeAccess]
-    public async Task<ActionResult<List<ExternalCoverResponseDto>>> GetExternalCoverImagesForVolume(int seriesId, int volumeId)
-    {
-        return Ok(await externalMetadataService.GetExternalCovers(seriesId, volumeId, null, HttpContext.RequestAborted));
-    }
-
-    [HttpGet("external/chapter")]
-    [Authorize(PolicyGroups.AdminPolicy)]
-    [ChapterAccess]
-    public async Task<ActionResult<List<ExternalCoverResponseDto>>> GetExternalCoverImagesForChapter(int seriesId, int chapterId)
-    {
-        return Ok(await externalMetadataService.GetExternalCovers(seriesId, null, chapterId, HttpContext.RequestAborted));
     }
 }

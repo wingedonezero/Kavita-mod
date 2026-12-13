@@ -23,7 +23,6 @@ namespace Kavita.Server.Controllers;
 [Route("api/want-to-read")]
 public class WantToReadController(
     IUnitOfWork unitOfWork,
-    IScrobblingService scrobblingService,
     ILocalizationService localizationService,
     ISeriesService seriesService)
     : BaseApiController
@@ -89,10 +88,6 @@ public class WantToReadController(
         if (!unitOfWork.HasChanges()) return Ok();
         if (await unitOfWork.CommitAsync(ct))
         {
-            foreach (var sId in dto.SeriesIds)
-            {
-                BackgroundJob.Enqueue(() => scrobblingService.ScrobbleWantToReadUpdate(user.Id, sId, true, ct));
-            }
             return Ok();
         }
 
@@ -123,10 +118,6 @@ public class WantToReadController(
         if (!unitOfWork.HasChanges()) return Ok();
         if (await unitOfWork.CommitAsync(ct))
         {
-            foreach (var sId in removedSeriesIds)
-            {
-                BackgroundJob.Enqueue(() => scrobblingService.ScrobbleWantToReadUpdate(user.Id, sId, false, ct));
-            }
 
             return Ok();
         }

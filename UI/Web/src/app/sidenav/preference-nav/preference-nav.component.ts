@@ -19,17 +19,10 @@ import {takeUntilDestroyed, toObservable, toSignal} from "@angular/core/rxjs-int
 import {SettingFragmentPipe} from "../../_pipes/setting-fragment.pipe";
 import {map, of, shareReplay, switchMap, take} from "rxjs";
 import {ServerService} from "../../_services/server.service";
-import {ScrobblingService} from "../../_services/scrobbling.service";
 import {User} from "../../_models/user/user";
 import {filter} from "rxjs/operators";
 import {UtilityService} from "../../shared/_services/utility.service";
-import {LicenseService} from "../../_services/license.service";
-import {ManageService} from "../../_services/manage.service";
-import {MatchStateOption} from "../../_models/kavitaplus/match-state-option";
-import {KeyBindService} from "../../_services/key-bind.service";
-import {KeyBindTarget} from "../../_models/preferences/preferences";
 import {BreakpointService} from "../../_services/breakpoint.service";
-import {KavitaPlusAuditService} from "../../_services/kavitaplus-audit.service";
 
 export enum SettingsTabId {
 
@@ -48,29 +41,18 @@ export enum SettingsTabId {
   EmailHistory = 'admin-email-history',
   ManageMetadata = 'admin-public-metadata',
   AdminDevices = 'admin-device',
-  Scrobbling = 'scrobbling',
 
-  // Kavita+
-  KavitaPlusLicense = 'admin-kavitaplus',
-  MALStackImport = 'mal-stack-import',
   MappingsImport = 'admin-mappings-import',
-  MatchedMetadata = 'admin-matched-metadata',
-  ManageUserTokens = 'admin-manage-tokens',
-  ManageKavitaPlusActivity = 'admin-manage-kavitaplus-activity',
-  Metadata = 'admin-metadata',
 
   // Non-Admin
   Account = 'account',
   Preferences = 'preferences',
-  Connections = 'scrobble-settings',
   CustomKeyBinds = 'custom-key-binds',
   ReadingProfiles = 'reading-profiles',
   Font = 'font',
   Clients = 'clients',
   Theme = 'theme',
   Devices = 'devices',
-  ScrobblingHolds = 'scrobble-holds',
-  MyActivity = 'my-activity',
   Customize = 'customize',
   CBLImport = 'cbl-import',
   RemapRules = 'remap-rules',
@@ -83,7 +65,6 @@ export enum SettingSectionId {
   InsightsSection = 'insights-section-title',
   ImportSection = 'import-section-title',
   InfoSection = 'info-section-title',
-  KavitaPlusSection = 'kavitaplus-section-title',
 }
 
 interface PrefSection {
@@ -99,26 +80,14 @@ class SideNavItem {
    */
   restrictRoles: Array<Role> = [];
   badgeCount?: Signal<number> | undefined;
-  kPlusOnly: boolean;
 
-  constructor(fragment: SettingsTabId, roles: Array<Role> = [], badgeCount: Signal<number> | undefined = undefined, restrictRoles: Array<Role> = [], kPlusOnly: boolean = false) {
+  constructor(fragment: SettingsTabId, roles: Array<Role> = [], badgeCount: Signal<number> | undefined = undefined, restrictRoles: Array<Role> = []) {
     this.fragment = fragment;
     this.roles = roles;
     this.restrictRoles = restrictRoles;
     this.badgeCount = badgeCount;
-    this.kPlusOnly = kPlusOnly;
   }
 
-  /**
-   * Create a new SideNavItem with kPlusOnly set to true
-   * @param fragment
-   * @param roles
-   * @param badgeCount
-   * @param restrictRoles
-   */
-  static kPlusOnly(fragment: SettingsTabId, roles: Array<Role> = [], badgeCount: Signal<number> | undefined = undefined, restrictRoles: Array<Role> = []) {
-    return new SideNavItem(fragment, roles, badgeCount, restrictRoles, true);
-  }
 
 }
 
@@ -139,20 +108,13 @@ export class PreferenceNavComponent implements AfterViewInit {
   private readonly destroyRef = inject(DestroyRef);
   protected readonly navService = inject(NavService);
   protected readonly accountService = inject(AccountService);
-  protected readonly licenseService = inject(LicenseService);
   protected readonly cdRef = inject(ChangeDetectorRef);
   private readonly route = inject(ActivatedRoute);
   private readonly serverService = inject(ServerService);
-  private readonly scrobbleService = inject(ScrobblingService);
   private readonly router = inject(Router);
   protected readonly utilityService = inject(UtilityService);
-  private readonly manageService = inject(ManageService);
   private readonly document = inject(DOCUMENT);
-  private readonly keyBindService = inject(KeyBindService);
   protected readonly breakpointService = inject(BreakpointService);
-  protected readonly kavitaplusAuditService = inject(KavitaPlusAuditService);
-
-  readonly hasValidLicense$ = toObservable(this.licenseService.hasActiveLicense);
 
   private readonly navEnd = toSignal(
     this.router.events.pipe(
@@ -165,50 +127,6 @@ export class PreferenceNavComponent implements AfterViewInit {
    */
   sections: Array<PrefSection> = [];
 
-
-  private readonly matchedMetadataBadgeCount = toSignal(
-    toObservable(this.accountService.hasAdminRole).pipe(
-      take(1),
-      filter(_ => this.licenseService.hasActiveLicense()),
-      switchMap(isAdmin => {
-        if (!isAdmin) return of(-1);
-        return this.manageService.getAllKavitaPlusSeries({
-          matchStateOption: MatchStateOption.Error,
-          libraryType: -1,
-          searchTerm: ''
-        }).pipe(
-          takeUntilDestroyed(this.destroyRef),
-          map(d => d.pagination.totalItems),
-          shareReplay({bufferSize: 1, refCount: true})
-        );
-      })
-    ),
-    { initialValue: -1 }
-  );
-
-  private readonly scrobblingFailuresBadgeCount = toSignal(
-    of(this.licenseService.hasActiveLicense()).pipe(
-      switchMap(hasLicense => hasLicense ? this.kavitaplusAuditService.getFailedScrobbleEvents() : of(-1)),
-      takeUntilDestroyed(this.destroyRef),
-      shareReplay({ bufferSize: 1, refCount: true })
-    ),
-    { initialValue: -1 }
-  );
-
-  private readonly scrobblingErrorBadgeCount = toSignal(
-    toObservable(this.accountService.hasAdminRole).pipe(
-      take(1),
-      switchMap(isAdmin => {
-        if (!isAdmin) return of(-1);
-        return this.scrobbleService.getScrobbleErrors().pipe(
-          takeUntilDestroyed(this.destroyRef),
-          map(d => d.length),
-          shareReplay({bufferSize: 1, refCount: true})
-        );
-      })
-    ),
-    { initialValue: -1 }
-  );
 
   private readonly mediaIssuesBadgeCount = toSignal(
     toObservable(this.accountService.hasAdminRole).pipe(
@@ -286,7 +204,6 @@ export class PreferenceNavComponent implements AfterViewInit {
         children: [
           new SideNavItem(SettingsTabId.MappingsImport, [Role.Admin]),
           new SideNavItem(SettingsTabId.CBLImport, [], undefined, [Role.ReadOnly]),
-          SideNavItem.kPlusOnly(SettingsTabId.MALStackImport),
         ]
       },
       {
@@ -296,39 +213,12 @@ export class PreferenceNavComponent implements AfterViewInit {
           new SideNavItem(SettingsTabId.MediaIssues, [Role.Admin], this.mediaIssuesBadgeCount),
           new SideNavItem(SettingsTabId.EmailHistory, [Role.Admin]),
         ]
-      },
-      {
-        title: SettingSectionId.KavitaPlusSection,
-        children: [
-          new SideNavItem(SettingsTabId.KavitaPlusLicense, [Role.Admin]),
-          SideNavItem.kPlusOnly(SettingsTabId.Connections),
-          SideNavItem.kPlusOnly(SettingsTabId.ManageUserTokens, [Role.Admin]),
-          SideNavItem.kPlusOnly(SettingsTabId.Metadata, [Role.Admin]),
-          SideNavItem.kPlusOnly(SettingsTabId.MatchedMetadata, [Role.Admin], this.matchedMetadataBadgeCount),
-          SideNavItem.kPlusOnly(SettingsTabId.ManageKavitaPlusActivity),
-          SideNavItem.kPlusOnly(SettingsTabId.MyActivity, [], this.scrobblingFailuresBadgeCount),
-          SideNavItem.kPlusOnly(SettingsTabId.ScrobblingHolds),
-          SideNavItem.kPlusOnly(SettingsTabId.Scrobbling, [Role.Admin], this.scrobblingErrorBadgeCount),
-        ]
       }
     ];
 
     this.scrollToActiveItem();
     this.cdRef.markForCheck();
 
-    // Refresh visibility if license changes
-    effect(() => {
-      this.licenseService.hasActiveLicense();
-      this.cdRef.markForCheck();
-    });
-
-    this.keyBindService.registerListener(
-      this.destroyRef,
-      () => this.router.navigate(['/settings'], { fragment: SettingsTabId.MyActivity})
-        .then(() => this.scrollToActiveItem()),
-      [KeyBindTarget.NavigateToScrobbling],
-      {condition$: this.hasValidLicense$},
-    );
   }
 
   ngAfterViewInit() {
@@ -350,7 +240,7 @@ export class PreferenceNavComponent implements AfterViewInit {
   }
 
   isItemVisible(user: User, item: SideNavItem) {
-    return this.accountService.hasAnyRole(user, item.roles, item.restrictRoles) && (!item.kPlusOnly || this.licenseService.hasActiveLicense())
+    return this.accountService.hasAnyRole(user, item.roles, item.restrictRoles)
   }
 
   collapse() {
