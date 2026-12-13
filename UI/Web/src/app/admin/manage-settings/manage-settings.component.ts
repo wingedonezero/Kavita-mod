@@ -43,11 +43,6 @@ export class ManageSettingsComponent implements OnInit {
   logLevels: Array<string> = [];
   isDocker: boolean = false;
 
-  allowStatsTooltip = translate('manage-settings.allow-stats-tooltip-part-1') + ' <a href="' +
-    WikiLink.DataCollection +
-    '" rel="noopener noreferrer" target="_blank">wiki</a> ' +
-    translate('manage-settings.allow-stats-tooltip-part-2');
-
   ngOnInit(): void {
     this.settingsService.getTaskFrequencies().subscribe(frequencies => {
       this.taskFrequencies = frequencies;

@@ -208,17 +208,7 @@
         }
       </div>
 
-      <div class="row g-0 mt-4 mb-4">
-        @if(settingsForm.get('allowStatCollection'); as formControl) {
-          <app-setting-switch [title]="t('allow-stats-label')" [subtitle]="allowStatsTooltip">
-            <ng-template>
-              <div class="form-check form-switch float-end">
-                <input type="checkbox" class="form-check-input" formControlName="allowStatCollection" role="switch">
-              </div>
-            </ng-template>
-          </app-setting-switch>
-        }
-      </div>
+      <!-- Kavita-mod: the "Allow Anonymous Usage Collection" switch is removed; usage stats are never sent -->
 
     </ng-container>
 
