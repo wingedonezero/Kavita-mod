@@ -48,6 +48,32 @@ public class OrganizerController(IBookFileMover bookFileMover, IImportService im
     }
 
     /// <summary>
+    /// A series already in a library, with its books, for matching it again as a whole
+    /// </summary>
+    [HttpGet("library-series")]
+    public async Task<ActionResult<LibrarySeriesDto>> GetLibrarySeries([FromQuery] int seriesId)
+    {
+        try
+        {
+            return Ok(await libraryBookService.GetSeriesAsync(seriesId, HttpContext.RequestAborted));
+        }
+        catch (System.IO.FileNotFoundException ex)
+        {
+            return BadRequest(ex.Message);
+        }
+    }
+
+    /// <summary>
+    /// Saves several library books' details, each on its own, then rescans once
+    /// </summary>
+    [HttpPost("library-series/save")]
+    public async Task<ActionResult<System.Collections.Generic.IList<ImportApplyBatchItemDto>>> SaveLibraryBooks(
+        System.Collections.Generic.List<ImportDraftDto> drafts)
+    {
+        return Ok(await libraryBookService.SaveManyAsync(drafts, HttpContext.RequestAborted));
+    }
+
+    /// <summary>
     /// Saves a library book's details: into the file where the format allows, and into its record; renames it if needed
     /// </summary>
     [HttpPost("library-book")]

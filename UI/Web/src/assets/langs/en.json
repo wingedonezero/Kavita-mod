@@ -2068,6 +2068,14 @@
         "match-came-back": "Its place in the library"
     },
     "import-series-modal": {
+        "title-library": "Match {{name}} again ({{library}})",
+        "library-help": "Pairs this series' {{count}} books with a provider's volumes. Each book keeps the details the provider does not give. Save writes them into the files and renames them where their names change; reading progress is kept.",
+        "library-missing": "{{count}} files Kavita lists are not on disk and are left out",
+        "library-loading": "Reading the series' books…",
+        "library-save": "Save to {{count}} files",
+        "library-confirm": "Write these details into {{count}} files in {{library}} now? Files are renamed where their names change.",
+        "library-saved": "Saved {{count}} books; Kavita is rescanning",
+        "library-saved-some": "Saved {{count}} books; {{left}} could not be saved (see the list)",
         "title": "Match as series · {{count}} files",
         "close": "Close",
         "provider-label": "Provider",
@@ -5277,6 +5285,8 @@
         "edit-tooltip": "Edit settings or details",
         "organizer-details": "Organizer: edit book",
         "organizer-details-tooltip": "Edit this book's details, search providers, and write them into the file",
+        "organizer-series": "Organizer: match series again",
+        "organizer-series-tooltip": "Pair this series' books with a provider's volumes and write the details into the files",
         "organizer-details-files": "This has {{count}} files; open the chapter of the one to edit",
         "mark-as-read": "Mark as Read",
         "mark-as-read-tooltip": "Mark progress as fully read",

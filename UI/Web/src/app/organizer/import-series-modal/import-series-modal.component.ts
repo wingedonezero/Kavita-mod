@@ -9,7 +9,8 @@ import {OrganizerService} from '../../_services/organizer.service';
 import {LibraryService} from '../../_services/library.service';
 import {ConfirmService} from '../../shared/confirm.service';
 import {
-  ImportApplyBatchItem, ImportDraft, ImportItem, MetadataCandidate, MetadataMatch, MetadataProvider, MetadataSeries
+  ImportApplyBatchItem, ImportDraft, ImportItem, LibraryBook, LibrarySeries, MetadataCandidate, MetadataMatch, MetadataProvider,
+  MetadataSeries
 } from '../../_models/organizer/import';
 import {Library, LibraryType} from '../../_models/library/library';
 
@@ -27,7 +28,10 @@ interface PairRow {
 type RowStatus = 'ready' | 'conflict' | 'unpaired' | 'left-out';
 
 /**
- * Kavita-mod: match many Import files to one series at once. Each file is paired with one of the series' books,
+ * Kavita-mod: match many Import files to one series at once. Opened with a librarySeriesId instead, it matches a
+ * series already in a library again: each provider book's details are laid over that file's current details (fields
+ * the provider does not give are kept), and Save writes them straight into the files, renaming where needed.
+ * Each file is paired with one of the series' books,
  * the pairing can be changed per file, and each book's details become that file's draft. Apply files them one after
  * another, each checked on its own, with one library scan at the end.
  */
@@ -45,8 +49,17 @@ export class ImportSeriesModalComponent implements OnInit {
   private readonly toastr = inject(ToastrService);
   private readonly destroyRef = inject(DestroyRef);
 
-  @Input({required: true}) items: ImportItem[] = [];
+  @Input() items: ImportItem[] = [];
   @Input() seriesName = '';
+  /** A series already in a library, by id, instead of Import files */
+  @Input() librarySeriesId: number | null = null;
+  librarySeries = signal<LibrarySeries | null>(null);
+  /** Each library book by the path shown for it */
+  private libraryBooks = new Map<string, LibraryBook>();
+
+  get isLibrary() {
+    return this.librarySeriesId !== null;
+  }
 
   providers = signal<MetadataProvider[]>([]);
   libraries = signal<Library[]>([]);
@@ -124,6 +137,34 @@ export class ImportSeriesModalComponent implements OnInit {
   });
 
   ngOnInit() {
+    if (this.isLibrary) {
+      this.organizerService.getLibrarySeries(this.librarySeriesId!).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+        next: series => {
+          this.librarySeries.set(series);
+          this.seriesName = series.seriesName;
+          this.libraryBooks = new Map(series.books.map(b => [b.draft.relativePath, b]));
+          this.items = series.books.map(b => ({
+            relativePath: b.draft.relativePath,
+            fileName: b.draft.relativePath.split('/').pop() ?? b.draft.relativePath,
+            format: b.format,
+            volume: b.draft.metadata.volume ?? b.kavitaVolume,
+            nameVolume: b.kavitaVolume,
+          }) as unknown as ImportItem);
+          this.shared.patchValue({libraryId: series.libraryId});
+          this.shared.controls.libraryId.disable();
+          this.start();
+        },
+        error: err => {
+          this.toastr.error(typeof err.error === 'string' ? err.error : translate('import-series-modal.search-failed'));
+          this.modal.close(false);
+        },
+      });
+    } else {
+      this.start();
+    }
+  }
+
+  private start() {
     this.queryControl.setValue(this.seriesName);
     // Comic archives are most likely manga or manhwa (MangaBaka lists their volumes); EPUBs light novels
     this.providerControl.setValue(this.items.some(i => i.format === 'archive') ? 'mangabaka' : 'ranobedb');
@@ -135,7 +176,7 @@ export class ImportSeriesModalComponent implements OnInit {
     });
     this.libraryService.getLibraries().pipe(takeUntilDestroyed(this.destroyRef)).subscribe(libraries => {
       this.libraries.set(libraries);
-      if (this.shared.value.libraryId == null) {
+      if (!this.isLibrary && this.shared.value.libraryId == null) {
         this.shared.patchValue({libraryId: libraries.find(l => l.type === LibraryType.LightNovel)?.id ?? null});
       }
     });
@@ -352,6 +393,30 @@ export class ImportSeriesModalComponent implements OnInit {
     }
   }
 
+  /** Library series: writes every paired book's details into its file, after asking */
+  async saveToLibrary() {
+    if (!this.allDetailsReady()) return;
+    const rows = this.readyRows();
+    const go = await this.confirmService.confirm(translate('import-series-modal.library-confirm',
+      {count: rows.length, library: this.librarySeries()?.libraryName ?? ''}));
+    if (!go) return;
+
+    this.working.set('applying');
+    try {
+      const results = await lastValueFrom(this.organizerService.saveLibraryBooks(this.buildDrafts()));
+      this.record(results);
+      const saved = results.filter(r => r.result.success).length;
+      const failed = results.length - saved;
+      if (failed === 0) this.toastr.success(translate('import-series-modal.library-saved', {count: saved}));
+      else this.toastr.warning(translate('import-series-modal.library-saved-some', {count: saved, left: failed}));
+      for (const warning of new Set(results.flatMap(r => r.result.warnings ?? []))) this.toastr.warning(warning);
+    } catch {
+      this.toastr.error(translate('import-series-modal.apply-failed'));
+    } finally {
+      this.working.set(null);
+    }
+  }
+
   async apply() {
     if (!this.allDetailsReady()) return;
     if (this.shared.value.libraryId == null) {
@@ -396,6 +461,13 @@ export class ImportSeriesModalComponent implements OnInit {
   }
 
   private async saveAll() {
+    const drafts = this.buildDrafts();
+    await lastValueFrom(from(drafts).pipe(concatMap(d => this.organizerService.saveDraft(d)), toArray()));
+    this.changed = true;
+  }
+
+  /** Each ready file's draft from its paired book and the shared fields; a library book keeps what the book lacks */
+  private buildDrafts(): ImportDraft[] {
     const shared = this.shared.getRawValue();
     const writers = shared.writers.split(',').map(w => w.trim()).filter(w => !!w);
     const provider = this.chosen()!.provider;
@@ -431,8 +503,24 @@ export class ImportSeriesModalComponent implements OnInit {
       };
     });
 
-    await lastValueFrom(from(drafts).pipe(concatMap(d => this.organizerService.saveDraft(d)), toArray()));
-    this.changed = true;
+    return drafts.map(draft => {
+      const book = this.libraryBooks.get(draft.relativePath);
+      if (!book) return draft;
+
+      const current = book.draft;
+      const given = Object.fromEntries(Object.entries(draft.metadata).filter(([, v]) => v !== null && v !== undefined && v !== ''));
+      return {
+        ...draft,
+        fileId: current.fileId,
+        metadata: {...current.metadata, ...given, identifiers: {...(current.metadata.identifiers ?? {}), ...(draft.metadata.identifiers ?? {})}},
+        sources: {...(current.sources ?? {}), ...draft.sources},
+        providerIds: {...(current.providerIds ?? {}), ...draft.providerIds},
+        libraryId: book.libraryId,
+        kind: current.kind,
+        startYear: draft.startYear || current.startYear,
+        edition: current.edition,
+      };
+    });
   }
 
   private record(results: ImportApplyBatchItem[]) {

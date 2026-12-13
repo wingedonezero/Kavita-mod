@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Threading;
@@ -9,6 +10,7 @@ using Kavita.API.Services.Organizer;
 using Kavita.API.Services.Scanner;
 using Kavita.Common.Extensions;
 using Kavita.Models.Entities;
+using Kavita.Models.Entities.Enums;
 using Kavita.Models.Organizer;
 using Microsoft.Extensions.Logging;
 using Parser = Kavita.Services.Scanner.Parser;
@@ -37,6 +39,64 @@ public class LibraryBookService(
     public async Task<LibraryBookDto> GetAsync(int fileId, CancellationToken ct = default)
     {
         var (series, file, root) = await LoadAsync(fileId, ct);
+        return await BuildAsync(series, file, root, true, ct);
+    }
+
+    public async Task<LibrarySeriesDto> GetSeriesAsync(int seriesId, CancellationToken ct = default)
+    {
+        var series = await unitOfWork.OrganizerRepository.GetSeriesWithFilesAsync(seriesId, ct)
+                     ?? throw new FileNotFoundException($"No series with id {seriesId}");
+
+        var books = new List<LibraryBookDto>();
+        var missing = new List<string>();
+        foreach (var file in series.Volumes.SelectMany(v => v.Chapters).SelectMany(c => c.Files))
+        {
+            var root = RootFor(series, file.FilePath);
+            if (root == null || !File.Exists(file.FilePath))
+            {
+                missing.Add(Parser.NormalizePath(file.FilePath));
+                continue;
+            }
+
+            // No checksums here: a long series would take a while, and pairing does not need them
+            books.Add(await BuildAsync(series, file, root, false, ct));
+        }
+
+        return new LibrarySeriesDto
+        {
+            SeriesId = series.Id, SeriesName = series.Name, LibraryId = series.LibraryId, LibraryName = series.Library.Name,
+            Books = books.OrderBy(b => b.Draft.RelativePath, StringComparer.OrdinalIgnoreCase).ToList(),
+            Missing = missing,
+        };
+    }
+
+    public async Task<IList<ImportApplyBatchItemDto>> SaveManyAsync(IList<ImportDraftDto> drafts, CancellationToken ct = default)
+    {
+        var results = new List<ImportApplyBatchItemDto>();
+        var scans = new List<(int LibraryId, int? SeriesId)>();
+        foreach (var draft in drafts)
+        {
+            ct.ThrowIfCancellationRequested();
+            var (result, scan) = await SaveOneAsync(draft, ct);
+            if (scan != null) scans.Add(scan.Value);
+            results.Add(new ImportApplyBatchItemDto { RelativePath = draft.RelativePath, Result = result });
+        }
+
+        // One scan once every book is written: the library if any book changed series, otherwise each series
+        foreach (var library in scans.GroupBy(s => s.LibraryId))
+        {
+            if (library.Any(s => s.SeriesId == null)) await QueueScanAsync(library.Key, null);
+            else foreach (var seriesId in library.Select(s => s.SeriesId).Distinct()) await QueueScanAsync(library.Key, seriesId);
+        }
+
+        logger.LogInformation("[LibraryBook] Batch of {Count}: {Done} saved, {Failed} failed",
+            results.Count, results.Count(r => r.Result.Success), results.Count(r => !r.Result.Success));
+
+        return results;
+    }
+
+    private async Task<LibraryBookDto> BuildAsync(Series series, MangaFile file, string root, bool withChecksums, CancellationToken ct)
+    {
         var relative = Parser.NormalizePath(Path.GetRelativePath(root, file.FilePath));
 
         var record = await unitOfWork.OrganizerRepository.GetBookRecordForFileAsync(file.Id, file.FilePath, ct);
@@ -47,7 +107,9 @@ public class LibraryBookService(
         // A file that says nothing about its series still belongs to the one Kavita put it in
         if (string.IsNullOrWhiteSpace(draft.Metadata.Series)) draft = draft with { Metadata = draft.Metadata with { Series = series.Name } };
 
-        var sums = FileFingerprint.Compute(file.FilePath);
+        var sums = withChecksums ? FileFingerprint.Compute(file.FilePath) : null;
+        var chapter = series.Volumes.SelectMany(v => v.Chapters).First(c => c.Files.Contains(file));
+        var volume = series.Volumes.First(v => v.Chapters.Contains(chapter));
         return new LibraryBookDto
         {
             Draft = draft with { RelativePath = relative, LibraryId = series.LibraryId, FileId = file.Id, FromRecord = record != null },
@@ -56,11 +118,21 @@ public class LibraryBookService(
             SeriesName = series.Name,
             LibraryId = series.LibraryId,
             LibraryName = series.Library.Name,
-            Bytes = sums.Bytes,
-            FileCrc32 = sums.FileCrc32,
-            ContentFingerprint = sums.ContentFingerprint,
+            Bytes = sums?.Bytes ?? new FileInfo(file.FilePath).Length,
+            FileCrc32 = sums?.FileCrc32,
+            ContentFingerprint = sums?.ContentFingerprint,
             HasRecord = record != null,
             CanHoldMetadata = CanHoldMetadataInPlace(file.FilePath),
+            Format = Parser.ParseFormat(file.FilePath) switch
+            {
+                MangaFormat.Epub => "epub",
+                MangaFormat.Archive => "archive",
+                MangaFormat.Pdf => "pdf",
+                MangaFormat.Image => "image",
+                _ => "unsupported",
+            },
+            KavitaVolume = volume.Name == Parser.LooseLeafVolume ? null : volume.Name,
+            KavitaNumber = chapter.Range == Parser.DefaultChapter || chapter.IsSpecial ? null : chapter.Range,
         };
     }
 
@@ -92,7 +164,16 @@ public class LibraryBookService(
 
     public async Task<ImportApplyResultDto> SaveAsync(ImportDraftDto draft, CancellationToken ct = default)
     {
-        if (draft.FileId == null) return Fail("No book chosen");
+        var (result, scan) = await SaveOneAsync(draft, ct);
+        if (scan != null) await QueueScanAsync(scan.Value.LibraryId, scan.Value.SeriesId);
+
+        return result;
+    }
+
+    /// <summary>Saves one book; returns what to scan afterwards (the series, or the library when its series changed)</summary>
+    private async Task<(ImportApplyResultDto Result, (int LibraryId, int? SeriesId)? Scan)> SaveOneAsync(ImportDraftDto draft, CancellationToken ct)
+    {
+        if (draft.FileId == null) return (Fail("No book chosen"), null);
 
         Series series;
         MangaFile file;
@@ -102,7 +183,7 @@ public class LibraryBookService(
         }
         catch (FileNotFoundException ex)
         {
-            return Fail(ex.Message);
+            return (Fail(ex.Message), null);
         }
 
         var library = series.Library;
@@ -117,7 +198,7 @@ public class LibraryBookService(
         }
         catch (ArgumentException ex)
         {
-            return Fail(ex.Message);
+            return (Fail(ex.Message), null);
         }
 
         var warnings = new System.Collections.Generic.List<string>();
@@ -134,7 +215,7 @@ public class LibraryBookService(
             if (canHoldMetadata)
             {
                 written = metadataWriter.Write(path, BookFiling.ForWriting(BookFiling.WithProviderIds(draft)));
-                if (!written.Success) return Fail($"Could not write the details into the file: {written.Error}. Nothing was changed.");
+                if (!written.Success) return (Fail($"Could not write the details into the file: {written.Error}. Nothing was changed."), null);
                 crc = written.FileCrc32After!;
             }
             else
@@ -158,7 +239,7 @@ public class LibraryBookService(
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             logger.LogError(ex, "[LibraryBook] Could not save {Path}", path);
-            return Fail($"Could not save: {ex.Message}");
+            return (Fail($"Could not save: {ex.Message}"), null);
         }
         finally
         {
@@ -181,12 +262,10 @@ public class LibraryBookService(
         var normalized = draft.Metadata.Series?.ToNormalized();
         var sameSeries = normalized == series.NormalizedName || normalized == series.NormalizedLocalizedName ||
                          normalized == series.NormalizedOriginalName;
-        await QueueScanAsync(library.Id, sameSeries ? series.Id : null);
-
         logger.LogInformation("[LibraryBook] Saved {Path} -> {Target} (CRC32 {Crc}, metadata {Written})",
             path, target, crc, written != null ? "written" : "record only");
 
-        return new ImportApplyResultDto
+        return (new ImportApplyResultDto
         {
             Success = true,
             LibraryId = library.Id,
@@ -195,7 +274,7 @@ public class LibraryBookService(
             MetadataWritten = written != null,
             PackagingFixed = written?.PackagingFixed ?? false,
             Warnings = warnings,
-        };
+        }, (library.Id, sameSeries ? series.Id : null));
     }
 
     /// <summary>
@@ -212,13 +291,19 @@ public class LibraryBookService(
         var file = series.Volumes.SelectMany(v => v.Chapters).SelectMany(c => c.Files).First(f => f.Id == fileId);
         if (!File.Exists(file.FilePath)) throw new FileNotFoundException("The file is not on disk; scan the library first", file.FilePath);
 
-        var full = Parser.NormalizePath(Path.GetFullPath(file.FilePath));
-        var root = series.Library.Folders
-            .Select(f => Parser.NormalizePath(Path.GetFullPath(f.Path)).TrimEnd('/'))
-            .FirstOrDefault(r => full.StartsWith(r + "/", StringComparison.Ordinal))
-            ?? throw new FileNotFoundException("The file is not inside any of its library's folders", file.FilePath);
+        var root = RootFor(series, file.FilePath)
+                   ?? throw new FileNotFoundException("The file is not inside any of its library's folders", file.FilePath);
 
         return (series, file, root);
+    }
+
+    /// <summary>The library folder the file is in</summary>
+    private static string? RootFor(Series series, string path)
+    {
+        var full = Parser.NormalizePath(Path.GetFullPath(path));
+        return series.Library.Folders
+            .Select(f => Parser.NormalizePath(Path.GetFullPath(f.Path)).TrimEnd('/'))
+            .FirstOrDefault(r => full.StartsWith(r + "/", StringComparison.Ordinal));
     }
 
     private async Task QueueScanAsync(int libraryId, int? seriesId)

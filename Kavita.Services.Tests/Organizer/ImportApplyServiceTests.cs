@@ -267,6 +267,52 @@ public class ImportApplyServiceTests(ITestOutputHelper output) : AbstractDbTest(
     }
 
     [Fact]
+    public async Task LibrarySeries_MatchedAgain_SavesEveryBookAndScansOnce()
+    {
+        await Setup();
+        var folder = Path.Combine(_books, "Comics", "Old Series");
+        Directory.CreateDirectory(folder);
+        var files = new List<MangaFile>();
+        var series = new SeriesBuilder("Old Series").Build();
+        series.FolderPath = Kavita.Services.Scanner.Parser.NormalizePath(folder);
+        foreach (var n in new[] { "1", "2" })
+        {
+            MakeCbz($"x{n}.cbz", "image " + n);
+            var path = Path.Combine(folder, $"old {n}.cbz");
+            File.Move(Import($"x{n}.cbz"), path);
+            var file = new MangaFileBuilder(Kavita.Services.Scanner.Parser.NormalizePath(path), MangaFormat.Archive).Build();
+            files.Add(file);
+            series.Volumes.Add(new VolumeBuilder("0").WithChapter(new ChapterBuilder(n).WithFile(file).Build()).Build());
+        }
+        // A file Kavita still lists but which is gone from disk is left out, not an error
+        series.Volumes.Add(new VolumeBuilder("0").WithChapter(new ChapterBuilder("3")
+            .WithFile(new MangaFileBuilder(Path.Combine(folder, "gone.cbz"), MangaFormat.Archive).Build()).Build()).Build());
+        _comics.Series = [series];
+        _unitOfWork.LibraryRepository.Update(_comics);
+        await _unitOfWork.CommitAsync();
+        var books = LibraryBooks();
+
+        var listed = await books.GetSeriesAsync(series.Id);
+        Assert.Equal(2, listed.Books.Count);
+        Assert.Single(listed.Missing);
+        Assert.Equal(["1", "2"], listed.Books.Select(b => b.KavitaNumber).Order().ToArray());
+
+        var drafts = listed.Books.Select(b => b.Draft with
+        {
+            Metadata = b.Draft.Metadata with { Series = "New Series", Number = b.KavitaNumber, Publisher = "Avon" },
+            ProviderIds = new Dictionary<string, string> { ["comicvine"] = "9" + b.KavitaNumber },
+        }).ToList();
+        var results = await books.SaveManyAsync(drafts);
+
+        Assert.All(results, r => Assert.True(r.Result.Success, r.Result.Error));
+        Assert.All(results, r => Assert.Contains("New Series", r.Result.TargetPath));
+        Assert.Equal("Avon", _archive.GetComicInfo(results[0].Result.TargetPath!)!.Publisher);
+        // The books changed series, so the library is scanned, once
+        await _scheduler.Received(1).EnqueueScanLibrary(_comics.Id);
+        await _scheduler.DidNotReceive().EnqueueScanSeries(Arg.Any<int>(), Arg.Any<int>(), Arg.Any<bool>());
+    }
+
+    [Fact]
     public async Task LibraryBook_ThatCannotBeNamed_IsLeftUntouched()
     {
         await Setup();

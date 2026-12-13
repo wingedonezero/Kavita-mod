@@ -164,6 +164,26 @@ public sealed record LibraryBookDto
     public bool HasRecord { get; init; }
     /// <summary>False for formats whose details are kept only in the record (e.g. PDF, CBR)</summary>
     public bool CanHoldMetadata { get; init; }
+    /// <summary>"epub", "archive", "pdf", "image"</summary>
+    public string Format { get; init; } = string.Empty;
+    /// <summary>The volume Kavita has the book under, if it has one</summary>
+    public string? KavitaVolume { get; init; }
+    /// <summary>The chapter or issue number Kavita has the book under, if it has one</summary>
+    public string? KavitaNumber { get; init; }
+}
+
+/// <summary>
+/// Kavita-mod: a series already in a library, with its books, for matching it again as a whole
+/// </summary>
+public sealed record LibrarySeriesDto
+{
+    public int SeriesId { get; init; }
+    public string SeriesName { get; init; } = string.Empty;
+    public int LibraryId { get; init; }
+    public string LibraryName { get; init; } = string.Empty;
+    public IList<LibraryBookDto> Books { get; init; } = [];
+    /// <summary>Files Kavita lists that are not on disk, left out</summary>
+    public IList<string> Missing { get; init; } = [];
 }
 
 /// <summary>
