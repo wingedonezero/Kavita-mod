@@ -37,6 +37,7 @@ public class UnitOfWork : IUnitOfWork
         SiteThemeRepository = new SiteThemeRepository(_context, mapper);
         MangaFileRepository = new MangaFileRepository(_context);
         FileChecksumRepository = new FileChecksumRepository(_context); // Kavita-mod
+        OrganizerRepository = new OrganizerRepository(_context); // Kavita-mod
         DeviceRepository = new DeviceRepository(_context, mapper);
         MediaErrorRepository = new MediaErrorRepository(_context, mapper);
         ScrobbleRepository = new ScrobbleRepository(_context, mapper);
@@ -74,6 +75,7 @@ public class UnitOfWork : IUnitOfWork
     public ISiteThemeRepository SiteThemeRepository { get; }
     public IMangaFileRepository MangaFileRepository { get; }
     public IFileChecksumRepository FileChecksumRepository { get; } // Kavita-mod
+    public IOrganizerRepository OrganizerRepository { get; } // Kavita-mod
     public IDeviceRepository DeviceRepository { get; }
     public IMediaErrorRepository MediaErrorRepository { get; }
     public IScrobbleRepository ScrobbleRepository { get; }
