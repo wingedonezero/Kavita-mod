@@ -324,7 +324,20 @@ public partial class RanobeDbProvider : IMetadataProvider, ISeriesMetadataProvid
         return names.Count == 0 ? null : names;
     }
 
-    private static string StaffName(JsonElement staff) => staff.Str("romaji") ?? staff.Str("name") ?? "?";
+    /// <summary>
+    /// A person's name as English releases print it. RanobeDB gives a name written in Japanese (or another
+    /// family-name-first language) in Latin letters with the family name first ("Ainana Hiro"); English covers put the
+    /// given name first ("Hiro Ainana"), so a two-part romanised name is turned round. A name already in Latin letters
+    /// (e.g. a translator's) is kept as it is. The editors have a button to swap it back.
+    /// </summary>
+    private static string StaffName(JsonElement staff)
+    {
+        var romaji = staff.Str("romaji");
+        if (romaji == null) return staff.Str("name") ?? "?";
+
+        var parts = romaji.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        return parts.Length == 2 ? $"{parts[1]} {parts[0]}" : romaji;
+    }
 
     private static int? ReleaseDateFor(JsonElement book, string lang)
     {
