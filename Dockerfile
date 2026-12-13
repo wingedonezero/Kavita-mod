@@ -1,47 +1,73 @@
-#This Dockerfile creates a build for all architectures
+# Kavita-mod image.
+#
+# The final stage is a copy of linuxserver.io's Kavita image
+# (https://github.com/linuxserver/docker-kavita, GPL-3.0): same base, same packages,
+# same /config layout, PUID/PGID handling and s6 start-up scripts (docker/root).
+# The only difference is that Kavita is built from this repository instead of
+# downloading upstream's release package. The two build stages do what upstream's
+# release tool does (release.yml: BuildFrontend, BuildServer).
 
-FROM ubuntu:noble AS copytask
+# ---- Web interface ----
+FROM node:24-bookworm AS ui
+WORKDIR /src/UI/Web
+COPY UI/Web/package.json UI/Web/package-lock.json ./
+RUN npm ci --legacy-peer-deps
+COPY UI/Web/ ./
+RUN npm run prod
 
-ARG TARGETPLATFORM
+# ---- Server ----
+FROM mcr.microsoft.com/dotnet/sdk:10.0 AS server
+ENV DOTNET_CLI_TELEMETRY_OPTOUT=1 \
+    DOTNET_NOLOGO=1
+WORKDIR /src
+COPY . .
+RUN dotnet publish Kavita.Server/Kavita.Server.csproj \
+      -c Release --self-contained --runtime linux-x64 -o /out/Kavita
+COPY --from=ui /src/UI/Web/dist/browser/ /out/Kavita/wwwroot/
+RUN rm -rf /out/Kavita/BuildHost-net472 /out/Kavita/BuildHost-netcore /out/Kavita/config/cache-long && \
+    mv /out/Kavita/Kavita.Server /out/Kavita/Kavita && \
+    mkdir -p /out/Kavita/config && \
+    cp Kavita.Server/config/appsettings.json /out/Kavita/config/appsettings-init.json && \
+    cp INSTALL.txt /out/Kavita/README.txt && \
+    cp LICENSE /out/Kavita/LICENSE.txt
+# kepubify (Kobo sync's EPUB conversion, new in Kavita 0.9.2): upstream's release tool ships this exact file beside the
+# server (release.yml, IncludeExternalFiles), and Kavita only runs it when its SHA-256 matches a known release
+RUN curl -fsSL -o /out/Kavita/kepubify \
+      https://github.com/pgaskin/kepubify/releases/download/v5.0.0/kepubify-linux-64bit && \
+    echo "cb77fe364f780feea8de4586600f7160c7516586c21d9a80b1504c6630389069  /out/Kavita/kepubify" | sha256sum -c - && \
+    chmod +x /out/Kavita/kepubify
 
-#Move the output files to where they need to be
-RUN mkdir /files
-COPY _output/*.tar.gz /files/
+# ---- Runtime (linuxserver.io layout) ----
+FROM ghcr.io/linuxserver/baseimage-ubuntu:resolute
 
-RUN set -eux; \
-    case "$TARGETPLATFORM" in \
-      "linux/amd64")   RID=linux-x64   ;; \
-      "linux/arm64")   RID=linux-arm64 ;; \
-      "linux/arm/v7")  RID=linux-arm   ;; \
-      *) echo "Unsupported platform: $TARGETPLATFORM" >&2; exit 1 ;; \
-    esac; \
-    tar xzf "/files/kavita-${RID}.tar.gz" -C /
+ARG BUILD_DATE
+ARG VERSION
+LABEL build_version="Kavita-mod version:- ${VERSION} Build-date:- ${BUILD_DATE}"
+LABEL org.opencontainers.image.title="Kavita-mod" \
+      org.opencontainers.image.licenses="GPL-3.0-only"
 
-#Production image
-FROM ubuntu:noble
+ENV HOME="/config"
 
-#Installs program dependencies
-ENV DEBIAN_FRONTEND=noninteractive
+RUN \
+  apt-get update && \
+  apt-get install -y \
+    libjemalloc2 \
+    libicu78 && \
+  echo "**** clean up ****" && \
+  rm -rf \
+    /tmp/* \
+    /var/lib/apt/lists/* \
+    /var/tmp/*
 
-RUN apt-get update \
-  && apt-get install -y libicu-dev libgdiplus curl tzdata libjemalloc2 \
-  && rm -rf /var/lib/apt/lists/*
+COPY --from=server /out/Kavita /app/kavita
 
-COPY --from=copytask /Kavita /kavita
+RUN \
+  chmod +x /app/kavita/Kavita && \
+  cp /app/kavita/config/appsettings-init.json /defaults/ && \
+  rm -rf /app/kavita/config && \
+  ln -s /config /app/kavita/config && \
+  printf "Kavita-mod version: ${VERSION}\nBuild-date: ${BUILD_DATE}" > /build_version
 
-COPY entrypoint.sh /entrypoint.sh
-RUN chmod +x /entrypoint.sh
+COPY docker/root/ /
 
 EXPOSE 5000
-
-WORKDIR /kavita
-
-HEALTHCHECK --interval=30s --timeout=15s --start-period=30s --retries=3 CMD curl -fsS http://localhost:5000/api/health || exit 1
-
-# Enable detection of running in a container
-ENV DOTNET_RUNNING_IN_CONTAINER=true
-# Set the time zone
-ENV TZ=UTC
-
-ENTRYPOINT [ "/bin/bash" ]
-CMD ["/entrypoint.sh"]
