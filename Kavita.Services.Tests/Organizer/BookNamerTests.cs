@@ -59,11 +59,25 @@ public class BookNamerTests
     {
         var name = _namer.Build(new NamingInput
         {
-            Kind = BookKind.Volume, Series = "The Lord of the Rings", Title = "The Fellowship of the Ring",
+            Kind = BookKind.Volume, Series = "Sword Art Online", Title = "Aincrad",
+            Volume = "1", Year = "2014", StartYear = "2009", Publisher = "Yen Press", Crc32 = "5E6F7A8B", Extension = "epub",
+        });
+
+        Assert.Equal("Sword Art Online Vol. 01 - Aincrad - (Yen Press) (2014) (5E6F7A8B).epub", name.FileName);
+    }
+
+    [Fact]
+    public void SeriesBook_NamedByTitle_InTheSeriesFolder()
+    {
+        var name = _namer.Build(new NamingInput
+        {
+            Kind = BookKind.SeriesBook, Series = "The Lord of the Rings", Title = "The Fellowship of the Ring",
             Volume = "1", Year = "1954", StartYear = "1954", Publisher = "Allen & Unwin", Crc32 = "5E6F7A8B", Extension = "epub",
         });
 
-        Assert.Equal("The Lord of the Rings Vol. 01 - The Fellowship of the Ring - (Allen & Unwin) (1954) (5E6F7A8B).epub", name.FileName);
+        Assert.Equal("The Lord of the Rings (1954)", name.Folder);
+        Assert.Equal("The Fellowship of the Ring (1954) - (Allen & Unwin) (5E6F7A8B).epub", name.FileName);
+        Assert.Throws<ArgumentException>(() => _namer.Build(new NamingInput { Kind = BookKind.SeriesBook, Title = "No Series" }));
     }
 
     [Fact]
@@ -172,6 +186,7 @@ public class BookNamerTests
                  {
                      NamingPatterns.Defaults.SeriesFolder, NamingPatterns.Defaults.SingleFolder, NamingPatterns.Defaults.Volume,
                      NamingPatterns.Defaults.Chapter, NamingPatterns.Defaults.Issue, NamingPatterns.Defaults.Single,
+                     NamingPatterns.Defaults.SeriesBook,
                  })
         {
             Assert.Empty(_namer.Validate(pattern));
@@ -184,8 +199,8 @@ public class BookNamerTests
         { DeathMarch with { Volume = "1.5" }, LibraryType.LightNovel, "Death March to the Parallel World Rhapsody", "1.5", Parser.DefaultChapter },
         { DeathMarch with { Edition = "Revised Edition" }, LibraryType.LightNovel, "Death March to the Parallel World Rhapsody", "1", Parser.DefaultChapter },
         {
-            new NamingInput { Kind = BookKind.Volume, Series = "The Lord of the Rings", Title = "The Fellowship of the Ring", Volume = "1", Year = "1954", Publisher = "Allen & Unwin", Crc32 = "5E6F7A8B", Extension = "epub" },
-            LibraryType.Book, "The Lord of the Rings", "1", Parser.DefaultChapter
+            new NamingInput { Kind = BookKind.Volume, Series = "Sword Art Online", Title = "Aincrad", Volume = "1", Year = "2014", Publisher = "Yen Press", Crc32 = "5E6F7A8B", Extension = "epub" },
+            LibraryType.LightNovel, "Sword Art Online", "1", Parser.DefaultChapter
         },
         {
             new NamingInput { Kind = BookKind.Chapter, Series = "Solo Leveling", Number = "12", Volume = "2", Year = "2018", Publisher = "D&C Media", Crc32 = "A1B2C3D4", Extension = "cbz" },
