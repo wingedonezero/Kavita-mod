@@ -530,6 +530,10 @@ public class Startup
 
                     #endregion
 
+                    #region Kavita-mod
+                    await new ManualMigrations.KavitaMod.ManualMigrateGenreTagCase().RunAsync(dataContext, logger);
+                    #endregion
+
                     #endregion
 
                     //  Update the version in the DB after all migrations are run

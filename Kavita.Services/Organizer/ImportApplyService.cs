@@ -198,7 +198,13 @@ public class ImportApplyService(
         var identifiers = new Dictionary<string, string>(draft.Metadata.Identifiers ?? new Dictionary<string, string>());
         foreach (var (source, id) in draft.ProviderIds) identifiers.TryAdd(source, id);
 
-        return draft.Metadata with { Identifiers = identifiers.Count > 0 ? identifiers : null };
+        // One casing rule for genres and tags, whether from a provider, the file or typed by hand
+        return draft.Metadata with
+        {
+            Identifiers = identifiers.Count > 0 ? identifiers : null,
+            Genres = MetadataText.FixCase(draft.Metadata.Genres),
+            Tags = MetadataText.FixCase(draft.Metadata.Tags),
+        };
     }
 
     /// <summary>
@@ -306,8 +312,8 @@ public class ImportApplyService(
         ReleaseDate = m.ReleaseDate ?? string.Empty,
         Summary = m.Summary ?? string.Empty,
         Isbn = m.Isbn ?? string.Empty,
-        Genres = m.Genres ?? [],
-        Tags = m.Tags ?? [],
+        Genres = MetadataText.FixCase(m.Genres) ?? [],
+        Tags = MetadataText.FixCase(m.Tags) ?? [],
     };
 
     /// <summary>

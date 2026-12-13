@@ -168,7 +168,7 @@ public class ImportApplyServiceTests(ITestOutputHelper output) : AbstractDbTest(
         Assert.Equal(result.FileCrc32, record.FileCrc32);
         Assert.NotNull(record.ContentFingerprint);
         var details = JsonSerializer.Deserialize<BookMetadata>(record.DetailsJson, BookRecordJson.Options)!;
-        Assert.Equal(["adventure serial"], details.Tags!);
+        Assert.Equal(["Adventure Serial"], details.Tags!); // the shared casing rule
         Assert.Equal("completed", details.Status);
         Assert.Equal("123", details.Identifiers!["comicvine"]);
         Assert.Contains("\"number\":\"manual\"", record.SourcesJson);
@@ -176,7 +176,7 @@ public class ImportApplyServiceTests(ITestOutputHelper output) : AbstractDbTest(
 
         // The file holds what ComicInfo can, including the id as a link
         var info = _archive.GetComicInfo(result.TargetPath!)!;
-        Assert.Equal("adventure serial", info.Tags);
+        Assert.Equal("Adventure Serial", info.Tags);
         Assert.Contains("https://comicvine.gamespot.com/issue/4000-123/", info.Web);
     }
 

@@ -168,7 +168,7 @@ public partial class MangaBakaProvider : IMetadataProvider, ISeriesMetadataProvi
             notes.Add("Series details only; the volume number stays as the file has it");
         }
 
-        var genres = series.Arr("genres").Select(g => g.GetString()).OfType<string>().Select(TitleCase).ToList();
+        var genres = MetadataText.FixCase(series.Arr("genres").Select(g => g.GetString()).OfType<string>().ToList())!;
         var adult = series.Str("content_rating") is "erotica" or "pornographic";
         var tags = series.Arr("tags_v2")
             .Where(t => t.Bool("is_spoiler") != true && t.Bool("is_genre") != true && t.Str("weight") is "core" or "defining")
