@@ -1,7 +1,7 @@
 import {HttpClient} from '@angular/common/http';
 import {inject, Injectable} from '@angular/core';
 import {environment} from '../../environments/environment';
-import {ImportDraft, ImportListing, ImportNamePreview, OrganizerSettings} from '../_models/organizer/import';
+import {ImportApplyResult, ImportDraft, ImportListing, ImportNamePreview, OrganizerSettings} from '../_models/organizer/import';
 
 /**
  * Kavita-mod: library organizer (admin only)
@@ -35,5 +35,9 @@ export class OrganizerService {
 
   previewName(draft: ImportDraft) {
     return this.http.post<ImportNamePreview>(this.baseUrl + 'organizer/import/preview-name', draft);
+  }
+
+  apply(relativePath: string, confirmed = false) {
+    return this.http.post<ImportApplyResult>(this.baseUrl + 'organizer/import/apply', {relativePath, confirmed});
   }
 }

@@ -1,0 +1,247 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using Kavita.API.Database;
+using Kavita.API.Services;
+using Kavita.API.Services.Organizer;
+using Kavita.API.Services.Scanner;
+using Kavita.Common.Extensions;
+using Kavita.Models.Entities.Enums;
+using Kavita.Models.Organizer;
+using Microsoft.Extensions.Logging;
+using Parser = Kavita.Services.Scanner.Parser;
+
+namespace Kavita.Services.Organizer;
+
+/// <summary>
+/// Kavita-mod: files a book from Import into its library.
+/// </summary>
+/// <remarks>
+/// Order: check (details complete, duplicates, target free), write the details into the file where the format
+/// allows (verified by the metadata writer), name it with the CRC32 of the finished file, move it into the library
+/// folder, forget the draft, and queue a scan of the library so Kavita adds it. Nothing is changed when a check
+/// fails or warnings still need confirming.
+/// </remarks>
+public class ImportApplyService(
+    ILogger<ImportApplyService> logger,
+    IUnitOfWork unitOfWork,
+    IImportService importService,
+    IBookMetadataWriter metadataWriter,
+    IBookNamer bookNamer,
+    IFolderWatchService libraryWatcher,
+    ITaskScheduler taskScheduler)
+    : IImportApplyService
+{
+    public async Task<ImportApplyResultDto> ApplyAsync(ImportApplyRequestDto request, CancellationToken ct = default)
+    {
+        var settings = await importService.GetSettingsAsync(ct);
+        if (settings.ImportFolder == null) return Fail("Set the Books folder first");
+
+        ImportDraftDto draft;
+        try
+        {
+            draft = await importService.GetDraftAsync(request.RelativePath, ct);
+        }
+        catch (Exception ex) when (ex is ArgumentException or FileNotFoundException)
+        {
+            return Fail(ex.Message);
+        }
+        if (!draft.Saved) return Fail("Save the book's details first");
+        if (draft.LibraryId == null) return Fail("Choose a library first");
+
+        var source = Path.GetFullPath(Path.Join(settings.ImportFolder, draft.RelativePath));
+        var library = await unitOfWork.OrganizerRepository.GetLibraryWithFoldersAsync(draft.LibraryId.Value, ct);
+        var libraryFolder = library?.Folders.Select(f => f.Path).FirstOrDefault();
+        if (library == null || libraryFolder == null) return Fail("The library has no folder");
+
+        var kind = draft.Kind ?? ImportService.DefaultKind(library.Type, draft.Metadata);
+        var preview = await importService.PreviewNameAsync(draft with { Kind = kind }, ct);
+        if (preview.Error != null) return Fail(preview.Error);
+
+        var canHoldMetadata = CanHoldMetadata(source);
+        var warnings = await FindWarningsAsync(source, draft, library.Id, canHoldMetadata, ct);
+        var needsConfirming = warnings.Where(w => w.NeedsConfirming).Select(w => w.Text).ToList();
+        if (needsConfirming.Count > 0 && !request.Confirmed)
+        {
+            return new ImportApplyResultDto { NeedsConfirmation = true, Warnings = needsConfirming };
+        }
+
+        await OrganizerLock.Gate.WaitAsync(ct);
+        libraryWatcher.StopWatching();
+        try
+        {
+            // 1. Details into the file, where the format allows; the writer checks the content is untouched
+            var crc = FileFingerprint.HashWholeFile(source).Crc32;
+            BookMetadataWriteResult? written = null;
+            if (canHoldMetadata)
+            {
+                written = metadataWriter.Write(source, ForWriting(draft.Metadata));
+                if (!written.Success) return Fail($"Could not write the details into the file: {written.Error}");
+                crc = written.FileCrc32After!;
+            }
+
+            // 2. Its name, with the CRC32 of the finished file
+            var name = bookNamer.Build(ToNamingInput(draft, kind, crc, Path.GetExtension(source)));
+            var target = Path.GetFullPath(Path.Join(libraryFolder, name.Folder, name.FileName));
+            if (File.Exists(target) || Directory.Exists(target))
+            {
+                return Fail($"Something already exists at {target}. " +
+                            (written != null ? "The details were written into the file; it is still in Import." : "Nothing was changed."));
+            }
+
+            // 3. Into the library
+            Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+            File.Move(source, target, overwrite: false);
+
+            // 4. Done with the draft and any folder in Import it leaves empty
+            var saved = await unitOfWork.OrganizerRepository.GetImportDraftAsync(draft.RelativePath, ct);
+            if (saved != null) unitOfWork.OrganizerRepository.RemoveImportDraft(saved);
+            await unitOfWork.CommitAsync(ct);
+            RemoveEmptyFolders(Path.GetDirectoryName(source)!, settings.ImportFolder);
+
+            logger.LogInformation("[ImportApply] {Source} -> {Target} (CRC32 {Crc}, metadata {Written})",
+                source, target, crc, written != null ? "written" : "not writable");
+
+            // 5. Have Kavita add it; repeated applies to one library share one queued scan
+            await QueueScanAsync(library.Id);
+
+            return new ImportApplyResultDto
+            {
+                Success = true,
+                TargetPath = Parser.NormalizePath(target),
+                FileCrc32 = crc,
+                MetadataWritten = written != null,
+                PackagingFixed = written?.PackagingFixed ?? false,
+                Warnings = warnings.Where(w => !w.NeedsConfirming).Select(w => w.Text).ToList(),
+            };
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
+        {
+            logger.LogError(ex, "[ImportApply] Could not apply {Source}", source);
+            return Fail($"Could not apply: {ex.Message}");
+        }
+        finally
+        {
+            await libraryWatcher.StartWatching();
+            OrganizerLock.Gate.Release();
+        }
+    }
+
+    private static ImportApplyResultDto Fail(string error) => new() { Success = false, Error = error };
+
+    private async Task QueueScanAsync(int libraryId)
+    {
+        try
+        {
+            await taskScheduler.EnqueueScanLibrary(libraryId);
+        }
+        catch (InvalidOperationException ex)
+        {
+            // No job storage (e.g. in tests); the next scheduled scan adds the book
+            logger.LogWarning(ex, "[ImportApply] Could not queue a scan of library {LibraryId}", libraryId);
+        }
+    }
+
+    /// <summary>
+    /// EPUB, and comic archives that are really zips (CBZ), can hold metadata
+    /// </summary>
+    private static bool CanHoldMetadata(string path)
+    {
+        var format = Parser.ParseFormat(path);
+
+        return format is MangaFormat.Epub or MangaFormat.Archive && FileFingerprint.IsZip(path);
+    }
+
+    private sealed record Warning(string Text, bool NeedsConfirming);
+
+    private async Task<List<Warning>> FindWarningsAsync(string source, ImportDraftDto draft, int libraryId, bool canHoldMetadata,
+        CancellationToken ct)
+    {
+        var warnings = new List<Warning>();
+
+        var sums = FileFingerprint.Compute(source);
+        if (sums.ContentFingerprint != null)
+        {
+            foreach (var (match, sha) in await unitOfWork.OrganizerRepository.GetFilesByFingerprintAsync(sums.ContentFingerprint, ct))
+            {
+                var what = sha == sums.FileSha256 ? "This exact file" : "The same book (with different details)";
+                warnings.Add(new Warning($"{what} is already in {match.LibraryName}: {match.SeriesName}", true));
+            }
+        }
+
+        if (!string.IsNullOrWhiteSpace(draft.Metadata.Series))
+        {
+            var sameName = await unitOfWork.OrganizerRepository.GetSeriesByNormalizedNameAsync(draft.Metadata.Series.ToNormalized(), ct);
+            foreach (var other in sameName.Where(s => s.LibraryId != libraryId))
+            {
+                warnings.Add(new Warning($"A series called {other.SeriesName} is already in another library, {other.LibraryName}", true));
+            }
+        }
+
+        if (!canHoldMetadata)
+        {
+            warnings.Add(new Warning("This format cannot hold the details; only its name carries them for now", false));
+        }
+
+        return warnings;
+    }
+
+    /// <summary>
+    /// The draft as the file should end up: a field left empty in the editor is removed from the file
+    /// </summary>
+    private static BookMetadata ForWriting(BookMetadata m) => new()
+    {
+        Title = m.Title ?? string.Empty,
+        Series = m.Series ?? string.Empty,
+        Volume = m.Volume ?? string.Empty,
+        Number = m.Number ?? string.Empty,
+        Writers = m.Writers ?? [],
+        Translators = m.Translators ?? [],
+        Publisher = m.Publisher ?? string.Empty,
+        Language = m.Language ?? string.Empty,
+        ReleaseDate = m.ReleaseDate ?? string.Empty,
+        Summary = m.Summary ?? string.Empty,
+        Isbn = m.Isbn ?? string.Empty,
+        Genres = m.Genres ?? [],
+    };
+
+    private static NamingInput ToNamingInput(ImportDraftDto draft, BookKind kind, string crc, string extension)
+    {
+        var m = draft.Metadata;
+        var date = m.ReleaseDate?.Trim();
+
+        return new NamingInput
+        {
+            Kind = kind,
+            Series = m.Series,
+            Title = m.Title,
+            Volume = m.Volume,
+            Number = m.Number,
+            Year = string.IsNullOrEmpty(date) ? null : date[..Math.Min(4, date.Length)],
+            StartYear = draft.StartYear,
+            Publisher = m.Publisher,
+            Language = m.Language,
+            Edition = draft.Edition,
+            Crc32 = crc,
+            Extension = extension,
+        };
+    }
+
+    /// <summary>
+    /// Removes folders inside Import left empty, never Import itself
+    /// </summary>
+    private static void RemoveEmptyFolders(string folder, string importFolder)
+    {
+        var root = Path.GetFullPath(importFolder).TrimEnd('/');
+        var current = Path.GetFullPath(folder).TrimEnd('/');
+        while (current.StartsWith(root + "/", StringComparison.Ordinal) && Directory.Exists(current) &&
+               !Directory.EnumerateFileSystemEntries(current).Any())
+        {
+            Directory.Delete(current);
+            current = Path.GetDirectoryName(current)!;
+        }
+    }
+}

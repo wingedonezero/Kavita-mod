@@ -124,3 +124,30 @@ public sealed record ImportNamePreviewDto
     /// <summary>Why no name could be made, e.g. a missing series or volume number</summary>
     public string? Error { get; init; }
 }
+
+/// <summary>
+/// Kavita-mod: a request to file one Import book into its library
+/// </summary>
+public sealed record ImportApplyRequestDto
+{
+    public required string RelativePath { get; init; }
+    /// <summary>Go ahead despite the warnings returned by an earlier attempt</summary>
+    public bool Confirmed { get; init; }
+}
+
+/// <summary>
+/// Kavita-mod: what happened when an Import book was applied
+/// </summary>
+public sealed record ImportApplyResultDto
+{
+    public bool Success { get; init; }
+    public string? Error { get; init; }
+    /// <summary>True when nothing was done because the warnings need confirming first</summary>
+    public bool NeedsConfirmation { get; init; }
+    public IList<string> Warnings { get; init; } = [];
+    public string? TargetPath { get; init; }
+    public string? FileCrc32 { get; init; }
+    /// <summary>True when the details were written into the file; false for formats that cannot hold them</summary>
+    public bool MetadataWritten { get; init; }
+    public bool PackagingFixed { get; init; }
+}

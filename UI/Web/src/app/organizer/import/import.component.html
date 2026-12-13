@@ -44,6 +44,12 @@
                     <a href="javascript:void(0)" (click)="edit(item)" [title]="t('edit')">{{item.relativePath}}</a>
                     @if (item.hasDraft) {<span class="badge bg-success ms-1">{{t('edited')}}</span>}
                   </div>
+                  @if (item.hasDraft) {
+                    <button class="btn btn-primary btn-sm mt-1" type="button" (click)="apply(item)" [disabled]="applying() !== null">
+                      @if (applying() === item.relativePath) {<span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>}
+                      <i class="fa-solid fa-file-export me-1" aria-hidden="true"></i>{{t('apply')}}
+                    </button>
+                  }
                   <div class="small text-muted">
                     <span class="badge me-1" [class.bg-primary]="item.kavitaCanRead" [class.bg-danger]="!item.kavitaCanRead">{{item.extension}}</span>
                     {{item.bytes | bytes}}@if (item.pages) {<span> · {{t('pages', {count: item.pages})}}</span>}
@@ -53,7 +59,7 @@
               </ngx-datatable-column>
 
               <ngx-datatable-column prop="series" [sortable]="true" [draggable]="false" [resizeable]="false" [flexGrow]="3">
-                <ng-template let-column="column" ngx-datatable-header-template>{{t('reads-as-header')}}</ng-template>
+                <ng-template let-column="column" ngx-datatable-header-template>{{t('details-header')}}</ng-template>
                 <ng-template let-item="row" ngx-datatable-cell-template>
                   @if (item.kavitaCanRead) {
                     <div><strong>{{item.series || t('no-series')}}</strong> {{numberLabel(item)}}
@@ -65,7 +71,8 @@
                       @if (item.isbn) {<span> · ISBN {{item.isbn}}</span>}
                     </div>
                     <div class="small">
-                      @if (item.hasMetadata) {<span class="text-success">{{t('has-metadata')}}</span>}
+                      @if (item.hasDraft) {<span class="text-success">{{t('from-draft')}}</span>}
+                      @else if (item.hasMetadata) {<span class="text-success">{{t('has-metadata')}}</span>}
                       @else {<span class="text-muted">{{t('from-name')}}</span>}
                     </div>
                   }
@@ -109,6 +116,9 @@
                   <a href="javascript:void(0)" (click)="edit(item)">{{item.relativePath}}</a>
                   @if (item.hasDraft) {<span class="badge bg-success ms-1">{{t('edited')}}</span>}
                 </h6>
+                @if (item.hasDraft) {
+                  <button class="btn btn-primary btn-sm mb-2" type="button" (click)="apply(item)" [disabled]="applying() !== null">{{t('apply')}}</button>
+                }
                 <div class="small text-muted mb-2">
                   <span class="badge me-1" [class.bg-primary]="item.kavitaCanRead" [class.bg-danger]="!item.kavitaCanRead">{{item.extension}}</span>
                   {{item.bytes | bytes}}@if (item.fileCrc32) {<span> · CRC32 {{item.fileCrc32}}</span>}

@@ -34,10 +34,7 @@ public class BookFileMover(
     IFolderWatchService libraryWatcher)
     : IBookFileMover
 {
-    /// <summary>
-    /// One organizer move at a time, across the whole server
-    /// </summary>
-    private static readonly SemaphoreSlim Gate = new(1, 1);
+    private static SemaphoreSlim Gate => OrganizerLock.Gate;
 
     public async Task<MoveResult> MoveFileAsync(int fileId, string newRelativePath, CancellationToken ct = default)
     {

@@ -1,0 +1,186 @@
+using System.IO.Abstractions;
+using System.IO.Compression;
+using Kavita.API.Database;
+using Kavita.API.Services;
+using Kavita.API.Services.Scanner;
+using Kavita.Database.Tests;
+using Kavita.Models.Builders;
+using Kavita.Models.Entities;
+using Kavita.Models.Entities.Enums;
+using Kavita.Models.Organizer;
+using Kavita.Services.Builders;
+using Kavita.Services.Organizer;
+using Kavita.Services.Organizer.Naming;
+using Kavita.Services.Reading;
+using Microsoft.Extensions.Logging;
+using NSubstitute;
+using Xunit.Abstractions;
+
+namespace Kavita.Services.Tests.Organizer;
+
+/// <summary>
+/// Kavita-mod: Apply writes the details, names the book with its real CRC32, files it and queues a scan,
+/// and changes nothing when a check fails or warnings are not confirmed
+/// </summary>
+public class ImportApplyServiceTests(ITestOutputHelper output) : AbstractDbTest(output), IDisposable
+{
+    private readonly string _books = Path.Combine(Path.GetTempPath(), "kavita-mod-apply-" + Guid.NewGuid().ToString("N"));
+    private IUnitOfWork _unitOfWork = null!;
+    private ImportService _import = null!;
+    private ArchiveService _archive = null!;
+    private readonly ITaskScheduler _scheduler = Substitute.For<ITaskScheduler>();
+    private Library _comics = null!;
+
+    public void Dispose()
+    {
+        if (Directory.Exists(_books)) Directory.Delete(_books, true);
+    }
+
+    private async Task<ImportApplyService> Setup()
+    {
+        var (unitOfWork, _, _) = await CreateDatabase();
+        _unitOfWork = unitOfWork;
+        var directoryService = new DirectoryService(Substitute.For<ILogger<DirectoryService>>(), new FileSystem());
+        _archive = new ArchiveService(Substitute.For<ILogger<ArchiveService>>(), directoryService, Substitute.For<IMediaErrorService>());
+        var bookService = new BookService(Substitute.For<ILogger<BookService>>(), directoryService,
+            Substitute.For<IMediaErrorService>(), unitOfWork);
+        var readingItems = new ReadingItemService(_archive, bookService, directoryService,
+            Substitute.For<ILogger<ReadingItemService>>());
+        _import = new ImportService(Substitute.For<ILogger<ImportService>>(), unitOfWork, readingItems, new BookNamer());
+
+        Directory.CreateDirectory(Path.Combine(_books, "Comics"));
+        await _import.SetBooksFolderAsync(_books);
+        _comics = new LibraryBuilder("Comics", LibraryType.ComicVine)
+            .WithFolders([new FolderPath { Path = Path.Combine(_books, "Comics") }]).Build();
+        unitOfWork.LibraryRepository.Add(_comics);
+        await unitOfWork.CommitAsync();
+
+        return new ImportApplyService(Substitute.For<ILogger<ImportApplyService>>(), unitOfWork, _import,
+            new BookMetadataWriter(Substitute.For<ILogger<BookMetadataWriter>>()), new BookNamer(),
+            Substitute.For<IFolderWatchService>(), _scheduler);
+    }
+
+    private string Import(string relative) => Path.Combine(_books, "Import", relative);
+
+    private void MakeCbz(string relative, string image = "image one")
+    {
+        var path = Import(relative);
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        using var archive = ZipFile.Open(path, ZipArchiveMode.Create);
+        using var stream = archive.CreateEntry("001.jpg", CompressionLevel.NoCompression).Open();
+        stream.Write(System.Text.Encoding.UTF8.GetBytes(image));
+    }
+
+    private async Task SaveDraft(string relative, BookMetadata? metadata = null)
+    {
+        var draft = await _import.GetDraftAsync(relative);
+        await _import.SaveDraftAsync(draft with
+        {
+            Metadata = metadata ?? new BookMetadata { Series = "Captain China", Number = "1", Publisher = "Avon", ReleaseDate = "1950" },
+            LibraryId = _comics.Id,
+            StartYear = "1950",
+        });
+    }
+
+    [Fact]
+    public async Task Apply_WritesDetails_FilesWithRealCrc_ForgetsDraft_QueuesScan()
+    {
+        var service = await Setup();
+        MakeCbz("Drop/CaptainChina-1950.cbz");
+        await SaveDraft("Drop/CaptainChina-1950.cbz");
+
+        var result = await service.ApplyAsync(new ImportApplyRequestDto { RelativePath = "Drop/CaptainChina-1950.cbz" });
+
+        Assert.True(result.Success, result.Error);
+        Assert.True(result.MetadataWritten);
+        Assert.Equal($"Captain China (1950) #001 - (Avon) (1950) ({result.FileCrc32}).cbz", Path.GetFileName(result.TargetPath));
+        Assert.True(File.Exists(result.TargetPath));
+        Assert.Equal(result.FileCrc32, FileFingerprint.HashWholeFile(result.TargetPath!).Crc32);
+        Assert.False(Directory.Exists(Import("Drop")));
+        Assert.True(Directory.Exists(Path.Combine(_books, "Import")));
+
+        var info = _archive.GetComicInfo(result.TargetPath!);
+        Assert.Equal("Captain China", info!.Series);
+        Assert.Equal("1", info.Number);
+        Assert.Equal("Avon", info.Publisher);
+
+        Assert.Null(await _unitOfWork.OrganizerRepository.GetImportDraftAsync("Drop/CaptainChina-1950.cbz"));
+        await _scheduler.Received(1).EnqueueScanLibrary(_comics.Id);
+    }
+
+    [Fact]
+    public async Task Apply_WithoutSavedDetails_DoesNothing()
+    {
+        var service = await Setup();
+        MakeCbz("a.cbz");
+
+        var result = await service.ApplyAsync(new ImportApplyRequestDto { RelativePath = "a.cbz" });
+
+        Assert.False(result.Success);
+        Assert.True(File.Exists(Import("a.cbz")));
+    }
+
+    [Fact]
+    public async Task Apply_BookAlreadyInALibrary_AsksFirst_ThenFilesWhenConfirmed()
+    {
+        var service = await Setup();
+        MakeCbz("a.cbz");
+        var fingerprint = FileFingerprint.Compute(Import("a.cbz")).ContentFingerprint;
+        var existing = new MangaFileBuilder("/elsewhere/a.cbz", MangaFormat.Archive).Build();
+        existing.ContentFingerprint = fingerprint;
+        _comics.Series = [new SeriesBuilder("Captain China")
+            .WithVolume(new VolumeBuilder("0").WithChapter(new ChapterBuilder("1").WithFile(existing).Build()).Build()).Build()];
+        _unitOfWork.LibraryRepository.Update(_comics);
+        await _unitOfWork.CommitAsync();
+        await SaveDraft("a.cbz");
+        var before = File.ReadAllBytes(Import("a.cbz"));
+
+        var asked = await service.ApplyAsync(new ImportApplyRequestDto { RelativePath = "a.cbz" });
+
+        Assert.False(asked.Success);
+        Assert.True(asked.NeedsConfirmation);
+        Assert.Contains(asked.Warnings, w => w.Contains("already in Comics"));
+        Assert.Equal(before, File.ReadAllBytes(Import("a.cbz")));
+
+        var filed = await service.ApplyAsync(new ImportApplyRequestDto { RelativePath = "a.cbz", Confirmed = true });
+
+        Assert.True(filed.Success, filed.Error);
+        Assert.False(File.Exists(Import("a.cbz")));
+    }
+
+    [Fact]
+    public async Task Apply_SameDetails_DifferentContent_BothFiled_TheCrc32KeepsThemApart()
+    {
+        var service = await Setup();
+        MakeCbz("a.cbz");
+        MakeCbz("b.cbz", "image two");
+        await SaveDraft("a.cbz");
+        await SaveDraft("b.cbz");
+        Assert.True((await service.ApplyAsync(new ImportApplyRequestDto { RelativePath = "a.cbz" })).Success);
+
+        var second = await service.ApplyAsync(new ImportApplyRequestDto { RelativePath = "b.cbz" });
+
+        // Different content gives a different CRC32 and so a different name; both are filed
+        Assert.True(second.Success, second.Error);
+        Assert.Equal(2, Directory.GetFiles(Path.Combine(_books, "Comics", "Captain China (1950)")).Length);
+    }
+
+    [Fact]
+    public async Task Apply_FormatThatCannotHoldDetails_IsFiledByName_WithANote()
+    {
+        var service = await Setup();
+        var pdf = Import("captain.pdf");
+        Directory.CreateDirectory(Path.GetDirectoryName(pdf)!);
+        File.WriteAllText(pdf, "%PDF-1.4 not really a pdf");
+        await SaveDraft("captain.pdf");
+        var before = File.ReadAllBytes(pdf);
+
+        var result = await service.ApplyAsync(new ImportApplyRequestDto { RelativePath = "captain.pdf" });
+
+        Assert.True(result.Success, result.Error);
+        Assert.False(result.MetadataWritten);
+        Assert.Contains(result.Warnings, w => w.Contains("cannot hold the details"));
+        Assert.Equal(before, File.ReadAllBytes(result.TargetPath!));
+        Assert.EndsWith(".pdf", result.TargetPath);
+    }
+}

@@ -2035,6 +2035,8 @@
         "empty": "Nothing is waiting in the Import folder.",
         "file-header": "File",
         "reads-as-header": "Kavita reads it as",
+        "details-header": "Details",
+        "from-draft": "Your edited details",
         "library-header": "In the library",
         "check-header": "To check",
         "pages": "{{count}} pages",
@@ -2048,7 +2050,11 @@
         "new-to-library": "New",
         "no-problems": "Nothing found",
         "edit": "Edit details",
-        "edited": "Edited"
+        "edited": "Edited",
+        "apply": "Apply",
+        "applied": "Filed as {{path}}",
+        "apply-failed": "Could not apply",
+        "confirm-apply": "Please check before filing this book. {{warnings}}. File it anyway?"
     },
     "import-edit-modal": {
         "title": "Edit details",
