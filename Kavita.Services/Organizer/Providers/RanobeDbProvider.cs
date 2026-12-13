@@ -1,0 +1,252 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using System.Text.Json;
+using System.Text.RegularExpressions;
+using System.Threading;
+using System.Threading.Tasks;
+using Kavita.API.Services.Organizer;
+using Kavita.Models.Organizer;
+
+namespace Kavita.Services.Organizer.Providers;
+
+/// <summary>
+/// Kavita-mod: RanobeDB (https://ranobedb.org), a free light novel database. Read-only API, no key; its owners ask
+/// for under 60 requests a minute and non-commercial use.
+/// </summary>
+/// <remarks>
+/// RanobeDB keeps a series, its books in order, and for each book its releases per language and format with
+/// ISBN, publisher and date. A search lists the books of the best-matching series (or the releases matching an
+/// ISBN); details read one book and choose the release in the preferred language, digital first.
+/// </remarks>
+public partial class RanobeDbProvider : IMetadataProvider
+{
+    private const string Api = "https://ranobedb.org/api/v0";
+    private const string Images = "https://images.ranobedb.org/";
+    private static readonly PoliteHttp Http = new(TimeSpan.FromMilliseconds(1100));
+
+    public MetadataProviderDto Info { get; } = new()
+    {
+        Id = "ranobedb", Name = "RanobeDB", SupportsIsbn = true,
+        Description = "Light novels: series, volumes, releases with ISBN and publisher",
+    };
+
+    [GeneratedRegex(@"\[([^\[\]]+)\]\([^)]+\)")]
+    private static partial Regex MarkdownLink();
+
+    public async Task<IList<MetadataCandidateDto>> SearchAsync(MetadataSearchDto search, CancellationToken ct = default)
+    {
+        if (!string.IsNullOrWhiteSpace(search.Isbn)) return await SearchByIsbnAsync(search.Isbn, ct);
+        if (string.IsNullOrWhiteSpace(search.Query)) return [];
+
+        using var found = await Http.GetJsonAsync($"{Api}/series?q={Uri.EscapeDataString(search.Query)}&limit=5", ct);
+        if (found == null) return [];
+
+        var results = new List<MetadataCandidateDto>();
+        var best = found.RootElement.Arr("series")
+            .OrderByDescending(s => s.Num("sim_score") ?? 0)
+            .Take(2)
+            .ToList();
+        foreach (var series in best)
+        {
+            using var detail = await Http.GetJsonAsync($"{Api}/series/{series.Int("id")}", ct);
+            if (detail == null) continue;
+
+            var s = detail.RootElement.Prop("series");
+            var seriesTitle = s.Str("title") ?? s.Str("romaji") ?? s.Str("title_orig") ?? "?";
+            var authors = string.Join(", ", s.Arr("staff").Where(x => x.Str("role_type") == "author").Select(StaffName).Distinct());
+            foreach (var book in s.Arr("books"))
+            {
+                results.Add(new MetadataCandidateDto
+                {
+                    Provider = Info.Id,
+                    ProviderId = book.Int("id")!.Value.ToString(CultureInfo.InvariantCulture),
+                    Title = book.Str("title") ?? book.Str("romaji") ?? book.Str("title_orig") ?? "?",
+                    Series = seriesTitle,
+                    Volume = SortOrder(book),
+                    Authors = authors,
+                    Year = YearFrom(ReleaseDateFor(book, search.Language) ?? book.Int("c_release_date")),
+                    CoverUrl = Cover(book.Prop("image")),
+                    Note = book.Str("book_type") == "main" ? null : book.Str("book_type"),
+                });
+            }
+        }
+
+        return results;
+    }
+
+    private async Task<IList<MetadataCandidateDto>> SearchByIsbnAsync(string isbn, CancellationToken ct)
+    {
+        var digits = new string(isbn.Where(char.IsLetterOrDigit).ToArray());
+        using var found = await Http.GetJsonAsync($"{Api}/releases?q={Uri.EscapeDataString(digits)}&limit=10", ct);
+        if (found == null) return [];
+
+        var results = new List<MetadataCandidateDto>();
+        foreach (var release in found.RootElement.Arr("releases").Where(r => r.Str("isbn13") == digits || digits.Length == 10))
+        {
+            using var detail = await Http.GetJsonAsync($"{Api}/release/{release.Int("id")}", ct);
+            var book = detail?.RootElement.Prop("release").Arr("books").FirstOrDefault() ?? default;
+            if (book.ValueKind != JsonValueKind.Object) continue;
+
+            results.Add(new MetadataCandidateDto
+            {
+                Provider = Info.Id,
+                ProviderId = book.Int("id")!.Value.ToString(CultureInfo.InvariantCulture),
+                ReleaseId = release.Int("id")!.Value.ToString(CultureInfo.InvariantCulture),
+                Title = release.Str("title") ?? book.Str("title") ?? "?",
+                Year = YearFrom(release.Int("release_date")),
+                CoverUrl = Cover(release.Prop("image")) ?? Cover(book.Prop("image")),
+                Note = $"{release.Str("lang")} {release.Str("format")} release, ISBN {release.Str("isbn13")}",
+            });
+        }
+
+        return results;
+    }
+
+    public async Task<MetadataMatchDto?> GetDetailsAsync(MetadataDetailsRequestDto request, CancellationToken ct = default)
+    {
+        using var doc = await Http.GetJsonAsync($"{Api}/book/{Uri.EscapeDataString(request.ProviderId)}", ct);
+        if (doc == null) return null;
+
+        var book = doc.RootElement.Prop("book");
+        var lang = request.Language;
+        var notes = new List<string>();
+
+        // The release that gives ISBN, publisher and date: the one asked for, else the preferred language, digital first
+        var releases = book.Arr("releases").ToList();
+        var release = releases.FirstOrDefault(r => r.Int("id")?.ToString(CultureInfo.InvariantCulture) == request.ReleaseId);
+        if (release.ValueKind != JsonValueKind.Object)
+        {
+            release = releases
+                .Where(r => r.Str("lang") == lang)
+                .OrderBy(r => r.Str("format") == "digital" ? 0 : 1)
+                .ThenBy(r => r.Str("isbn13") == null ? 1 : 0)
+                .FirstOrDefault();
+        }
+
+        var hasRelease = release.ValueKind == JsonValueKind.Object;
+        if (hasRelease)
+        {
+            notes.Add($"ISBN, publisher and date from the {release.Str("lang")} {release.Str("format")} release");
+        }
+        else
+        {
+            notes.Add($"No {lang} release is listed; details come from the book itself");
+        }
+
+        // Publisher: from the release's own publishers when the release detail has them, else the book's
+        var publisher = await ReleasePublisherAsync(release, ct)
+                        ?? book.Arr("publishers").Where(p => p.Str("lang") == lang && p.Str("publisher_type") == "publisher")
+                            .Select(p => p.Str("name")).FirstOrDefault();
+
+        var series = book.Prop("series");
+        string? startYear = null;
+        string? volume = null;
+        var seriesId = series.Int("id");
+        if (seriesId != null)
+        {
+            using var seriesDoc = await Http.GetJsonAsync($"{Api}/series/{seriesId}", ct);
+            var s = seriesDoc?.RootElement.Prop("series") ?? default;
+            startYear = YearFrom(s.Int("c_start_date"))?.ToString(CultureInfo.InvariantCulture);
+            var thisBook = s.Arr("books").FirstOrDefault(b => b.Int("id") == book.Int("id"));
+            volume = thisBook.ValueKind == JsonValueKind.Object ? SortOrder(thisBook) : null;
+        }
+
+        var original = book.Arr("editions").FirstOrDefault(e => e.Int("eid") == 0);
+        var translated = book.Arr("editions").FirstOrDefault(e => e.Str("lang") == lang);
+        var title = book.Arr("titles").Where(t => t.Str("lang") == lang).Select(t => t.Str("title")).FirstOrDefault()
+                    ?? (book.Str("lang") == lang ? book.Str("title") : null)
+                    ?? (hasRelease ? release.Str("title") : null)
+                    ?? book.Str("romaji") ?? book.Str("title");
+
+        var bookId = book.Int("id")!.Value.ToString(CultureInfo.InvariantCulture);
+
+        return new MetadataMatchDto
+        {
+            Provider = Info.Id,
+            ProviderId = bookId,
+            ProviderUrl = $"https://ranobedb.org/book/{bookId}",
+            CoverUrl = Cover(book.Prop("image")),
+            StartYear = startYear,
+            Notes = notes,
+            Metadata = new BookMetadata
+            {
+                Title = title,
+                Series = series.Str("title") ?? series.Str("romaji") ?? series.Str("title_orig"),
+                Volume = volume,
+                Writers = Staff(original, "author"),
+                Translators = Staff(translated, "translator"),
+                Publisher = publisher,
+                Language = hasRelease ? lang : book.Str("lang"),
+                ReleaseDate = DateFrom(hasRelease ? release.Int("release_date") : book.Int("c_release_date")),
+                Summary = Clean(book.Str("description")),
+                Isbn = hasRelease ? release.Str("isbn13") : null,
+                Genres = series.Arr("tags").Where(t => t.Str("ttype") == "genre").Select(t => t.Str("name")!).ToList(),
+            },
+        };
+    }
+
+    private static async Task<string?> ReleasePublisherAsync(JsonElement release, CancellationToken ct)
+    {
+        if (release.ValueKind != JsonValueKind.Object) return null;
+
+        using var doc = await Http.GetJsonAsync($"{Api}/release/{release.Int("id")}", ct);
+        var publishers = doc?.RootElement.Prop("release").Arr("publishers").ToList() ?? [];
+
+        return publishers.Where(p => p.Str("publisher_type") == "publisher").Select(p => p.Str("name")).FirstOrDefault()
+               ?? publishers.Select(p => p.Str("name")).FirstOrDefault();
+    }
+
+    private static List<string>? Staff(JsonElement edition, string role)
+    {
+        if (edition.ValueKind != JsonValueKind.Object) return null;
+
+        var names = edition.Arr("staff").Where(s => s.Str("role_type") == role).Select(StaffName).Distinct().ToList();
+
+        return names.Count == 0 ? null : names;
+    }
+
+    private static string StaffName(JsonElement staff) => staff.Str("romaji") ?? staff.Str("name") ?? "?";
+
+    private static string? SortOrder(JsonElement book)
+    {
+        var order = book.Num("sort_order");
+
+        return order?.ToString(CultureInfo.InvariantCulture);
+    }
+
+    private static int? ReleaseDateFor(JsonElement book, string lang)
+    {
+        var dates = book.Prop("c_release_dates");
+
+        return dates.ValueKind == JsonValueKind.Object ? dates.Int(lang) : null;
+    }
+
+    private static string? Cover(JsonElement image)
+    {
+        var file = image.Str("filename");
+
+        return file == null ? null : Images + file;
+    }
+
+    /// <summary>
+    /// RanobeDB dates are numbers like 20170131; 99 marks an unknown month or day
+    /// </summary>
+    private static int? YearFrom(int? date) => date is >= 10000000 and < 99990000 ? date / 10000 : null;
+
+    private static string? DateFrom(int? date)
+    {
+        if (date is not (>= 10000000 and < 99990000)) return null;
+
+        var year = date.Value / 10000;
+        var month = date.Value / 100 % 100;
+        var day = date.Value % 100;
+        if (month is < 1 or > 12) return year.ToString(CultureInfo.InvariantCulture);
+        if (day is < 1 or > 31) return $"{year:D4}-{month:D2}";
+
+        return $"{year:D4}-{month:D2}-{day:D2}";
+    }
+
+    private static string? Clean(string? text) => text == null ? null : MarkdownLink().Replace(text, "$1").Trim();
+}

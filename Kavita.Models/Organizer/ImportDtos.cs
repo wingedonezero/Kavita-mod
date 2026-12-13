@@ -105,6 +105,8 @@ public sealed record ImportDraftDto
     public string? StartYear { get; init; }
     /// <summary>Edition label, only for editions other than the original</summary>
     public string? Edition { get; init; }
+    /// <summary>Provider ids of the match chosen, by provider (e.g. "ranobedb" → "12350")</summary>
+    public Dictionary<string, string> ProviderIds { get; init; } = [];
     /// <summary>True when this draft has been saved; false when it is only what the file itself says</summary>
     public bool Saved { get; init; }
 }
@@ -121,6 +123,8 @@ public sealed record ImportNamePreviewDto
     public string? TargetPath { get; init; }
     /// <summary>True when something already exists at that path</summary>
     public bool TargetExists { get; init; }
+    /// <summary>True when the series is already in the library and the book goes into its existing folder</summary>
+    public bool ExistingSeriesFolder { get; init; }
     /// <summary>Why no name could be made, e.g. a missing series or volume number</summary>
     public string? Error { get; init; }
 }

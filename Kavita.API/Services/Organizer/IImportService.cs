@@ -37,4 +37,12 @@ public interface IImportService
     /// Where the book would go with this draft, using the chosen library's folder and naming patterns
     /// </summary>
     Task<ImportNamePreviewDto> PreviewNameAsync(ImportDraftDto draft, CancellationToken ct = default);
+
+    /// <summary>
+    /// The folder and file name for a book in a library. When the series is already in that library, the book goes
+    /// into the series' existing folder, so a series is never split across two folders.
+    /// </summary>
+    Task<(string LibraryFolder, Kavita.Models.Organizer.BookName Name, bool ExistingSeriesFolder)> BuildTargetAsync(
+        ImportDraftDto draft, Kavita.Models.Entities.Library library, BookKind kind, string crc32, string extension,
+        CancellationToken ct = default);
 }

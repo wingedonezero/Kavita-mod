@@ -192,39 +192,64 @@ public class ImportService(
         var libraryFolder = library?.Folders.Select(f => f.Path).FirstOrDefault();
         if (library == null || libraryFolder == null) return new ImportNamePreviewDto { Error = "The library has no folder" };
 
-        var m = draft.Metadata;
-        var input = new NamingInput
-        {
-            Kind = draft.Kind ?? DefaultKind(library.Type, m),
-            Series = m.Series,
-            Title = m.Title,
-            Volume = m.Volume,
-            Number = m.Number,
-            Year = string.IsNullOrWhiteSpace(m.ReleaseDate) ? null : m.ReleaseDate.Trim()[..Math.Min(4, m.ReleaseDate.Trim().Length)],
-            StartYear = draft.StartYear,
-            Publisher = m.Publisher,
-            Language = m.Language,
-            Edition = draft.Edition,
-            // The real CRC32 is only known once the metadata is written; show where it goes
-            Crc32 = "CRC32",
-            Extension = Path.GetExtension(path),
-        };
-
         try
         {
-            var name = bookNamer.Build(input);
-            var target = Path.Join(libraryFolder, name.Folder, name.FileName);
+            var kind = draft.Kind ?? DefaultKind(library.Type, draft.Metadata);
+            var (folder, name, existing) = await BuildTargetAsync(draft, library, kind, "CRC32", Path.GetExtension(path), ct);
+            var target = Path.Join(folder, name.Folder, name.FileName);
 
             return new ImportNamePreviewDto
             {
-                LibraryFolder = Parser.NormalizePath(libraryFolder), Folder = name.Folder, FileName = name.FileName,
+                LibraryFolder = Parser.NormalizePath(folder), Folder = name.Folder, FileName = name.FileName,
                 TargetPath = Parser.NormalizePath(target), TargetExists = File.Exists(target) || Directory.Exists(target),
+                ExistingSeriesFolder = existing,
             };
         }
         catch (ArgumentException ex)
         {
             return new ImportNamePreviewDto { LibraryFolder = Parser.NormalizePath(libraryFolder), Error = ex.Message };
         }
+    }
+
+    public async Task<(string LibraryFolder, BookName Name, bool ExistingSeriesFolder)> BuildTargetAsync(
+        ImportDraftDto draft, Library library, BookKind kind, string crc32, string extension, CancellationToken ct = default)
+    {
+        var libraryFolder = library.Folders.Select(f => f.Path).FirstOrDefault()
+                            ?? throw new ArgumentException("The library has no folder");
+        var m = draft.Metadata;
+        var date = m.ReleaseDate?.Trim();
+        var name = bookNamer.Build(new NamingInput
+        {
+            Kind = kind,
+            Series = m.Series,
+            Title = m.Title,
+            Volume = m.Volume,
+            Number = m.Number,
+            Year = string.IsNullOrEmpty(date) ? null : date[..Math.Min(4, date.Length)],
+            StartYear = draft.StartYear,
+            Publisher = m.Publisher,
+            Language = m.Language,
+            Edition = draft.Edition,
+            Crc32 = crc32,
+            Extension = extension,
+        });
+
+        // A series already in this library keeps its folder; only a new series gets a folder from the pattern
+        if (kind != BookKind.Single && string.IsNullOrWhiteSpace(draft.Edition) && !string.IsNullOrWhiteSpace(m.Series))
+        {
+            var existing = await unitOfWork.OrganizerRepository.GetSeriesFolderAsync(library.Id, m.Series.ToNormalized(), ct);
+            var root = Parser.NormalizePath(Path.GetFullPath(libraryFolder)).TrimEnd('/') + "/";
+            if (existing != null && Directory.Exists(existing))
+            {
+                var full = Parser.NormalizePath(Path.GetFullPath(existing)).TrimEnd('/');
+                if (full.StartsWith(root, StringComparison.Ordinal))
+                {
+                    return (libraryFolder, name with { Folder = full[root.Length..] }, true);
+                }
+            }
+        }
+
+        return (libraryFolder, name, false);
     }
 
     /// <summary>

@@ -116,6 +116,83 @@
       }
     </ng-template>
 
+    <!-- Search providers, compare, and choose what to use -->
+    <ng-template [appEditTab]="Tabs.Match">
+      <div class="row g-2 mb-2">
+        <div class="col-md-3">
+          <label class="form-label small" for="provider">{{t('provider-label')}}</label>
+          <select class="form-select" id="provider" [formControl]="providerControl">
+            @for (p of providers(); track p.id) {
+              <option [value]="p.id" [title]="p.description">{{p.name}}</option>
+            }
+          </select>
+        </div>
+        <div class="col-md-5">
+          <label class="form-label small" for="query">{{t('query-label')}}</label>
+          <div class="input-group">
+            <input class="form-control" id="query" type="text" [formControl]="queryControl" (keydown.enter)="$event.preventDefault(); search(false)">
+            <button class="btn btn-primary" type="button" (click)="search(false)" [disabled]="searching()">{{t('search')}}</button>
+          </div>
+        </div>
+        <div class="col-md-4">
+          <label class="form-label small" for="isbn-search">{{t('isbn-label')}}</label>
+          <div class="input-group">
+            <input class="form-control" id="isbn-search" type="text" [formControl]="isbnControl" (keydown.enter)="$event.preventDefault(); search(true)">
+            <button class="btn btn-secondary" type="button" (click)="search(true)" [disabled]="searching()">{{t('search-isbn')}}</button>
+          </div>
+        </div>
+      </div>
+
+      @if (searching()) {
+        <div class="text-muted small"><span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>{{t('searching')}}</div>
+      }
+      @if (searchError(); as e) {
+        <div class="alert alert-warning">{{e}}</div>
+      }
+
+      @if (match(); as m) {
+        <div class="d-flex align-items-start gap-3 mb-2">
+          @if (m.coverUrl) {<img [src]="m.coverUrl" alt="" width="70" class="rounded" loading="lazy">}
+          <div class="flex-fill">
+            <div><strong>{{m.metadata.title}}</strong></div>
+            @if (m.providerUrl) {<a class="small" [href]="m.providerUrl" target="_blank" rel="noopener noreferrer">{{m.providerUrl}}</a>}
+            @for (note of m.notes; track note) {<div class="small text-muted">{{note}}</div>}
+          </div>
+          <button class="btn btn-sm btn-secondary" type="button" (click)="match.set(null)">{{t('back-to-results')}}</button>
+        </div>
+        <table class="table table-sm align-middle">
+          <thead><tr><th>{{t('use-header')}}</th><th>{{t('field-header')}}</th><th>{{t('now-header')}}</th><th>{{t('incoming-header')}}</th></tr></thead>
+          <tbody>
+            @for (row of compareRows(); track row.field) {
+              <tr [class.text-muted]="!row.use">
+                <td><input type="checkbox" class="form-check-input" [checked]="row.use" (change)="toggleRow(row)" [attr.aria-label]="t('field-' + row.field)"></td>
+                <td class="text-nowrap">{{t('field-' + row.field)}}</td>
+                <td class="small text-break">{{row.field === 'summary' ? (row.current | slice:0:140) : row.current}}</td>
+                <td class="small text-break">{{row.field === 'summary' ? (row.incoming | slice:0:140) : row.incoming}}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+        <button class="btn btn-primary" type="button" (click)="useSelected()">{{t('use-selected')}}</button>
+      } @else if (candidates(); as list) {
+        @if (list.length === 0) {
+          <p class="text-muted">{{t('no-results')}}</p>
+        }
+        <div class="list-group">
+          @for (c of list; track c.providerId + (c.releaseId ?? '')) {
+            <button type="button" class="list-group-item list-group-item-action d-flex gap-2 align-items-start" (click)="pick(c)">
+              @if (c.coverUrl) {<img [src]="c.coverUrl" alt="" width="40" class="rounded" loading="lazy">}
+              <div>
+                <div><strong>{{c.title}}</strong>@if (c.volume) {<span class="badge bg-secondary ms-1">{{c.volume}}</span>}</div>
+                <div class="small text-muted">{{[c.series, c.authors, c.year].filter(x => !!x).join(' · ')}}</div>
+                @if (c.note) {<div class="small text-muted">{{c.note}}</div>}
+              </div>
+            </button>
+          }
+        </div>
+      }
+    </ng-template>
+
     <!-- Filing: library, kind, and the name it would get -->
     <ng-template [appEditTab]="Tabs.Folder">
       <div class="row">
@@ -171,6 +248,9 @@
             <div><i class="fa-solid fa-folder me-1" aria-hidden="true"></i>{{p.folder}}/</div>
             <div class="ms-4 text-break"><i class="fa-solid fa-file me-1" aria-hidden="true"></i>{{p.fileName}}</div>
           </div></div>
+          @if (p.existingSeriesFolder) {
+            <div class="small text-success mt-1"><i class="fa-solid fa-folder-plus me-1" aria-hidden="true"></i>{{t('existing-series-folder')}}</div>
+          }
           <div class="small text-muted mt-1">{{t('crc-help')}}</div>
           @if (p.targetExists) {
             <div class="alert alert-danger mt-2">{{t('target-exists')}}</div>

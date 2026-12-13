@@ -79,6 +79,7 @@ export interface ImportDraft {
   kind: BookKind | null;
   startYear: string | null;
   edition: string | null;
+  providerIds: Record<string, string>;
   saved: boolean;
 }
 
@@ -88,6 +89,7 @@ export interface ImportNamePreview {
   fileName: string | null;
   targetPath: string | null;
   targetExists: boolean;
+  existingSeriesFolder: boolean;
   error: string | null;
 }
 
@@ -100,4 +102,34 @@ export interface ImportApplyResult {
   fileCrc32: string | null;
   metadataWritten: boolean;
   packagingFixed: boolean;
+}
+
+export interface MetadataProvider {
+  id: string;
+  name: string;
+  description: string;
+  supportsIsbn: boolean;
+}
+
+export interface MetadataCandidate {
+  provider: string;
+  providerId: string;
+  title: string;
+  series: string | null;
+  volume: string | null;
+  authors: string | null;
+  year: number | null;
+  coverUrl: string | null;
+  note: string | null;
+  releaseId: string | null;
+}
+
+export interface MetadataMatch {
+  provider: string;
+  providerId: string;
+  providerUrl: string | null;
+  coverUrl: string | null;
+  metadata: BookMetadata;
+  startYear: string | null;
+  notes: string[];
 }

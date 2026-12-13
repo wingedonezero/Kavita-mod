@@ -1,7 +1,9 @@
 import {HttpClient} from '@angular/common/http';
 import {inject, Injectable} from '@angular/core';
 import {environment} from '../../environments/environment';
-import {ImportApplyResult, ImportDraft, ImportListing, ImportNamePreview, OrganizerSettings} from '../_models/organizer/import';
+import {
+  ImportApplyResult, ImportDraft, ImportListing, ImportNamePreview, MetadataCandidate, MetadataMatch, MetadataProvider, OrganizerSettings
+} from '../_models/organizer/import';
 
 /**
  * Kavita-mod: library organizer (admin only)
@@ -39,5 +41,18 @@ export class OrganizerService {
 
   apply(relativePath: string, confirmed = false) {
     return this.http.post<ImportApplyResult>(this.baseUrl + 'organizer/import/apply', {relativePath, confirmed});
+  }
+
+  getProviders() {
+    return this.http.get<MetadataProvider[]>(this.baseUrl + 'organizer/providers');
+  }
+
+  search(provider: string, query: string | null, isbn: string | null, language = 'en') {
+    return this.http.post<MetadataCandidate[]>(this.baseUrl + 'organizer/search', {provider, query, isbn, language});
+  }
+
+  matchDetails(candidate: MetadataCandidate, language = 'en') {
+    return this.http.post<MetadataMatch>(this.baseUrl + 'organizer/match-details',
+      {provider: candidate.provider, providerId: candidate.providerId, releaseId: candidate.releaseId, language});
   }
 }
