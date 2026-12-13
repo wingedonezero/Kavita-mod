@@ -7,11 +7,3 @@
     </ng-template>
   </app-carousel-reel>
 </div>
-
-<div class="mb-3" *transloco="let t;prefix:'reviews'">
-  <app-carousel-reel [items]="plusReviews()" [alwaysShow]="false" [title]="t('user-reviews-plus')">
-    <ng-template #carouselItem let-item let-position="idx">
-      <app-review-card [review]="item" />
-    </ng-template>
-  </app-carousel-reel>
-</div>

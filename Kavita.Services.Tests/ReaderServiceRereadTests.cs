@@ -49,7 +49,6 @@ public class ReaderServiceRereadTests
             Substitute.For<IEventHub>(),
             Substitute.For<IImageService>(),
             new DirectoryService(Substitute.For<ILogger<DirectoryService>>(), new MockFileSystem()),
-            Substitute.For<IScrobblingService>(),
             Substitute.For<IReadingSessionService>(),
             Substitute.For<IClientInfoAccessor>(),
             Substitute.For<IEntityNamingService>(),

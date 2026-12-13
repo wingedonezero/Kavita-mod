@@ -441,15 +441,8 @@ public class ChapterController(
             ret.HasBeenRated = ownRating.HasBeenRated;
         }
 
-        var externalReviews = await unitOfWork.ChapterRepository.GetExternalChapterReviewDtos(chapterId);
-        if (externalReviews.Count > 0)
-        {
-            userReviews.AddRange(ReviewHelper.SelectSpectrumOfReviews(externalReviews));
-        }
-
+        // Kavita-mod: Kavita+ is not used; external reviews and ratings left in the database are not shown.
         ret.Reviews = userReviews;
-
-        ret.Ratings = await unitOfWork.ChapterRepository.GetExternalChapterRatingDtos(chapterId);
 
         return Ok(ret);
     }

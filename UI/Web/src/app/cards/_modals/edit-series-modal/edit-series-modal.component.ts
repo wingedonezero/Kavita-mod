@@ -51,7 +51,6 @@ import {Volume} from "../../../_models/volume";
 import {ConfirmService} from "../../../shared/confirm.service";
 import {EditModalShellComponent} from "../../../shared/edit-modal-shell/edit-modal-shell.component";
 import {EditTabDirective} from "../../../shared/_directive/edit-tab.directive";
-import {MetadataProviderTitlePipe} from "../../../_pipes/metadata-provider-title.pipe";
 import {SeriesService} from "../../../_services/series.service";
 import {ImageService} from "../../../_services/image.service";
 import {LibraryService} from "../../../_services/library.service";
@@ -67,7 +66,7 @@ import {Chapter, LooseLeafOrDefaultNumber, SpecialVolumeNumber} from "../../../_
 import {Language} from "../../../_models/metadata/language";
 import {Series} from "../../../_models/series";
 import {Tag} from "../../../_models/tag";
-import {AllMetadataProviders, MetadataProvider} from "../../../_models/kavitaplus/metadata-provider.enum";
+import {MetadataProvider} from "../../../_models/kavitaplus/metadata-provider.enum";
 import {TimeDifferencePipe} from "../../../_pipes/time-difference.pipe";
 import {TypeaheadSettingsFactoryService} from "../../../typeahead-settings-factory.service";
 import {FormFieldDirective} from "../../../_directives/form-field.directive";
@@ -98,7 +97,6 @@ import {FormFieldDirective} from "../../../_directives/form-field.directive";
     EditExternalMetadataFormComponent,
     EditModalShellComponent,
     EditTabDirective,
-    MetadataProviderTitlePipe,
     TitleCasePipe,
     TimeDifferencePipe,
     FormFieldDirective
@@ -147,7 +145,6 @@ export class EditSeriesModalComponent implements OnInit {
   libraryName: string | undefined = undefined;
   size: number = 0;
   libraryType = signal<LibraryType>(LibraryType.Manga);
-  protected readonly allMetadataProviders = AllMetadataProviders;
 
 
   // Typeaheads

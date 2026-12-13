@@ -21,7 +21,7 @@ public class RatingServiceTests(ITestOutputHelper outputHelper): AbstractDbTest(
     public async Task UpdateRating_ShouldSetRating()
     {
         var (unitOfWork, context, _) = await CreateDatabase();
-        var ratingService = new RatingService(unitOfWork, Substitute.For<IScrobblingService>(), Substitute.For<ILogger<RatingService>>());
+        var ratingService = new RatingService(unitOfWork, Substitute.For<ILogger<RatingService>>());
 
         context.Library.Add(new LibraryBuilder("Test LIb")
             .WithAppUser(new AppUserBuilder("majora2007", string.Empty).Build())
@@ -58,7 +58,7 @@ public class RatingServiceTests(ITestOutputHelper outputHelper): AbstractDbTest(
     public async Task UpdateRating_ShouldUpdateExistingRating()
     {
         var (unitOfWork, context, _) = await CreateDatabase();
-        var ratingService = new RatingService(unitOfWork, Substitute.For<IScrobblingService>(), Substitute.For<ILogger<RatingService>>());
+        var ratingService = new RatingService(unitOfWork, Substitute.For<ILogger<RatingService>>());
 
         context.Library.Add(new LibraryBuilder("Test LIb")
             .WithAppUser(new AppUserBuilder("majora2007", string.Empty).Build())
@@ -110,7 +110,7 @@ public class RatingServiceTests(ITestOutputHelper outputHelper): AbstractDbTest(
     public async Task UpdateRating_ShouldClampRatingAt5()
     {
         var (unitOfWork, context, _) = await CreateDatabase();
-        var ratingService = new RatingService(unitOfWork, Substitute.For<IScrobblingService>(), Substitute.For<ILogger<RatingService>>());
+        var ratingService = new RatingService(unitOfWork, Substitute.For<ILogger<RatingService>>());
 
         context.Library.Add(new LibraryBuilder("Test LIb")
             .WithAppUser(new AppUserBuilder("majora2007", string.Empty).Build())
@@ -146,7 +146,7 @@ public class RatingServiceTests(ITestOutputHelper outputHelper): AbstractDbTest(
     public async Task UpdateRating_ShouldReturnFalseWhenSeriesDoesntExist()
     {
         var (unitOfWork, context, _) = await CreateDatabase();
-        var ratingService = new RatingService(unitOfWork, Substitute.For<IScrobblingService>(), Substitute.For<ILogger<RatingService>>());
+        var ratingService = new RatingService(unitOfWork, Substitute.For<ILogger<RatingService>>());
 
         context.Library.Add(new LibraryBuilder("Test LIb", LibraryType.Book)
             .WithAppUser(new AppUserBuilder("majora2007", string.Empty).Build())

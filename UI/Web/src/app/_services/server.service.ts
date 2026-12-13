@@ -75,10 +75,6 @@ export class ServerService {
     return this.http.post(this.baseUrl + 'server/convert-media', {});
   }
 
-  bustCache() {
-    return this.http.post(this.baseUrl + 'server/bust-kavitaplus-cache', {});
-  }
-
   getMediaErrors() {
     return this.http.get<KavitaMediaError[]>(this.baseUrl + 'server/media-errors');
   }

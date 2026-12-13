@@ -59,10 +59,6 @@ export class CollectionTagService {
     return this.httpClient.post(this.baseUrl + 'collection/delete-multiple', {collectionIds: tags}, TextResonse);
   }
 
-  getMalStacks() {
-    return this.httpClient.get<Array<MalStack>>(this.baseUrl + 'collection/mal-stacks');
-  }
-
   actionListFilter(action: ActionItem<UserCollection>, user: User) {
     const canPromote = this.accountService.hasRole(user, Role.Admin) || this.accountService.hasRole(user, Role.Promote);
     const isPromotionAction = action.action == Action.Promote || action.action == Action.UnPromote;
@@ -71,7 +67,4 @@ export class CollectionTagService {
     return true;
   }
 
-  importStack(stack: MalStack) {
-    return this.httpClient.post(this.baseUrl + 'collection/import-stack', stack, TextResonse);
-  }
 }

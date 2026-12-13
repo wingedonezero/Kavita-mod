@@ -30,7 +30,7 @@ using Microsoft.Extensions.Logging;
 namespace Kavita.Services.Reading;
 
 public class ReaderService(IUnitOfWork unitOfWork, ILogger<ReaderService> logger, IEventHub eventHub, IImageService imageService,
-    IDirectoryService directoryService, IScrobblingService scrobblingService, IReadingSessionService readingSessionService,
+    IDirectoryService directoryService, IReadingSessionService readingSessionService,
     IClientInfoAccessor clientInfoAccessor, IEntityNamingService namingService,
     ILocalizationService localizationService, IBookService bookService)
     : IReaderService
@@ -271,13 +271,6 @@ public class ReaderService(IUnitOfWork unitOfWork, ILogger<ReaderService> logger
                     MessageFactory.UserProgressUpdateEvent(userId, progressDto.SeriesId,
                         progressDto.VolumeId, progressDto.ChapterId, progressDto.PageNum));
 
-                // Chapter-based tracking want per chapter updates, if the page has changed; Create one
-                if (oldProgress != progressDto.PageNum || progressDto.PageNum >= totalPages)
-                {
-                    // Inform Scrobble service that a chapter is read
-                    BackgroundJob.Enqueue(() => scrobblingService.ScrobbleReadingUpdate(userId,
-                        progressDto.SeriesId, progressDto.ChapterId,  CancellationToken.None));
-                }
 
                 BackgroundJob.Enqueue(() =>
                     unitOfWork.SeriesRepository.ClearOnDeckRemovalAsync(progressDto.SeriesId, userId));

@@ -32,10 +32,6 @@ export class MemberService {
     return this.httpClient.get<boolean>(this.baseUrl + `users/has-profile-shared?userId=${userId}`, TextResonse).pipe(map(d => (d + '') == 'true'));
   }
 
-  getUserTokenInfo() {
-    return this.httpClient.get<UserTokenInfo[]>(this.baseUrl + 'users/tokens');
-  }
-
   adminExists() {
     return this.httpClient.get<boolean>(this.baseUrl + 'admin/exists');
   }

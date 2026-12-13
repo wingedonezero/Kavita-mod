@@ -28,12 +28,10 @@ import {Genre} from "../../_models/metadata/genre";
 import {DashboardStream} from "../../_models/dashboard/dashboard-stream";
 import {StreamType} from "../../_models/dashboard/stream-type.enum";
 import {LoadingComponent} from "../../shared/loading/loading.component";
-import {ScrobblingService} from "../../_services/scrobbling.service";
 import {ToastrService} from '@openng/ngx-toastr';
 import {SettingsTabId} from "../../sidenav/preference-nav/preference-nav.component";
 import {ReaderService} from "../../_services/reader.service";
 import {QueryContext} from "../../_models/metadata/v2/query-context";
-import {LicenseService} from "../../_services/license.service";
 import {EntityCardComponent} from "../../cards/entity-card/entity-card.component";
 import {CardConfigFactory} from "../../_services/card-config-factory.service";
 import {CardEntity, CardEntityFactory} from "../../_models/card/card-entity";
@@ -42,7 +40,6 @@ import {FilterEntityType} from "../../_models/metadata/v2/filter-entity-type";
 import {ReadingListService} from "../../_services/reading-list.service";
 import {PersonService} from "../../_services/person.service";
 import {AnnotationService} from "../../_services/annotation.service";
-import {ScrobbleProviderNamePipe} from "../../_pipes/scrobble-provider-name.pipe";
 import {FilterUtilitiesService} from "../../shared/_services/filter-utilities.service";
 import {AccountService} from "../../_services/account.service";
 import {LibraryService} from "../../_services/library.service";
@@ -86,13 +83,10 @@ export class DashboardComponent {
   private readonly messageHub = inject(MessageHubService);
   private readonly cdRef = inject(ChangeDetectorRef);
   private readonly dashboardService = inject(DashboardService);
-  private readonly scrobblingService = inject(ScrobblingService);
   private readonly toastr = inject(ToastrService);
   private readonly readerService = inject(ReaderService);
-  private readonly licenseService = inject(LicenseService);
   private readonly cardConfigFactory = inject(CardConfigFactory);
 
-  private readonly scrobbleProviderNamePipe = new ScrobbleProviderNamePipe();
 
   libraries$: Observable<Library[]> = this.libraryService.getLibraries().pipe(take(1), takeUntilDestroyed(this.destroyRef))
   isLoadingDashboard = signal<boolean>(true);
@@ -149,17 +143,6 @@ export class DashboardComponent {
         this.refreshStreams$.next();
       }
     });
-
-    if (this.licenseService.hasActiveLicense()) {
-      this.scrobblingService.checkExpiredTokens()
-        .pipe(
-          takeUntilDestroyed(this.destroyRef),
-          filter(providers => providers.length > 0),
-          map(providers => providers.map(this.scrobbleProviderNamePipe.transform).join(', ')),
-          switchMap(providerNames => this.toastr.error(providerNames, translate('toasts.tokens-expired')).onTap),
-          tap(() => this.router.navigateByUrl('/settings#' + SettingsTabId.Connections).catch(console.error))
-        ).subscribe();
-    }
   }
 
   smartFilterNextPage(stream: DashboardStream) {

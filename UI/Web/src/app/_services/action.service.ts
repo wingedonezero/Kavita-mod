@@ -28,7 +28,6 @@ import {CollectionTagService} from "./collection-tag.service";
 import {ReadingListService} from "./reading-list.service";
 import {ChapterService} from "./chapter.service";
 import {VolumeService} from "./volume.service";
-import {MatchSeriesModalComponent} from "../_single-module/match-series-modal/match-series-modal.component";
 import {
   BulkSetReadingProfileModalComponent
 } from "../cards/_modals/bulk-set-reading-profile-modal/bulk-set-reading-profile-modal.component";
@@ -226,15 +225,6 @@ export class ActionService {
         const modalRef = this.modalService.open(EditSeriesModalComponent, editModal());
         modalRef.componentInstance.series = series;
         return this.handleEditModal(modalRef, action, series);
-      }
-
-      case Action.Match: {
-        const ref = this.modalService.open(MatchSeriesModalComponent, editModal());
-        ref.setInput('series', series);
-        return from(ref.closed).pipe(
-          filter((saved: boolean) => saved),
-          map(() => this.fromAction(action, series, 'reload'))
-        );
       }
 
       case Action.AddToReadingList: {
@@ -1514,16 +1504,6 @@ export class ActionService {
       this.toastr.success(translate('toasts.file-send-to', {name: device.name}));
       callback?.()
     });
-  }
-
-  matchSeries(series: Series, callback?: BooleanActionCallback) {
-   const ref = this.modalService.open(MatchSeriesModalComponent);
-     ref.setInput('series', series);
-     ref.closed.subscribe(saved => {
-       if (callback) {
-         callback(saved);
-       }
-     });
   }
 
   /**

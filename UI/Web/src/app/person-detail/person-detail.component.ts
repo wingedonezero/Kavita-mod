@@ -25,7 +25,6 @@ import {ActionFactoryService} from "../_services/action-factory.service";
 import {translate, TranslocoDirective} from "@jsverse/transloco";
 import {ChapterCardComponent} from "../cards/chapter-card/chapter-card.component";
 import {ThemeService} from "../_services/theme.service";
-import {LicenseService} from "../_services/license.service";
 import {SafeUrlPipe} from "../_pipes/safe-url.pipe";
 import {EVENTS, MessageHubService} from "../_services/message-hub.service";
 import {BadgeExpanderComponent} from "../shared/badge-expander/badge-expander.component";
@@ -71,7 +70,6 @@ export class PersonDetailComponent {
   private readonly actionService = inject(ActionFactoryService);
   protected readonly imageService = inject(ImageService);
   protected readonly accountService = inject(AccountService);
-  protected readonly licenseService = inject(LicenseService);
   private readonly themeService = inject(ThemeService);
   private readonly messageHubService = inject(MessageHubService)
   private readonly metadataService = inject(MetadataService)

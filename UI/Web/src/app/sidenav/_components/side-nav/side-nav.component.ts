@@ -1,6 +1,5 @@
 import {ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, effect, inject} from '@angular/core';
 import {NavigationEnd, Router} from '@angular/router';
-import {NgbTooltip} from '@ng-bootstrap/ng-bootstrap';
 import {distinctUntilChanged, filter, map, tap} from 'rxjs/operators';
 import {UtilityService} from '../../../shared/_services/utility.service';
 import {Library, LibraryType} from '../../../_models/library/library';
@@ -19,7 +18,6 @@ import {SideNavStream} from "../../../_models/sidenav/sidenav-stream";
 import {SideNavStreamType} from "../../../_models/sidenav/sidenav-stream-type.enum";
 import {WikiLink} from "../../../_models/wiki";
 import {SettingsTabId} from "../../preference-nav/preference-nav.component";
-import {LicenseService} from "../../../_services/license.service";
 import {CdkDrag, CdkDragDrop, CdkDropList} from "@angular/cdk/drag-drop";
 import {ToastrService} from '@openng/ngx-toastr';
 import {KeyBindService} from "../../../_services/key-bind.service";
@@ -34,7 +32,7 @@ import {ImageService} from "../../../_services/image.service";
 
 @Component({
   selector: 'app-side-nav',
-  imports: [SideNavItemComponent, CardActionablesComponent, FilterPipe, FormsModule, TranslocoDirective, NgbTooltip,
+  imports: [SideNavItemComponent, CardActionablesComponent, FilterPipe, FormsModule, TranslocoDirective,
     AsyncPipe, CdkDropList, CdkDrag],
   templateUrl: './side-nav.component.html',
   styleUrls: ['./side-nav.component.scss'],
@@ -48,7 +46,6 @@ export class SideNavComponent {
   private readonly cdRef = inject(ChangeDetectorRef);
   private readonly imageService = inject(ImageService);
   protected readonly accountService = inject(AccountService);
-  protected readonly licenseService = inject(LicenseService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly actionFactoryService = inject(ActionFactoryService);
   private readonly toastr = inject(ToastrService);
@@ -70,7 +67,6 @@ export class SideNavComponent {
   totalSize = 0;
   isReadOnly = this.accountService.hasReadOnlyRole;
 
-  readonly hasValidLicense$ = toObservable(this.licenseService.hasActiveLicense);
 
   private showAllSubject = new BehaviorSubject<boolean>(false);
   showAll$ = this.showAllSubject.asObservable();
@@ -151,12 +147,6 @@ export class SideNavComponent {
       {condition$: this.navService.sideNavVisibility$},
     );
 
-    this.keyBindService.registerListener(
-      this.destroyRef,
-      (e) => this.router.navigate(['/settings'], { fragment: SettingsTabId.MyActivity}),
-      [KeyBindTarget.NavigateToScrobbling],
-      {condition$: this.hasValidLicense$},
-    );
 
     effect(() => {
       const user = this.accountService.currentUser();

@@ -76,15 +76,6 @@
         </li>
       }
 
-      @if (config().kavitaplusFunc) {
-        <li [ngbNavItem]="Tabs.KavitaPlus">
-          <a ngbNavLink>{{ Tabs.KavitaPlus | tabTitle }}</a>
-          <ng-template ngbNavContent>
-            <ng-container *ngTemplateOutlet="imageChooserTab; context: { images: kavitaplusImages(), tabId: Tabs.KavitaPlus, loading: !kavitaplusImagesLoaded() }" />
-          </ng-template>
-        </li>
-      }
-
     </ul>
     <div [ngbNavOutlet]="nav"></div>
   </div>

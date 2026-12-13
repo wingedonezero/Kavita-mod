@@ -246,20 +246,6 @@ public class ServerController(
 
 
     /// <summary>
-    /// Bust Kavita+ Cache
-    /// </summary>
-    /// <returns></returns>
-    [Authorize(PolicyGroups.AdminPolicy)]
-    [HttpPost("bust-kavitaplus-cache")]
-    public async Task<ActionResult> BustReviewAndRecCache()
-    {
-        logger.LogInformation("Busting Kavita+ Cache");
-        var provider = cachingProviderFactory.GetCachingProvider(EasyCacheProfiles.KavitaPlusExternalSeries);
-        await provider.FlushAsync();
-        return Ok();
-    }
-
-    /// <summary>
     /// Runs the Sync Themes task
     /// </summary>
     /// <returns></returns>

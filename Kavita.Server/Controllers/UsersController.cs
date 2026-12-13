@@ -197,16 +197,4 @@ public class UsersController(
         return Ok((await unitOfWork.UserRepository.GetAllUsersAsync()).Select(u => u.UserName));
     }
 
-    /// <summary>
-    /// Returns all users with tokens registered and their token information. Does not send the tokens.
-    /// </summary>
-    /// <remarks>Kavita+ only</remarks>
-    /// <returns></returns>
-    [KPlus]
-    [HttpGet("tokens")]
-    [Authorize(Policy = PolicyGroups.AdminPolicy)]
-    public async Task<ActionResult<IEnumerable<UserTokenInfoDto>>> GetUserTokens()
-    {
-        return Ok(await scrobblingService.GetUserTokenInfo());
-    }
 }

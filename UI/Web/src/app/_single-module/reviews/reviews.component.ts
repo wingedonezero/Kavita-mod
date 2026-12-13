@@ -32,7 +32,6 @@ export class ReviewsComponent {
   private readonly modalService = inject(ModalService);
 
   userReviews = model.required<UserReview[]>();
-  plusReviews = input.required<UserReview[]>();
   series = input.required<Series>();
   volumeId = input<number | undefined>(undefined);
   chapter = input<Chapter | undefined>(undefined);

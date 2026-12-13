@@ -28,18 +28,12 @@ import {
   NgbNavItem,
   NgbNavLink,
   NgbNavOutlet,
-  NgbPopover,
   NgbTooltip
 } from '@ng-bootstrap/ng-bootstrap';
-import {DrawerService} from '../../../_services/drawer.service';
-import {KavitaplusDrawerComponent} from '../kavitaplus-drawer/kavitaplus-drawer.component';
-import {KavitaplusTooltipComponent} from '../kavitaplus-tooltip/kavitaplus-tooltip.component';
 import {ToastrService} from '@openng/ngx-toastr';
 import {catchError, debounceTime, EMPTY, of, ReplaySubject, tap} from 'rxjs';
 import {takeUntilDestroyed} from "@angular/core/rxjs-interop";
 import {UserReview} from "../../../_models/user-review";
-import {ExternalSeriesCardComponent} from '../../../cards/external-series-card/external-series-card.component';
-import {SeriesCardComponent} from '../../../cards/series-card/series-card.component';
 import {VirtualScrollerModule} from '@iharbeck/ngx-virtual-scroller';
 import {BulkOperationsComponent} from '../../../cards/bulk-operations/bulk-operations.component';
 import {translate, TranslocoDirective} from "@jsverse/transloco";
@@ -61,7 +55,6 @@ import {ReadMoreComponent} from "../../../shared/read-more/read-more.component";
 import {FilterComparison} from "../../../_models/metadata/v2/filter-comparison";
 import {FilterUtilitiesService} from "../../../shared/_services/filter-utilities.service";
 import {BadgeExpanderComponent} from "../../../shared/badge-expander/badge-expander.component";
-import {ScrobblingService} from "../../../_services/scrobbling.service";
 import {HourEstimateRange} from "../../../_models/series-detail/hour-estimate-range";
 import {PublicationStatusPipe} from "../../../_pipes/publication-status.pipe";
 import {MetadataDetailRowComponent} from "../metadata-detail-row/metadata-detail-row.component";
@@ -76,7 +69,6 @@ import {
 import {CollectionTagService} from "../../../_services/collection-tag.service";
 import {UserCollection} from "../../../_models/collection-tag";
 import {CoverImageComponent} from "../../../_single-module/cover-image/cover-image.component";
-import {LicenseService} from "../../../_services/license.service";
 import {PageBookmark} from "../../../_models/readers/page-bookmark";
 import {VolumeRemovedEvent} from "../../../_models/events/volume-removed-event";
 import {ReviewsComponent} from "../../../_single-module/reviews/reviews.component";
@@ -96,8 +88,6 @@ import {ModalResult} from "../../../_models/modal/modal-result";
 import {patchEntitySignal, patchSignalArray} from "../../../../libs/patch";
 import {ModalService} from "../../../_services/modal.service";
 import {getResolvedData, getWritableResolvedData} from "../../../../libs/route-util";
-import {ExternalSeries} from "../../../_models/series-detail/external-series";
-import {RecommendedSeries} from "../../../_models/series-detail/recommended-series";
 import {Tabs} from "../../../_models/tabs";
 import {TabTitlePipe} from "../../../_pipes/tab-title.pipe";
 import {EntityTitleService} from "../../../_services/entity-title.service";
@@ -148,7 +138,7 @@ const READING_HISTORY_PAGE_SIZE = 10;
   imports: [CardActionablesComponent, ReactiveFormsModule, NgStyle,
     NgbTooltip, NgbDropdown, NgbDropdownToggle, NgbDropdownMenu,
     NgbDropdownItem, BulkOperationsComponent,
-    NgbNav, NgbNavItem, NgbNavLink, NgbNavContent, VirtualScrollerModule, SeriesCardComponent, ExternalSeriesCardComponent, NgbNavOutlet, NgbPopover, KavitaplusTooltipComponent,
+    NgbNav, NgbNavItem, NgbNavLink, NgbNavContent, VirtualScrollerModule, NgbNavOutlet,
     TranslocoDirective, NgTemplateOutlet, NextExpectedCardComponent,
     NgClass, DetailsTabComponent, DefaultValuePipe, ExternalRatingComponent, ReadMoreComponent, RouterLink, BadgeExpanderComponent,
     PublicationStatusPipe, MetadataDetailRowComponent, DownloadButtonComponent, RelatedTabComponent, CoverImageComponent, ReviewsComponent,
@@ -165,7 +155,6 @@ class SeriesDetailComponent implements OnInit, AfterViewInit {
   private readonly modalService = inject(ModalService);
   private readonly toastr = inject(ToastrService);
   protected readonly accountService = inject(AccountService);
-  protected readonly licenseService = inject(LicenseService);
   private readonly actionFactoryService = inject(ActionFactoryService);
   private readonly actionService = inject(ActionService);
   private readonly messageHub = inject(MessageHubService);
@@ -182,13 +171,11 @@ class SeriesDetailComponent implements OnInit, AfterViewInit {
   protected readonly themeService = inject(ThemeService);
   protected readonly annotationService = inject(AnnotationService);
   private readonly filterUtilityService = inject(FilterUtilitiesService);
-  private readonly scrobbleService = inject(ScrobblingService);
   private readonly location = inject(Location);
   private readonly document = inject(DOCUMENT);
   protected readonly breakpointService = inject(BreakpointService);
   private readonly entityTitleService = inject(EntityTitleService);
   private readonly statisticsService = inject(StatisticsService);
-  private readonly drawerService = inject(DrawerService);
 
   readonly scrollingBlock = viewChild<ElementRef<HTMLDivElement>>('scrollingBlock');
 
@@ -257,9 +244,6 @@ class SeriesDetailComponent implements OnInit, AfterViewInit {
   isLoadingExtra = signal<boolean>(false);
   showLoader = computed(() => this.isLoading() || this.isLoadingExtra());
 
-  libraryAllowsScrobbling  = signal<boolean>(false);
-  isScrobbling = signal<boolean>(true);
-  showScrobbleControls = computed(() => this.licenseService.hasActiveLicense() && this.libraryAllowsScrobbling());
 
   currentlyReadingChapter = signal<Chapter | null>(null);
   continueReadingTitle = computed(() => {
@@ -322,8 +306,7 @@ class SeriesDetailComponent implements OnInit, AfterViewInit {
 
 
   reviews = signal<UserReview[]>([]);
-  plusReviews = signal<UserReview[]>([]);
-  reviewCount = computed(() => this.reviews().length + this.plusReviews().length);
+  reviewCount = computed(() => this.reviews().length);
   bookmarks = signal<PageBookmark[]>([]);
   ratings = signal<Rating[]>([]);
   libraryType = computed(() => this.library().type);
@@ -335,13 +318,8 @@ class SeriesDetailComponent implements OnInit, AfterViewInit {
   unreadCount = signal(0);
   totalCount = signal(0);
   seriesActions = computed(() => {
-    const hasLicense = this.licenseService.hasActiveLicense();
-    let actions = this.actionFactoryService.getSeriesActions()
+    return this.actionFactoryService.getSeriesActions()
       .filter(action => action.action !== Action.Edit);
-    if (!hasLicense) {
-      actions = actions.filter(action => action.action !== Action.Match);
-    }
-    return actions;
   });
   totalSize = computed(() => {
     const seen = new Set<number>();
@@ -440,21 +418,6 @@ class SeriesDetailComponent implements OnInit, AfterViewInit {
    * Related Series. Sorted by backend
    */
   relations = signal<RelatedSeriesPair[]>([]);
-  /**
-   * Recommended Series
-   */
-  combinedRecs = signal<Array<RecommendedSeries | ExternalSeries>>([]);
-  hasRecommendations = computed(() => this.combinedRecs().length > 0);
-
-  /** Narrows a recommendation item to an owned series (null when it is an external series) */
-  asRecommendedSeries(item: RecommendedSeries | ExternalSeries): RecommendedSeries | null {
-    return 'series' in item ? item : null;
-  }
-
-  asExternalSeries(item: RecommendedSeries | ExternalSeries): ExternalSeries {
-    return item as ExternalSeries;
-  }
-
   showChapterTab = computed(() => this.chapters().length > 0);
   annotations = signal<Annotation[]>([]);
 
@@ -557,15 +520,6 @@ class SeriesDetailComponent implements OnInit, AfterViewInit {
           this.loadPageSource.next(true);
         }
       }
-    });
-
-
-    this.scrobbleService.hasHold(this.seriesId()).subscribe(res => {
-      this.isScrobbling.set(!res);
-    });
-
-    this.scrobbleService.libraryAllowsScrobbling(this.seriesId()).subscribe(res => {
-      this.libraryAllowsScrobbling.set(res);
     });
 
 
@@ -695,9 +649,6 @@ class SeriesDetailComponent implements OnInit, AfterViewInit {
             break;
           case Tabs.Chapters:
             if (this.chapters().length === 0) this.updateSelectedTab();
-            break;
-          case Tabs.Recommendations:
-            if (!this.hasRecommendations()) this.updateSelectedTab();
             break;
           case Tabs.Reviews:
             if (this.reviews().length === 0) this.updateSelectedTab();
@@ -845,16 +796,8 @@ class SeriesDetailComponent implements OnInit, AfterViewInit {
           return;
         }
 
+        // Kavita-mod: only the users' own reviews (no Kavita+ reviews, ratings or recommendations)
         this.reviews.set(data.reviews.filter(r => !r.isExternal));
-        this.plusReviews.set(data.reviews.filter(r => r.isExternal));
-
-        if (data.ratings) {
-          this.ratings.set([...data.ratings]);
-        }
-
-        if (data.recommendations) {
-          this.combinedRecs.set([...data.recommendations.ownedSeries, ...data.recommendations.externalSeries]);
-        }
       }),
       finalize(() => this.isLoadingExtra.set(false)),
     ).subscribe();
@@ -920,22 +863,6 @@ class SeriesDetailComponent implements OnInit, AfterViewInit {
 
   openFilter(field: SeriesFilterField, value: string | number) {
     this.filterUtilityService.applyFilter(['all-series'], field, FilterComparison.Equal, `${value}`).subscribe();
-  }
-
-  toggleScrobbling(evt: any) {
-    evt.stopPropagation();
-
-    if (this.isScrobbling()) {
-      this.scrobbleService.addHold(this.seriesId()).subscribe();
-    } else {
-      this.scrobbleService.removeHold(this.seriesId()).subscribe();
-    }
-    this.isScrobbling.update(x => !x);
-  }
-
-  openKavitaPlusDrawer() {
-    const ref = this.drawerService.open(KavitaplusDrawerComponent, { position: 'end', panelClass: 'kplus-offcanvas' });
-    ref.setInput('seriesId', this.seriesId());
   }
 
   switchTabsToDetail() {
