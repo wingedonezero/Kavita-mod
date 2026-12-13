@@ -112,6 +112,7 @@ export class ImportSeriesModalComponent implements OnInit {
   });
   /** Volumes after the last one paired: out in this language, still to come in it, and not in it at all */
   laterVolumes = computed(() => {
+    if (this.chosen() && !this.chosen()!.perVolume) return {out: [], coming: [], notInLanguage: []};
     const {main, last} = this.pairedMain();
     const later = main.slice(last + 1);
     const today = new Date().toISOString().slice(0, 10);
@@ -124,6 +125,8 @@ export class ImportSeriesModalComponent implements OnInit {
 
   ngOnInit() {
     this.queryControl.setValue(this.seriesName);
+    // Comic archives are most likely manga or manhwa; EPUBs light novels
+    this.providerControl.setValue(this.items.some(i => i.format === 'archive') ? 'anilist' : 'ranobedb');
     this.organizerService.getProviders().pipe(takeUntilDestroyed(this.destroyRef)).subscribe(providers => {
       this.providers.set(providers.filter(p => p.supportsSeries));
       if (this.providers().length > 0 && !this.providers().some(p => p.id === this.providerControl.value)) {
@@ -174,7 +177,9 @@ export class ImportSeriesModalComponent implements OnInit {
     this.rows.set(this.sortedItems().map(item => ({item, bookId: null})));
   }
 
-  private useSeries(series: MetadataSeries) {
+  private useSeries(found: MetadataSeries) {
+    // A provider that knows only the series: one entry per volume number, each getting the series' details
+    const series = found.perVolume ? found : {...found, books: this.volumeOnlyBooks(found)};
     this.chosen.set(series);
     this.details.set(new Map());
     this.failedDetails.set(new Set());
@@ -266,6 +271,11 @@ export class ImportSeriesModalComponent implements OnInit {
     const series = this.chosen();
     if (!series) return;
 
+    if (!series.perVolume) {
+      this.fetchSeriesDetails(series);
+      return;
+    }
+
     const next = this.rows().map(r => r.bookId)
       .find(id => !!id && !this.details().has(id) && !this.failedDetails().has(id));
     const book = next ? this.book(next) : undefined;
@@ -286,6 +296,40 @@ export class ImportSeriesModalComponent implements OnInit {
         },
         error: () => this.failedDetails.update(f => new Set(f).add(book.providerId)),
       });
+  }
+
+  /** For a provider that knows only the series: read its details once and give them to every volume */
+  private fetchSeriesDetails(series: MetadataSeries) {
+    if (series.books.every(b => this.details().has(b.providerId)) || this.failedDetails().has(series.providerId)) return;
+
+    this.fetchingId.set(series.providerId);
+    this.organizerService.matchDetails({provider: series.provider, providerId: series.providerId} as MetadataCandidate,
+      this.shared.value.language || 'en')
+      .pipe(takeUntilDestroyed(this.destroyRef), finalize(() => this.fetchingId.set(null)))
+      .subscribe({
+        next: match => {
+          const details = new Map(this.details());
+          for (const book of series.books) {
+            details.set(book.providerId, {...match, metadata: {...match.metadata, volume: book.volume, title: null}});
+          }
+          this.details.set(details);
+          if (!this.shared.value.publisher && match.metadata.publisher) {
+            this.shared.patchValue({publisher: match.metadata.publisher});
+          }
+        },
+        error: () => this.failedDetails.update(f => new Set(f).add(series.providerId)),
+      });
+  }
+
+  /** Volume entries 1..N for a series-only provider: N is the larger of its volume count and the files' numbers */
+  private volumeOnlyBooks(series: MetadataSeries): MetadataCandidate[] {
+    const fromFiles = this.items.map(i => Number(i.nameVolume ?? i.volume)).filter(n => Number.isInteger(n) && n > 0);
+    const count = Math.max(series.bookCount, ...fromFiles, 0);
+    return Array.from({length: count}, (_, i) => ({
+      provider: series.provider, providerId: `${series.providerId}#${i + 1}`, title: `Vol. ${i + 1}`,
+      series: series.title, volume: String(i + 1), authors: series.authors, year: null, coverUrl: null, note: null,
+      releaseId: null, isExtra: false, releaseDate: null, inLanguage: true,
+    }));
   }
 
   retryFailed() {
@@ -380,7 +424,8 @@ export class ImportSeriesModalComponent implements OnInit {
         kind: null,
         startYear: shared.startYear || match.startYear,
         edition: null,
-        providerIds: {[provider]: row.bookId!},
+        // A series-only provider's id is the series'; a per-volume provider's is the book's
+        providerIds: {[provider]: this.chosen()!.perVolume ? row.bookId! : this.chosen()!.providerId},
         saved: true,
       };
     });

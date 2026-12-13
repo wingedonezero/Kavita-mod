@@ -82,6 +82,7 @@ public static class ApplicationServiceExtensions
         services.AddScoped<IImportService, ImportService>(); // Kavita-mod
         services.AddScoped<IImportApplyService, ImportApplyService>(); // Kavita-mod
         services.AddSingleton<IMetadataProvider, Kavita.Services.Organizer.Providers.RanobeDbProvider>(); // Kavita-mod
+        services.AddSingleton<IMetadataProvider, Kavita.Services.Organizer.Providers.AniListProvider>(); // Kavita-mod
         services.AddSingleton<IMetadataProvider, Kavita.Services.Organizer.Providers.OpenLibraryProvider>(); // Kavita-mod
         services.AddScoped<IMetadataMatchService, Kavita.Services.Organizer.Providers.MetadataMatchService>(); // Kavita-mod
         services.AddScoped<ILibraryWatcher, LibraryWatcher>();

@@ -174,6 +174,10 @@ export interface MetadataSeries {
   bookCount: number;
   originalLanguage: string | null;
   originalTitleLatin: string | null;
+  /** e.g. "Manhwa · Completed · 9 volumes" */
+  note: string | null;
+  /** True when the provider lists each volume (RanobeDB); false when it knows only the series (AniList) */
+  perVolume: boolean;
   /** Empty in search results; filled when one series is read */
   books: MetadataCandidate[];
 }

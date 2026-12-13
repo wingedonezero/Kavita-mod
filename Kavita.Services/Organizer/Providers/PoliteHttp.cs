@@ -8,7 +8,7 @@ using Flurl.Http;
 namespace Kavita.Services.Organizer.Providers;
 
 /// <summary>
-/// Kavita-mod: GET requests to one provider, spaced out to the rate its owner asks for, with a plain User-Agent
+/// Kavita-mod: requests to one provider, spaced out to the rate its owner asks for, with a plain User-Agent
 /// naming the app (no personal details)
 /// </summary>
 public sealed class PoliteHttp(TimeSpan minInterval)
@@ -39,6 +39,47 @@ public sealed class PoliteHttp(TimeSpan minInterval)
             var text = await response.GetStringAsync();
 
             return JsonDocument.Parse(text);
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
+    /// <summary>
+    /// POSTs a JSON body (e.g. a GraphQL query) and returns the parsed answer. When the provider says "too many
+    /// requests", waits as long as it asks (at most a minute) and tries once more.
+    /// </summary>
+    public async Task<JsonDocument?> PostJsonAsync(string url, object body, CancellationToken ct)
+    {
+        await _gate.WaitAsync(ct);
+        try
+        {
+            for (var attempt = 0; ; attempt++)
+            {
+                var wait = _last + minInterval - DateTime.UtcNow;
+                if (wait > TimeSpan.Zero) await Task.Delay(wait, ct);
+                _last = DateTime.UtcNow;
+
+                var response = await url
+                    .WithHeader("User-Agent", UserAgent)
+                    .WithHeader("Accept", "application/json")
+                    .WithTimeout(TimeSpan.FromSeconds(20))
+                    .AllowHttpStatus((int) HttpStatusCode.NotFound, (int) HttpStatusCode.TooManyRequests)
+                    .PostJsonAsync(body, cancellationToken: ct);
+                if (response.StatusCode == (int) HttpStatusCode.NotFound) return null;
+                if (response.StatusCode == (int) HttpStatusCode.TooManyRequests)
+                {
+                    if (attempt > 0) throw new InvalidOperationException("The provider is limiting requests; try again in a minute");
+                    var retry = response.Headers.TryGetFirst("Retry-After", out var value) && int.TryParse(value, out var seconds)
+                        ? Math.Clamp(seconds, 1, 60)
+                        : 60;
+                    await Task.Delay(TimeSpan.FromSeconds(retry), ct);
+                    continue;
+                }
+
+                return JsonDocument.Parse(await response.GetStringAsync());
+            }
         }
         finally
         {

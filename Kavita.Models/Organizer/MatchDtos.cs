@@ -76,6 +76,13 @@ public sealed record MetadataSeriesDto
     public string? OriginalLanguage { get; init; }
     /// <summary>The original title in Latin letters, which titles of books not out in the asked language often start with</summary>
     public string? OriginalTitleLatin { get; init; }
+    /// <summary>A short description to tell similar results apart, e.g. "Manhwa · Korea · Finished · 9 volumes"</summary>
+    public string? Note { get; init; }
+    /// <summary>
+    /// True when the provider lists each volume (RanobeDB). False when it only knows the series (AniList): then each
+    /// file keeps its own volume number and gets the series' details.
+    /// </summary>
+    public bool PerVolume { get; init; } = true;
     /// <summary>The series' books in reading order; main volumes carry their volume number. Empty in search results.</summary>
     public IList<MetadataCandidateDto> Books { get; init; } = [];
 }
