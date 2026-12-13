@@ -304,6 +304,11 @@ public static class ReviewedTextFields
         "ImportDraft.ContentFingerprint",
         "ImportDraft.DraftJson",
         "ImportDraft.RelativePath",
+        "BookRecord.FilePath",
+        "BookRecord.ContentFingerprint",
+        "BookRecord.FileCrc32",
+        "BookRecord.DetailsJson",
+        "BookRecord.SourcesJson",
         #endregion
     ];
 }

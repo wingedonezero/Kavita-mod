@@ -106,7 +106,11 @@ public class MetadataProviderTests
         Assert.Equal("2017-05-23", m.ReleaseDate);
         Assert.Equal("en", m.Language);
         Assert.Equal(["action"], m.Genres!);
-        Assert.Equal("Living in a gamelike world.\n\n[From Yen Press]", m.Summary);
+        Assert.Equal(["isekai"], m.Tags!);
+        Assert.Equal(["shri"], m.Illustrators!);
+        Assert.Equal("Living in a gamelike world.", m.Summary);
+        Assert.Equal("12975", m.Identifiers!["ranobedb"]);
+        Assert.Equal("3464", m.Identifiers!["ranobedb-series"]);
         Assert.Equal("2014", match.StartYear);
         Assert.Equal("https://images.ranobedb.org/cover2.jpg", match.CoverUrl);
         Assert.Contains(match.Notes, n => n.Contains("en digital"));

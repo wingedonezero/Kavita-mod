@@ -109,6 +109,56 @@ public class OrganizerRepository(DataContext context) : IOrganizerRepository
         context.ImportDraft.Remove(draft);
     }
 
+    public async Task<BookRecord?> GetBookRecordByPathAsync(string filePath, CancellationToken ct = default)
+    {
+        return await context.BookRecord.FirstOrDefaultAsync(r => r.FilePath == filePath, ct);
+    }
+
+    public async Task<IList<BookRecord>> GetBookRecordsByFingerprintAsync(string contentFingerprint, CancellationToken ct = default)
+    {
+        return await context.BookRecord.Where(r => r.ContentFingerprint == contentFingerprint).ToListAsync(ct);
+    }
+
+    public async Task<IList<(string FilePath, string DetailsJson)>> GetAllBookRecordDetailsAsync(CancellationToken ct = default)
+    {
+        var rows = await context.BookRecord.AsNoTracking().Select(r => new { r.FilePath, r.DetailsJson }).ToListAsync(ct);
+        return rows.Select(r => (r.FilePath, r.DetailsJson)).ToList();
+    }
+
+    public void AddBookRecord(BookRecord record)
+    {
+        context.BookRecord.Add(record);
+    }
+
+    public async Task<BookRecord?> GetBookRecordForFileAsync(int mangaFileId, string filePath, CancellationToken ct = default)
+    {
+        return await context.BookRecord.FirstOrDefaultAsync(r => r.MangaFileId == mangaFileId, ct)
+               ?? await context.BookRecord.FirstOrDefaultAsync(r => r.FilePath == filePath, ct);
+    }
+
+    public async Task<int> LinkBookRecordsToFilesAsync(CancellationToken ct = default)
+    {
+        var unlinked = await context.BookRecord.Where(r => r.MangaFileId == null).ToListAsync(ct);
+        if (unlinked.Count == 0) return 0;
+
+        var paths = unlinked.Select(r => r.FilePath).ToList();
+        var files = await context.MangaFile.Where(f => paths.Contains(f.FilePath))
+            .Select(f => new { f.Id, f.FilePath }).ToListAsync(ct);
+        var byPath = files.GroupBy(f => f.FilePath).ToDictionary(g => g.Key, g => g.First().Id);
+
+        var linked = 0;
+        foreach (var record in unlinked)
+        {
+            if (!byPath.TryGetValue(record.FilePath, out var fileId)) continue;
+            record.MangaFileId = fileId;
+            linked++;
+        }
+
+        if (linked > 0) await context.SaveChangesAsync(ct);
+
+        return linked;
+    }
+
     public async Task<Library?> GetLibraryWithFoldersAsync(int libraryId, CancellationToken ct = default)
     {
         return await context.Library

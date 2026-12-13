@@ -232,10 +232,11 @@ public partial class RanobeDbProvider : IMetadataProvider, ISeriesMetadataProvid
         var series = book.Prop("series");
         string? startYear = null;
         string? volume = null;
+        JsonElement s = default;
         var seriesId = series.Int("id");
         if (seriesId != null)
         {
-            var s = await GetSeriesAsync(seriesId.Value, ct);
+            s = await GetSeriesAsync(seriesId.Value, ct);
             startYear = YearFrom(s.Int("c_start_date"))?.ToString(CultureInfo.InvariantCulture);
             var books = s.Arr("books").ToList();
             var thisBook = books.FirstOrDefault(b => b.Int("id") == book.Int("id"));
@@ -254,6 +255,18 @@ public partial class RanobeDbProvider : IMetadataProvider, ISeriesMetadataProvid
                     ?? book.Str("romaji") ?? book.Str("title");
 
         var bookId = book.Int("id")!.Value.ToString(CultureInfo.InvariantCulture);
+
+        // The ids this book's series has elsewhere, so other sources and apps can find it
+        var identifiers = new Dictionary<string, string> { [Info.Id] = bookId };
+        if (seriesId != null) identifiers["ranobedb-series"] = seriesId.Value.ToString(CultureInfo.InvariantCulture);
+        if (s.Int("anilist_id") is { } anilist) identifiers["anilist"] = anilist.ToString(CultureInfo.InvariantCulture);
+        if (s.Int("mal_id") is { } mal) identifiers["mal"] = mal.ToString(CultureInfo.InvariantCulture);
+
+        var tags = s.Arr("tags").ToList();
+        if (tags.Count == 0) tags = series.Arr("tags").ToList();
+        var status = s.Str("publication_status");
+        var mainBooks = s.Arr("books").Count(IsMain);
+        var originalTitle = book.Str("title_orig");
 
         return new MetadataMatchDto
         {
@@ -275,7 +288,17 @@ public partial class RanobeDbProvider : IMetadataProvider, ISeriesMetadataProvid
                 ReleaseDate = DateFrom(hasRelease ? release.Int("release_date") : book.Int("c_release_date")),
                 Summary = Clean(book.Str("description")),
                 Isbn = hasRelease ? release.Str("isbn13") : null,
-                Genres = series.Arr("tags").Where(t => t.Str("ttype") == "genre").Select(t => t.Str("name")!).ToList(),
+                Genres = tags.Where(t => t.Str("ttype") == "genre").Select(t => t.Str("name")!).ToList(),
+                Tags = tags.Where(t => t.Str("ttype") != "genre").Select(t => t.Str("name")!).ToList(),
+                Illustrators = Staff(original, "artist"),
+                OriginalTitle = originalTitle != title ? originalTitle : null,
+                OriginalLanguage = book.Str("olang") ?? s.Str("olang"),
+                LocalizedSeries = s.Str("title_orig") ?? series.Str("title_orig"),
+                Status = status,
+                // A finished series' total, so Kavita can show it as complete
+                Count = status == "completed" && mainBooks > 0 ? mainBooks : null,
+                ReleaseFormat = hasRelease ? release.Str("format") : null,
+                Identifiers = identifiers,
             },
         };
     }
@@ -334,5 +357,17 @@ public partial class RanobeDbProvider : IMetadataProvider, ISeriesMetadataProvid
         return $"{year:D4}-{month:D2}-{day:D2}";
     }
 
-    private static string? Clean(string? text) => text == null ? null : MarkdownLink().Replace(text, "$1").Trim();
+    /// <summary>
+    /// Description as plain text: Markdown links become their text, and the closing credit line RanobeDB adds
+    /// (e.g. "[From Yen Press]") is dropped; where the text came from is kept in the book's record instead
+    /// </summary>
+    private static string? Clean(string? text)
+    {
+        if (text == null) return null;
+        var plain = MarkdownLink().Replace(text, "$1").Trim();
+        return CreditLine().Replace(plain, string.Empty).Trim();
+    }
+
+    [GeneratedRegex(@"\s*\[(From|Source:?)\s[^\[\]]+\]\s*$", RegexOptions.IgnoreCase)]
+    private static partial Regex CreditLine();
 }

@@ -1,0 +1,36 @@
+using System.Collections.Generic;
+using System.Linq;
+
+namespace Kavita.Services.Organizer.Metadata;
+
+/// <summary>
+/// Kavita-mod: web addresses for ids at outside sources, for formats that can only hold links (ComicInfo's Web)
+/// </summary>
+public static class ProviderLinks
+{
+    public static string? ToUrl(string source, string id) => source switch
+    {
+        "ranobedb" => $"https://ranobedb.org/book/{id}",
+        "ranobedb-series" => $"https://ranobedb.org/series/{id}",
+        "anilist" => $"https://anilist.co/manga/{id}",
+        "mal" => $"https://myanimelist.net/manga/{id}",
+        "openlibrary" => id.StartsWith('/') ? $"https://openlibrary.org{id}" : $"https://openlibrary.org/books/{id}",
+        "mangabaka" => $"https://mangabaka.dev/{id}",
+        "comicvine" => $"https://comicvine.gamespot.com/issue/4000-{id}/",
+        "metron" => $"https://metron.cloud/issue/{id}/",
+        _ => null,
+    };
+
+    /// <summary>The book's own links followed by links for its ids, without repeats</summary>
+    public static IList<string>? AllLinks(IList<string>? webLinks, IDictionary<string, string>? identifiers)
+    {
+        if (webLinks == null && (identifiers == null || identifiers.Count == 0)) return null;
+
+        return (webLinks ?? [])
+            .Concat((identifiers ?? new Dictionary<string, string>()).Select(i => ToUrl(i.Key, i.Value)).OfType<string>())
+            .Where(l => !string.IsNullOrWhiteSpace(l))
+            .Select(l => l.Trim())
+            .Distinct()
+            .ToList();
+    }
+}

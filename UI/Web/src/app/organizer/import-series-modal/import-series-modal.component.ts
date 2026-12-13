@@ -356,8 +356,19 @@ export class ImportSeriesModalComponent implements OnInit {
     const provider = this.chosen()!.provider;
     const drafts: ImportDraft[] = this.readyRows().map(row => {
       const match = this.details().get(row.bookId!)!;
+      // Every field the provider gave is from it; a shared field changed here is a hand edit
+      const sources: Record<string, string> = {};
+      for (const [field, value] of Object.entries(match.metadata)) {
+        if (value !== null && value !== undefined) sources[field] = provider;
+      }
+      const same = (a: string | null | undefined, b: string | null | undefined) => (a ?? '') === (b ?? '');
+      if (shared.series && !same(shared.series, match.metadata.series)) sources['series'] = 'manual';
+      if (writers.length > 0 && !same(writers.join(', '), (match.metadata.writers ?? []).join(', '))) sources['writers'] = 'manual';
+      if (shared.publisher && !same(shared.publisher, match.metadata.publisher)) sources['publisher'] = 'manual';
+      if (shared.language && !same(shared.language, match.metadata.language)) sources['language'] = 'manual';
       return {
         relativePath: row.item.relativePath,
+        sources,
         metadata: {
           ...match.metadata,
           series: shared.series || match.metadata.series,

@@ -140,6 +140,51 @@ namespace Kavita.Database.Migrations
                     b.ToTable("ExternalReviewExternalSeriesMetadata");
                 });
 
+            modelBuilder.Entity("Kavita.Models.Entities.BookRecord", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("ContentFingerprint")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("CreatedUtc")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("DetailsJson")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("FileCrc32")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("FilePath")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int?>("LibraryId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int?>("MangaFileId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("SourcesJson")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("UpdatedUtc")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ContentFingerprint");
+
+                    b.HasIndex("FilePath")
+                        .IsUnique();
+
+                    b.HasIndex("MangaFileId");
+
+                    b.ToTable("BookRecord");
+                });
+
             modelBuilder.Entity("Kavita.Models.Entities.Chapter", b =>
                 {
                     b.Property<int>("Id")
@@ -4388,6 +4433,16 @@ namespace Kavita.Database.Migrations
                         .HasForeignKey("ExternalSeriesMetadatasId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("Kavita.Models.Entities.BookRecord", b =>
+                {
+                    b.HasOne("Kavita.Models.Entities.MangaFile", "MangaFile")
+                        .WithMany()
+                        .HasForeignKey("MangaFileId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("MangaFile");
                 });
 
             modelBuilder.Entity("Kavita.Models.Entities.Chapter", b =>

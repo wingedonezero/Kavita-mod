@@ -73,6 +73,32 @@ export interface BookMetadata {
   summary: string | null;
   isbn: string | null;
   genres: string[] | null;
+  // Kept in the organizer's record in full; each file format holds what it can of them
+  titleSort?: string | null;
+  originalTitle?: string | null;
+  originalLanguage?: string | null;
+  seriesSort?: string | null;
+  localizedSeries?: string | null;
+  count?: number | null;
+  status?: string | null;
+  storyArc?: string | null;
+  storyArcNumber?: string | null;
+  illustrators?: string[] | null;
+  coverArtists?: string[] | null;
+  pencillers?: string[] | null;
+  inkers?: string[] | null;
+  colorists?: string[] | null;
+  letterers?: string[] | null;
+  editors?: string[] | null;
+  imprint?: string | null;
+  tags?: string[] | null;
+  ageRating?: string | null;
+  characters?: string[] | null;
+  teams?: string[] | null;
+  locations?: string[] | null;
+  webLinks?: string[] | null;
+  releaseFormat?: string | null;
+  identifiers?: Record<string, string> | null;
 }
 
 export interface ImportDraft {
@@ -83,6 +109,8 @@ export interface ImportDraft {
   startYear: string | null;
   edition: string | null;
   providerIds: Record<string, string>;
+  /** Where each field's value came from, by field name (e.g. "title" → "ranobedb", "series" → "manual") */
+  sources?: Record<string, string>;
   saved: boolean;
 }
 

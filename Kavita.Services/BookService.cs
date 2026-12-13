@@ -731,10 +731,12 @@ public partial class BookService(
         var creatorId = item.Refines?.Replace("#", string.Empty);
         if (string.IsNullOrEmpty(creatorId)) return;
 
-        var person = epubBook.Schema.Package.Metadata.Creators.SingleOrDefault(c => c.Id == creatorId);
-        if (person == null) return;
+        // Kavita-mod: a role refinement can also belong to a dc:contributor (translators, illustrators, editors)
+        var name = epubBook.Schema.Package.Metadata.Creators.FirstOrDefault(c => c.Id == creatorId)?.Creator
+                   ?? epubBook.Schema.Package.Metadata.Contributors.FirstOrDefault(c => c.Id == creatorId)?.Contributor;
+        if (name == null) return;
 
-        PopulatePerson(item, info, person);
+        ApplyRole(item.Content, info, name);
         refinedCreatorIds.Add(creatorId);
     }
 
@@ -746,10 +748,18 @@ public partial class BookService(
         // Kavita-mod: an EPUB 2 creator carries its role in opf:role (e.g. "trl" for a translator); use it when known.
         var unrefinedCreators = epubBook.Schema.Package.Metadata.Creators
             .Where(c => string.IsNullOrEmpty(c.Id) || !refinedCreatorIds.Contains(c.Id))
-            .Where(c => string.IsNullOrEmpty(c.Role) || !ApplyRole(c.Role.Trim().ToLowerInvariant(), info, c))
+            .Where(c => string.IsNullOrEmpty(c.Role) || !ApplyRole(c.Role.Trim().ToLowerInvariant(), info, c.Creator))
             .Select(c => Parser.CleanAuthor(c.Creator))
             .Where(name => !string.IsNullOrEmpty(name))
             .ToList();
+
+        // Kavita-mod: contributors with a role Kavita has a field for (translator, illustrator, editor, …). A contributor
+        // with no role is not a writer, so it is left out (e.g. calibre's own "book producer" entry).
+        foreach (var contributor in epubBook.Schema.Package.Metadata.Contributors
+                     .Where(c => (string.IsNullOrEmpty(c.Id) || !refinedCreatorIds.Contains(c.Id)) && !string.IsNullOrEmpty(c.Role)))
+        {
+            ApplyRole(contributor.Role!.Trim().ToLowerInvariant(), info, contributor.Contributor);
+        }
 
         var trimmedExisting = info.Writer.TrimEnd(',');
 
@@ -856,20 +866,19 @@ public partial class BookService(
         }
     }
 
-    private static void PopulatePerson(EpubMetadataMeta metadataItem, ComicInfo info, EpubMetadataCreator person)
-    {
-        ApplyRole(metadataItem.Content, info, person);
-    }
-
     /// <summary>
     /// Adds the person to the field for their MARC relator role. Returns false for a role Kavita has no field for.
     /// </summary>
-    private static bool ApplyRole(string role, ComicInfo info, EpubMetadataCreator person)
+    private static bool ApplyRole(string role, ComicInfo info, string person)
     {
         switch (role)
         {
             case "art":
             case "artist":
+            // Kavita-mod: a cover designer, and a book's illustrator, are shown with the artists
+            case "cov":
+            case "ill":
+            case "illustrator":
                 info.CoverArtist += AppendAuthor(person);
                 return true;
             case "aut":
@@ -890,10 +899,6 @@ public partial class BookService(
             case "editor":
                 info.Editor += AppendAuthor(person);
                 return true;
-            case "ill":
-            case "illustrator":
-                info.Inker += AppendAuthor(person);
-                return true;
             case "clr":
             case "colorist":
                 info.Colorist += AppendAuthor(person);
@@ -903,12 +908,12 @@ public partial class BookService(
         return false;
     }
 
-    private static string AppendAuthor(EpubMetadataCreator person)
+    private static string AppendAuthor(string person)
     {
         // Remove , in the author name as they cause the author to be split later on
         // To retain the , in the author name we will be required to use a different intermediate format
         // for metadata (as opposed to ComicInfo)
-        return Parser.CleanAuthor(person.Creator).Replace(",", string.Empty) + ",";
+        return Parser.CleanAuthor(person).Replace(",", string.Empty) + ",";
     }
 
     private static (int year, int month, int day) GetPublicationDate(string? publicationDate)

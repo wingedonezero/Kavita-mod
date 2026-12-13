@@ -1,6 +1,7 @@
 ﻿using System;
 using System.IO;
 using Kavita.API.Services;
+using Kavita.API.Services.Organizer;
 using Kavita.Models.Entities.Enums;
 using Kavita.Models.Images;
 using Kavita.Models.Metadata;
@@ -21,10 +22,13 @@ public class ReadingItemService : IReadingItemService
     private readonly ImageParser _imageParser;
     private readonly BookParser _bookParser;
     private readonly PdfParser _pdfParser;
+    private readonly IBookRecordIndex? _bookRecords;
 
     public ReadingItemService(IArchiveService archiveService, IBookService bookService,
-        IDirectoryService directoryService, ILogger<ReadingItemService> logger)
+        IDirectoryService directoryService, ILogger<ReadingItemService> logger,
+        IBookRecordIndex? bookRecords = null)
     {
+        _bookRecords = bookRecords;
         _archiveService = archiveService;
         _bookService = bookService;
         _directoryService = directoryService;
@@ -93,7 +97,12 @@ public class ReadingItemService : IReadingItemService
             return ParseFileResult.Failed(ParseIssues.FromFailedParse(null));
         }
 
-        var comicInfo = ReadComicInfo(path, enableMetadata, out var metadataIssue);
+        // Kavita-mod: a book the organizer has a record of takes its details from the record, whatever the file says
+        // and whatever the library's Enable Metadata setting is. The file's own metadata is then not opened at all
+        var record = _bookRecords?.Find(path);
+        if (record != null) enableMetadata = true;
+        ParseIssue? metadataIssue = null;
+        var comicInfo = record ?? ReadComicInfo(path, enableMetadata, out metadataIssue);
         try
         {
             var parseResult = parser.Parse(path, rootPath, libraryRoot, type, enableMetadata, comicInfo);

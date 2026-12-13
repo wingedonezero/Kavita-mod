@@ -9,6 +9,7 @@ using Kavita.API.Services;
 using Kavita.API.Services.Organizer;
 using Kavita.API.Services.Scanner;
 using Kavita.Common.Extensions;
+using Kavita.Models.Entities;
 using Kavita.Models.Entities.Enums;
 using Kavita.Models.Organizer;
 using Microsoft.Extensions.Logging;
@@ -32,7 +33,8 @@ public class ImportApplyService(
     IBookMetadataWriter metadataWriter,
     IBookNamer bookNamer,
     IFolderWatchService libraryWatcher,
-    ITaskScheduler taskScheduler)
+    ITaskScheduler taskScheduler,
+    IBookRecordIndex? bookRecords = null)
     : IImportApplyService
 {
     public async Task<ImportApplyResultDto> ApplyAsync(ImportApplyRequestDto request, CancellationToken ct = default)
@@ -108,7 +110,7 @@ public class ImportApplyService(
             BookMetadataWriteResult? written = null;
             if (canHoldMetadata)
             {
-                written = metadataWriter.Write(source, ForWriting(draft.Metadata));
+                written = metadataWriter.Write(source, ForWriting(WithProviderIds(draft)));
                 if (!written.Success) return Fail($"Could not write the details into the file: {written.Error}");
                 crc = written.FileCrc32After!;
             }
@@ -126,10 +128,13 @@ public class ImportApplyService(
             Directory.CreateDirectory(Path.GetDirectoryName(target)!);
             File.Move(source, target, overwrite: false);
 
-            // 4. Done with the draft and any folder in Import it leaves empty
+            // 4. The organizer's record of the book keeps every detail, including what the file cannot hold; then
+            //    done with the draft and any folder in Import it leaves empty
+            await SaveRecordAsync(draft, library.Id, target, written?.ContentFingerprint, crc, ct);
             var saved = await unitOfWork.OrganizerRepository.GetImportDraftAsync(draft.RelativePath, ct);
             if (saved != null) unitOfWork.OrganizerRepository.RemoveImportDraft(saved);
             await unitOfWork.CommitAsync(ct);
+            bookRecords?.Invalidate();
             RemoveEmptyFolders(Path.GetDirectoryName(source)!, settings.ImportFolder);
 
             logger.LogInformation("[ImportApply] {Source} -> {Target} (CRC32 {Crc}, metadata {Written})",
@@ -160,6 +165,44 @@ public class ImportApplyService(
     }
 
     private static ImportApplyResultDto Fail(string error) => new() { Success = false, Error = error };
+
+    /// <summary>The draft's details with the ids of the provider matches it used among the book's identifiers</summary>
+    private static BookMetadata WithProviderIds(ImportDraftDto draft)
+    {
+        var identifiers = new Dictionary<string, string>(draft.Metadata.Identifiers ?? new Dictionary<string, string>());
+        foreach (var (source, id) in draft.ProviderIds) identifiers[source] = id;
+
+        return draft.Metadata with { Identifiers = identifiers.Count > 0 ? identifiers : null };
+    }
+
+    /// <summary>
+    /// Adds or replaces the organizer's record for the book now at <paramref name="target"/>. Provider ids from the
+    /// draft become the book's identifiers.
+    /// </summary>
+    private async Task SaveRecordAsync(ImportDraftDto draft, int libraryId, string target, string? contentFingerprint,
+        string crc, CancellationToken ct)
+    {
+        var details = WithProviderIds(draft);
+
+        var path = Parser.NormalizePath(target);
+        var now = DateTime.UtcNow;
+        var record = await unitOfWork.OrganizerRepository.GetBookRecordByPathAsync(path, ct);
+        if (record == null)
+        {
+            record = new BookRecord { FilePath = path, DetailsJson = string.Empty, CreatedUtc = now };
+            unitOfWork.OrganizerRepository.AddBookRecord(record);
+        }
+
+        record.LibraryId = libraryId;
+        record.MangaFileId = null;
+        record.ContentFingerprint = contentFingerprint ?? FileFingerprint.Compute(target).ContentFingerprint;
+        record.FileCrc32 = crc;
+        record.DetailsJson = System.Text.Json.JsonSerializer.Serialize(details, BookRecordJson.Options);
+        record.SourcesJson = draft.Sources.Count > 0
+            ? System.Text.Json.JsonSerializer.Serialize(draft.Sources, BookRecordJson.Options)
+            : null;
+        record.UpdatedUtc = now;
+    }
 
     private async Task QueueScanAsync(int libraryId)
     {
@@ -219,9 +262,10 @@ public class ImportApplyService(
     }
 
     /// <summary>
-    /// The draft as the file should end up: a field left empty in the editor is removed from the file
+    /// The draft as the file should end up: a field the editor shows and left empty is removed from the file; the
+    /// other fields (ids, original title, status, …) are written when known and otherwise left as the file has them
     /// </summary>
-    private static BookMetadata ForWriting(BookMetadata m) => new()
+    private static BookMetadata ForWriting(BookMetadata m) => m with
     {
         Title = m.Title ?? string.Empty,
         Series = m.Series ?? string.Empty,
@@ -229,12 +273,14 @@ public class ImportApplyService(
         Number = m.Number ?? string.Empty,
         Writers = m.Writers ?? [],
         Translators = m.Translators ?? [],
+        Illustrators = m.Illustrators ?? [],
         Publisher = m.Publisher ?? string.Empty,
         Language = m.Language ?? string.Empty,
         ReleaseDate = m.ReleaseDate ?? string.Empty,
         Summary = m.Summary ?? string.Empty,
         Isbn = m.Isbn ?? string.Empty,
         Genres = m.Genres ?? [],
+        Tags = m.Tags ?? [],
     };
 
     /// <summary>

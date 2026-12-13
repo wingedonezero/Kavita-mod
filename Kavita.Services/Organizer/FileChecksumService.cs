@@ -31,6 +31,7 @@ public class FileChecksumService(
     public async Task ScanLibrary(int libraryId, bool forceUpdate = false, CancellationToken ct = default)
     {
         var sw = Stopwatch.StartNew();
+        await LinkBookRecordsAsync(ct);
         var seriesIds = await unitOfWork.FileChecksumRepository.GetSeriesIdsForLibraryAsync(libraryId, ct);
         var updated = 0;
 
@@ -48,10 +49,20 @@ public class FileChecksumService(
     public async Task ScanSeries(int libraryId, int seriesId, bool forceUpdate = false, CancellationToken ct = default)
     {
         var sw = Stopwatch.StartNew();
+        await LinkBookRecordsAsync(ct);
         var updated = await ProcessSeries(seriesId, forceUpdate, ct);
 
         logger.LogInformation("[FileChecksumService] Checksummed {Count} files in series {SeriesId} in {Elapsed} ms",
             updated, seriesId, sw.ElapsedMilliseconds);
+    }
+
+    /// <summary>
+    /// Kavita-mod: links the organizer's book records to the file rows a scan has just made for them
+    /// </summary>
+    private async Task LinkBookRecordsAsync(CancellationToken ct)
+    {
+        var linked = await unitOfWork.OrganizerRepository.LinkBookRecordsToFilesAsync(ct);
+        if (linked > 0) logger.LogInformation("[FileChecksumService] Linked {Count} book records to their files", linked);
     }
 
     /// <returns>How many files were checksummed</returns>

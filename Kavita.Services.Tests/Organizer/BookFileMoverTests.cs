@@ -171,6 +171,28 @@ public class BookFileMoverTests(ITestOutputHelper output) : AbstractDbTest(outpu
         Assert.True(Directory.Exists(Path.Join(root, SeriesFolder)));
     }
 
+    [Fact]
+    public async Task MoveFile_TakesTheBookRecordAlong()
+    {
+        var (unitOfWork, context, _, mover, library) = await Setup();
+        var series = await LoadSeries(context);
+        var special = series.Volumes.SelectMany(v => v.Chapters).SelectMany(c => c.Files)
+            .Single(f => f.FilePath.Contains("/Specials/"));
+        unitOfWork.OrganizerRepository.AddBookRecord(new BookRecord
+        {
+            FilePath = special.FilePath, DetailsJson = "{}", CreatedUtc = DateTime.UtcNow, UpdatedUtc = DateTime.UtcNow,
+        });
+        await unitOfWork.CommitAsync();
+        var root = library.Folders.First().Path;
+
+        var result = await mover.MoveFileAsync(special.Id, $"{SeriesFolder}/Extras/Fanbook.cbz");
+
+        Assert.True(result.Success, result.Error);
+        var record = await context.BookRecord.SingleAsync();
+        Assert.Equal(Kavita.Services.Scanner.Parser.NormalizePath(Path.Join(root, SeriesFolder, "Extras", "Fanbook.cbz")), record.FilePath);
+        Assert.Equal(special.Id, record.MangaFileId);
+    }
+
     [Theory]
     [InlineData("My Dress-Up Darling/My Dress-Up Darling v02.cbz", "already exists")]
     [InlineData("../outside.cbz", "'.' or '..'")]

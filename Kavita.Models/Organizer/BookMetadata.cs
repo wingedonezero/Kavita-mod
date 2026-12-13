@@ -36,6 +36,45 @@ public sealed record BookMetadata
     /// </summary>
     public string? Isbn { get; init; }
     public IList<string>? Genres { get; init; }
+
+    // The fields below are kept in the organizer's record in full; each file format holds what it can of them
+
+    /// <summary>Title to sort by, e.g. without a leading "The"</summary>
+    public string? TitleSort { get; init; }
+    /// <summary>The book's title in its original language</summary>
+    public string? OriginalTitle { get; init; }
+    /// <summary>The language the book was first written in, e.g. "ja"; the language of the original title</summary>
+    public string? OriginalLanguage { get; init; }
+    public string? SeriesSort { get; init; }
+    /// <summary>The series' name in another language or script, e.g. the original Japanese title</summary>
+    public string? LocalizedSeries { get; init; }
+    /// <summary>How many volumes or issues the series has in all, when it is finished</summary>
+    public int? Count { get; init; }
+    /// <summary>ongoing, completed, hiatus or cancelled</summary>
+    public string? Status { get; init; }
+    public string? StoryArc { get; init; }
+    public string? StoryArcNumber { get; init; }
+    /// <summary>Illustrators of a book (light novel art, cover and inserts)</summary>
+    public IList<string>? Illustrators { get; init; }
+    public IList<string>? CoverArtists { get; init; }
+    public IList<string>? Pencillers { get; init; }
+    public IList<string>? Inkers { get; init; }
+    public IList<string>? Colorists { get; init; }
+    public IList<string>? Letterers { get; init; }
+    public IList<string>? Editors { get; init; }
+    public string? Imprint { get; init; }
+    /// <summary>Tags, kept apart from genres (e.g. "isekai")</summary>
+    public IList<string>? Tags { get; init; }
+    /// <summary>Age rating, in ComicInfo's terms (e.g. "Teen", "Mature 17+")</summary>
+    public string? AgeRating { get; init; }
+    public IList<string>? Characters { get; init; }
+    public IList<string>? Teams { get; init; }
+    public IList<string>? Locations { get; init; }
+    public IList<string>? WebLinks { get; init; }
+    /// <summary>digital or print: which release the details (ISBN, date) describe</summary>
+    public string? ReleaseFormat { get; init; }
+    /// <summary>Ids of this book at outside sources, by source (e.g. "ranobedb" → "12350", "anilist" → "86345")</summary>
+    public IDictionary<string, string>? Identifiers { get; init; }
 }
 
 /// <summary>

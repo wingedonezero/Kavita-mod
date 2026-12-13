@@ -1,3 +1,6 @@
+using Parser = Kavita.Services.Scanner.Parser;
+using Kavita.API.Services.Organizer;
+using System.Text.Json;
 using System.IO.Abstractions;
 using System.IO.Compression;
 using Kavita.API.Database;
@@ -29,6 +32,8 @@ public class ImportApplyServiceTests(ITestOutputHelper output) : AbstractDbTest(
     private ImportService _import = null!;
     private ArchiveService _archive = null!;
     private readonly ITaskScheduler _scheduler = Substitute.For<ITaskScheduler>();
+    private readonly IBookRecordIndex _records = Substitute.For<IBookRecordIndex>();
+    private ReadingItemService _readingItems = null!;
     private Library _comics = null!;
 
     public void Dispose()
@@ -46,6 +51,8 @@ public class ImportApplyServiceTests(ITestOutputHelper output) : AbstractDbTest(
             Substitute.For<IMediaErrorService>(), unitOfWork);
         var readingItems = new ReadingItemService(_archive, bookService, directoryService,
             Substitute.For<ILogger<ReadingItemService>>());
+        _readingItems = new ReadingItemService(_archive, bookService, directoryService,
+            Substitute.For<ILogger<ReadingItemService>>(), _records);
         _import = new ImportService(Substitute.For<ILogger<ImportService>>(), unitOfWork, readingItems, new BookNamer());
 
         Directory.CreateDirectory(Path.Combine(_books, "Comics"));
@@ -57,7 +64,7 @@ public class ImportApplyServiceTests(ITestOutputHelper output) : AbstractDbTest(
 
         return new ImportApplyService(Substitute.For<ILogger<ImportApplyService>>(), unitOfWork, _import,
             new BookMetadataWriter(Substitute.For<ILogger<BookMetadataWriter>>()), new BookNamer(),
-            Substitute.For<IFolderWatchService>(), _scheduler);
+            Substitute.For<IFolderWatchService>(), _scheduler, _records);
     }
 
     private string Import(string relative) => Path.Combine(_books, "Import", relative);
@@ -131,6 +138,66 @@ public class ImportApplyServiceTests(ITestOutputHelper output) : AbstractDbTest(
         Assert.True(File.Exists(results[1].Result.TargetPath));
         Assert.True(File.Exists(Import("Set/no-details.cbz")));
         await _scheduler.Received(1).EnqueueScanLibrary(_comics.Id);
+    }
+
+    [Fact]
+    public async Task Apply_KeepsARecord_WithEveryDetail_TheIds_AndWhereEachCameFrom()
+    {
+        var service = await Setup();
+        MakeCbz("a.cbz");
+        var draft = await _import.GetDraftAsync("a.cbz");
+        await _import.SaveDraftAsync(draft with
+        {
+            Metadata = new BookMetadata
+            {
+                Series = "Captain China", Number = "1", ReleaseDate = "1950",
+                Tags = ["adventure serial"], Status = "completed", AgeRating = "Everyone",
+            },
+            LibraryId = _comics.Id,
+            ProviderIds = new Dictionary<string, string> { ["comicvine"] = "123" },
+            Sources = new Dictionary<string, string> { ["series"] = "comicvine", ["number"] = "manual" },
+        });
+
+        var result = await service.ApplyAsync(new ImportApplyRequestDto { RelativePath = "a.cbz" });
+
+        Assert.True(result.Success, result.Error);
+        var record = await _unitOfWork.OrganizerRepository.GetBookRecordByPathAsync(Parser.NormalizePath(result.TargetPath!));
+        Assert.NotNull(record);
+        Assert.Equal(_comics.Id, record.LibraryId);
+        Assert.Equal(result.FileCrc32, record.FileCrc32);
+        Assert.NotNull(record.ContentFingerprint);
+        var details = JsonSerializer.Deserialize<BookMetadata>(record.DetailsJson, BookRecordJson.Options)!;
+        Assert.Equal(["adventure serial"], details.Tags!);
+        Assert.Equal("completed", details.Status);
+        Assert.Equal("123", details.Identifiers!["comicvine"]);
+        Assert.Contains("\"number\":\"manual\"", record.SourcesJson);
+        _records.Received().Invalidate();
+
+        // The file holds what ComicInfo can, including the id as a link
+        var info = _archive.GetComicInfo(result.TargetPath!)!;
+        Assert.Equal("adventure serial", info.Tags);
+        Assert.Contains("https://comicvine.gamespot.com/issue/4000-123/", info.Web);
+    }
+
+    [Fact]
+    public async Task Scan_UsesTheRecord_EvenWithLibraryMetadataOff()
+    {
+        await Setup();
+        MakeCbz("Drop/Some name 5.cbz");
+        var path = Import("Drop/Some name 5.cbz");
+        _records.Find(Parser.NormalizePath(path)).Returns(BookRecordIndex.ToComicInfo(new BookMetadata
+        {
+            Series = "From The Record", Volume = "3", Tags = ["kept apart"], Genres = ["action"], Illustrators = ["An Artist"],
+        }));
+
+        var info = _readingItems.ParseFile(path, Path.GetDirectoryName(path)!, _books, LibraryType.Manga, enableMetadata: false).Info;
+
+        Assert.NotNull(info);
+        Assert.Equal("From The Record", info.Series);
+        Assert.Equal("3", info.Volumes);
+        Assert.Equal("kept apart", info.ComicInfo!.Tags);
+        Assert.Equal("action", info.ComicInfo.Genre);
+        Assert.Equal("An Artist", info.ComicInfo.CoverArtist);
     }
 
     [Fact]
