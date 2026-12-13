@@ -41,6 +41,20 @@ public interface IOrganizerRepository
     void AddImportDraft(ImportDraft draft);
     void RemoveImportDraft(ImportDraft draft);
 
+    /// <summary>The organizer's record of the book at this path (normalised), if there is one</summary>
+    Task<BookRecord?> GetBookRecordByPathAsync(string filePath, CancellationToken ct = default);
+    /// <summary>Records whose book had this content fingerprint</summary>
+    Task<IList<BookRecord>> GetBookRecordsByFingerprintAsync(string contentFingerprint, CancellationToken ct = default);
+    /// <summary>Every record's path and details, for the scanner's lookup</summary>
+    Task<IList<(string FilePath, string DetailsJson)>> GetAllBookRecordDetailsAsync(CancellationToken ct = default);
+    void AddBookRecord(BookRecord record);
+    /// <summary>The record linked to this Kavita file, or else the one at this path</summary>
+    Task<BookRecord?> GetBookRecordForFileAsync(int mangaFileId, string filePath, CancellationToken ct = default);
+    /// <summary>
+    /// Links records to Kavita's file rows with the same path, for records not yet linked. Returns how many were linked.
+    /// </summary>
+    Task<int> LinkBookRecordsToFilesAsync(CancellationToken ct = default);
+
     /// <summary>
     /// A library with its folders
     /// </summary>

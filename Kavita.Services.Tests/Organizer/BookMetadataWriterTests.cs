@@ -310,6 +310,103 @@ public class BookMetadataWriterTests : IDisposable
         Assert.Equal("New", _archiveService.GetComicInfo(path)!.Series);
     }
 
+    private static readonly BookMetadata Full = Sample with
+    {
+        Illustrators = ["shri"],
+        Tags = ["isekai", "harem"],
+        OriginalTitle = "デスマーチ 2",
+        OriginalLanguage = "ja",
+        LocalizedSeries = "デスマーチからはじまる異世界狂想曲",
+        Identifiers = new Dictionary<string, string> { ["ranobedb"] = "12975", ["anilist"] = "86345" },
+    };
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Epub_PeopleAsContributors_IdsTagsAndOriginalTitle(bool epub3)
+    {
+        var path = MakeEpub("book.epub", epub3 ? Epub3Opf : Epub2Opf);
+
+        Assert.True(_writer.Write(path, Full).Success);
+        var opf = Opf(path);
+
+        // Only writers are dc:creator; other readers show every creator as an author
+        Assert.Contains(">Jane Austen</dc:creator>", opf);
+        Assert.Contains(">A Translator</dc:contributor>", opf);
+        Assert.Contains(">shri</dc:contributor>", opf);
+        Assert.DoesNotContain("Some Illustrator", opf);
+        Assert.Contains("<dc:subject>isekai</dc:subject>", opf);
+        Assert.Contains("<dc:subject>Romance</dc:subject>", opf);
+        if (epub3)
+        {
+            Assert.Contains(">ranobedb:12975</dc:identifier>", opf);
+            Assert.Contains(">anilist:86345</dc:identifier>", opf);
+            Assert.Contains("property=\"alternate-script\" xml:lang=\"ja\">デスマーチ 2</meta>", opf);
+            Assert.Contains("property=\"alternate-script\" xml:lang=\"ja\">デスマーチからはじまる異世界狂想曲</meta>", opf);
+        }
+        else
+        {
+            Assert.Contains("opf:scheme=\"ranobedb\">12975</dc:identifier>", opf);
+            Assert.DoesNotContain("alternate-script", opf);
+        }
+
+        // Kavita reads them back: translator, and the illustrator among the artists
+        var info = _bookService.GetComicInfo(path)!;
+        Assert.Equal("Jane Austen", info.Writer);
+        Assert.Contains("A Translator", info.Translator);
+        Assert.Contains("shri", info.CoverArtist);
+
+        // Writing again replaces rather than repeats
+        Assert.True(_writer.Write(path, Full).Success);
+        var again = Opf(path);
+        Assert.Equal(1, CountOf(again, ">shri</dc:contributor>"));
+        Assert.Equal(1, CountOf(again, epub3 ? ">ranobedb:12975<" : ">12975<"));
+    }
+
+    [Fact]
+    public void Epub_NewTitle_DropsStaleSortTitle()
+    {
+        var opf = Epub2Opf.Replace("<meta name=\"cover\"", "<meta name=\"calibre:title_sort\" content=\"Old Title, The\"/><meta name=\"cover\"");
+        var path = MakeEpub("book.epub", opf);
+
+        Assert.True(_writer.Write(path, Sample).Success);
+
+        Assert.DoesNotContain("Old Title, The", Opf(path));
+    }
+
+    [Fact]
+    public void Cbz_FollowsTheSchema_ForOtherReaders()
+    {
+        var path = MakeCbz("issue.cbz", null);
+
+        Assert.True(_writer.Write(path, Full with
+        {
+            Volume = "2.5",
+            Isbn = "0-316-55614-9",
+            Writers = ["Oda, Eiichiro"],
+            AgeRating = "Teen",
+            WebLinks = ["https://example.org/a book"],
+        }).Success);
+        var xml = Encoding.UTF8.GetString(ZipPackaging.ReadEntry(path, "ComicInfo.xml")!);
+
+        Assert.DoesNotContain("<Volume>", xml); // not a whole number
+        Assert.Contains("<GTIN>9780316556149</GTIN>", xml); // ISBN-10 as ISBN-13
+        Assert.Contains("<Writer>Oda Eiichiro</Writer>", xml); // a comma would make two people
+        Assert.Contains("<Penciller>shri</Penciller>", xml);
+        Assert.Contains("<Tags>isekai, harem</Tags>", xml);
+        Assert.Contains("<AgeRating>Teen</AgeRating>", xml);
+        Assert.Contains("<LocalizedSeries>デスマーチからはじまる異世界狂想曲</LocalizedSeries>", xml);
+        Assert.Contains("<Web>https://example.org/a%20book https://ranobedb.org/book/12975 https://anilist.co/manga/86345</Web>", xml);
+        Assert.True(xml.IndexOf("<LocalizedSeries>", StringComparison.Ordinal) < xml.IndexOf("<Summary>", StringComparison.Ordinal));
+
+        var info = _archiveService.GetComicInfo(path)!;
+        Assert.Equal("isekai, harem", info.Tags);
+        Assert.Equal("9780316556149", info.GTIN);
+    }
+
+    private static int CountOf(string text, string part) =>
+        (text.Length - text.Replace(part, string.Empty).Length) / part.Length;
+
     [Fact]
     public void Failure_LeavesOriginalUntouched_AndNoTempFiles()
     {

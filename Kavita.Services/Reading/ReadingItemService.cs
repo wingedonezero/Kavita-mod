@@ -1,6 +1,7 @@
 ﻿using System;
 using System.IO;
 using Kavita.API.Services;
+using Kavita.API.Services.Organizer;
 using Kavita.Models.Entities.Enums;
 using Kavita.Models.Metadata;
 using Kavita.Models.Parser;
@@ -22,10 +23,13 @@ public class ReadingItemService : IReadingItemService
     private readonly BookParser _bookParser;
     private readonly PdfParser _pdfParser;
     private readonly IMediaErrorService _mediaErrorService;
+    private readonly IBookRecordIndex? _bookRecords;
 
     public ReadingItemService(IArchiveService archiveService, IBookService bookService, IImageService imageService,
-        IDirectoryService directoryService, ILogger<ReadingItemService> logger, IMediaErrorService mediaErrorService)
+        IDirectoryService directoryService, ILogger<ReadingItemService> logger, IMediaErrorService mediaErrorService,
+        IBookRecordIndex? bookRecords = null)
     {
+        _bookRecords = bookRecords;
         _archiveService = archiveService;
         _bookService = bookService;
         _imageService = imageService;
@@ -185,25 +189,31 @@ public class ReadingItemService : IReadingItemService
     /// <returns></returns>
     private ParserInfo? Parse(string path, string rootPath, string libraryRoot, LibraryType type, bool enableMetadata)
     {
+        // Kavita-mod: a book the organizer has a record of takes its details from the record, whatever the file says
+        // and whatever the library's Enable Metadata setting is
+        var record = _bookRecords?.Find(path);
+        if (record != null) enableMetadata = true;
+        ComicInfo? Details() => record ?? GetComicInfo(path, enableMetadata);
+
         if (_comicVineParser.IsApplicable(path, type))
         {
-            return _comicVineParser.Parse(path, rootPath, libraryRoot, type, enableMetadata, GetComicInfo(path, enableMetadata));
+            return _comicVineParser.Parse(path, rootPath, libraryRoot, type, enableMetadata, Details());
         }
         if (_imageParser.IsApplicable(path, type))
         {
-            return _imageParser.Parse(path, rootPath, libraryRoot, type, enableMetadata, GetComicInfo(path, enableMetadata));
+            return _imageParser.Parse(path, rootPath, libraryRoot, type, enableMetadata, Details());
         }
         if (_bookParser.IsApplicable(path, type))
         {
-            return _bookParser.Parse(path, rootPath, libraryRoot, type, enableMetadata, GetComicInfo(path, enableMetadata));
+            return _bookParser.Parse(path, rootPath, libraryRoot, type, enableMetadata, Details());
         }
         if (_pdfParser.IsApplicable(path, type))
         {
-            return _pdfParser.Parse(path, rootPath, libraryRoot, type, enableMetadata, GetComicInfo(path, enableMetadata));
+            return _pdfParser.Parse(path, rootPath, libraryRoot, type, enableMetadata, Details());
         }
         if (_basicParser.IsApplicable(path, type))
         {
-            return _basicParser.Parse(path, rootPath, libraryRoot, type, enableMetadata, GetComicInfo(path, enableMetadata));
+            return _basicParser.Parse(path, rootPath, libraryRoot, type, enableMetadata, Details());
         }
 
         return null;

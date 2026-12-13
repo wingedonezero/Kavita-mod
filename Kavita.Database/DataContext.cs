@@ -47,6 +47,7 @@ public sealed class DataContext : IdentityDbContext<AppUser, AppRole, int,
     public DbSet<MangaFileChecksum> MangaFileChecksum { get; set; } = null!; // Kavita-mod
     public DbSet<OrganizerSetting> OrganizerSetting { get; set; } = null!; // Kavita-mod
     public DbSet<ImportDraft> ImportDraft { get; set; } = null!; // Kavita-mod
+    public DbSet<BookRecord> BookRecord { get; set; } = null!; // Kavita-mod
     public DbSet<AppUserProgress> AppUserProgresses { get; set; } = null!;
     public DbSet<AppUserRating> AppUserRating { get; set; } = null!;
     public DbSet<ServerSetting> ServerSetting { get; set; } = null!;
@@ -591,6 +592,13 @@ public sealed class DataContext : IdentityDbContext<AppUser, AppRole, int,
         // Kavita-mod: organizer settings, keyed by name
         builder.Entity<OrganizerSetting>().HasKey(s => s.Key);
         builder.Entity<ImportDraft>().HasIndex(d => d.RelativePath).IsUnique();
+        builder.Entity<BookRecord>().HasIndex(r => r.FilePath).IsUnique();
+        builder.Entity<BookRecord>().HasIndex(r => r.ContentFingerprint);
+        builder.Entity<BookRecord>()
+            .HasOne(r => r.MangaFile)
+            .WithMany()
+            .HasForeignKey(r => r.MangaFileId)
+            .OnDelete(DeleteBehavior.SetNull);
 
         // Kavita-mod: checksum history, removed with its file
         builder.Entity<MangaFileChecksum>(entity =>

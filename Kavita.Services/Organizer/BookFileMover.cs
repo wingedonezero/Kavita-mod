@@ -29,7 +29,8 @@ public class BookFileMover(
     ILogger<BookFileMover> logger,
     IUnitOfWork unitOfWork,
     IDirectoryService directoryService,
-    ILibraryWatcher libraryWatcher)
+    ILibraryWatcher libraryWatcher,
+    IBookRecordIndex? bookRecords = null)
     : IBookFileMover
 {
     private static SemaphoreSlim Gate => OrganizerLock.Gate;
@@ -74,9 +75,10 @@ public class BookFileMover(
 
             try
             {
-                UpdateFileRecord(file, target);
+                await UpdateFileRecord(file, target, ct);
                 UpdateSeriesFolders(series);
                 await unitOfWork.CommitAsync(ct);
+                bookRecords?.Invalidate();
             }
             catch (Exception ex)
             {
@@ -144,10 +146,11 @@ public class BookFileMover(
             {
                 foreach (var (file, path) in newPaths)
                 {
-                    UpdateFileRecord(file, path);
+                    await UpdateFileRecord(file, path, ct);
                 }
                 UpdateSeriesFolders(series);
                 await unitOfWork.CommitAsync(ct);
+                bookRecords?.Invalidate();
             }
             catch (Exception ex)
             {
@@ -175,10 +178,19 @@ public class BookFileMover(
     }
 
     /// <summary>
-    /// Sets the file's path fields exactly as a fresh scan would, so the next scan finds the same record
+    /// Sets the file's path fields exactly as a fresh scan would, so the next scan finds the same record, and moves
+    /// the organizer's book record with it
     /// </summary>
-    private static void UpdateFileRecord(MangaFile file, string path)
+    private async Task UpdateFileRecord(MangaFile file, string path, CancellationToken ct)
     {
+        var record = await unitOfWork.OrganizerRepository.GetBookRecordForFileAsync(file.Id, file.FilePath, ct);
+        if (record != null)
+        {
+            record.FilePath = Parser.NormalizePath(path);
+            record.MangaFileId = file.Id;
+            record.UpdatedUtc = DateTime.UtcNow;
+        }
+
         file.FilePath = Parser.NormalizePath(path);
         file.FileName = Parser.RemoveExtensionIfSupported(path);
         file.Extension = Path.GetExtension(path).ToLowerInvariant();

@@ -102,6 +102,22 @@
             }
           </div>
         </div>
+        <div class="row g-0">
+          <div class="col-md-6 mb-3 pe-md-2">
+            @if (editForm.get('tags'); as c) {
+              <app-setting-item [title]="t('tags-label')" [subtitle]="t('comma-help')" [showEdit]="false" [toggleOnViewClick]="false" [control]="c">
+                <ng-template #view><input class="form-control" formControlName="tags" type="text" [appFormField]="c"></ng-template>
+              </app-setting-item>
+            }
+          </div>
+          <div class="col-md-6 mb-3">
+            @if (editForm.get('illustrators'); as c) {
+              <app-setting-item [title]="t('illustrators-label')" [subtitle]="t('comma-help')" [showEdit]="false" [toggleOnViewClick]="false" [control]="c">
+                <ng-template #view><input class="form-control" formControlName="illustrators" type="text" [appFormField]="c"></ng-template>
+              </app-setting-item>
+            }
+          </div>
+        </div>
         <div class="row">
           <div class="col-md-12 mb-3">
             @if (editForm.get('summary'); as c) {

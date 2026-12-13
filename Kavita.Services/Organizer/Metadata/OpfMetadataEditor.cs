@@ -14,9 +14,16 @@ namespace Kavita.Services.Organizer.Metadata;
 /// Kavita-mod: edits the metadata in an EPUB's OPF package document. Only the fields asked for are touched; every
 /// other element, attribute, comment and namespace prefix is kept as written, and the package's unique
 /// identifier is never changed. EPUB 3 gets the standard forms (belongs-to-collection, role refinements,
-/// dcterms:modified); EPUB 2 gets the opf: attribute forms. The calibre:series metas are written for both, since
-/// many readers only know those.
+/// alternate-script, dcterms:modified); EPUB 2 gets the opf: attribute forms. The calibre:series metas are written
+/// for both, since many readers only know those.
 /// </summary>
+/// <remarks>
+/// Writers are dc:creator; translators, illustrators, cover artists and editors are dc:contributor with their role,
+/// since KOReader, Calibre and Calibre-Web show every dc:creator as an author. Genres and tags both go in dc:subject
+/// (EPUB has one list). Ids at outside sources go in dc:identifier as "source:id" (EPUB 3) or with opf:scheme
+/// (EPUB 2), the forms Calibre, Calibre-Web and KOReader read. Format research:
+/// ~/Downloads/kavita-mod-research/format-metadata.md (outside the repo).
+/// </remarks>
 /// <remarks>
 /// Uses XmlDocument rather than XDocument: XDocument does not remember prefixes, so a package that declares
 /// xmlns:opf would come back as &lt;opf:metadata&gt;, changing parts of the file nobody asked to change.
@@ -26,6 +33,7 @@ public static partial class OpfMetadataEditor
     private const string OpfNs = "http://www.idpf.org/2007/opf";
     private const string DcNs = "http://purl.org/dc/elements/1.1/";
     private const string IdPrefix = "kavitamod-";
+    private const string XmlNs = "http://www.w3.org/XML/1998/namespace";
 
     [GeneratedRegex(@"^\d{4}(-\d{2}(-\d{2})?)?$")]
     private static partial Regex DatePattern();
@@ -45,16 +53,22 @@ public static partial class OpfMetadataEditor
 
         var c = new Context(doc, package, meta, nowUtc);
 
-        SetTitle(c, metadata.Title);
-        SetCreators(c, metadata.Writers, "aut", isWriter: true);
-        SetCreators(c, metadata.Translators, "trl", isWriter: false);
+        SetTitle(c, metadata.Title, metadata.TitleSort, metadata.OriginalTitle, metadata.OriginalLanguage);
+        SetPeople(c, metadata.Writers, "aut");
+        SetPeople(c, metadata.Translators, "trl");
+        SetPeople(c, metadata.Illustrators, "ill");
+        SetPeople(c, metadata.CoverArtists, "cov");
+        SetPeople(c, metadata.Editors, "edt");
         SetSingle(c, "publisher", metadata.Publisher);
         SetLanguage(c, metadata.Language);
         SetDate(c, metadata.ReleaseDate);
         SetSingle(c, "description", metadata.Summary);
-        SetSubjects(c, metadata.Genres);
+        SetSubjects(c, metadata.Genres == null && metadata.Tags == null
+            ? null
+            : (metadata.Genres ?? []).Concat(metadata.Tags ?? []).ToList());
         SetIsbn(c, metadata.Isbn);
-        SetSeries(c, metadata.Series, metadata.Volume ?? metadata.Number);
+        SetIdentifiers(c, metadata.Identifiers);
+        SetSeries(c, metadata.Series, metadata.Volume ?? metadata.Number, metadata.LocalizedSeries, metadata.OriginalLanguage);
         if (c.IsEpub3)
         {
             SetModified(c);
@@ -216,6 +230,13 @@ public static partial class OpfMetadataEditor
             element.Attributes.Append(attribute);
         }
 
+        public void SetLang(XmlElement element, string language)
+        {
+            var attribute = Doc.CreateAttribute("xml", "lang", XmlNs);
+            attribute.Value = language;
+            element.Attributes.Append(attribute);
+        }
+
         public void Add(XmlElement element)
         {
             var trailing = Metadata.LastChild;
@@ -302,7 +323,11 @@ public static partial class OpfMetadataEditor
         }
     }
 
-    private static void SetTitle(Context c, string? title)
+    /// <summary>
+    /// Sets the main title. Sort forms and alternate scripts that belonged to the old title are removed, so none is
+    /// left contradicting the new one, then written again from what is given.
+    /// </summary>
+    private static void SetTitle(Context c, string? title, string? titleSort, string? originalTitle, string? originalLanguage)
     {
         if (XmlEditing.IsBlank(title)) return; // An EPUB must keep a title
 
@@ -312,11 +337,48 @@ public static partial class OpfMetadataEditor
                    ?? titles.FirstOrDefault();
         if (main == null)
         {
-            c.Add(c.NewDc("title", title!.Trim()));
-            return;
+            main = c.NewDc("title", title!.Trim());
+            c.Add(main);
+        }
+        else
+        {
+            main.InnerText = title!.Trim();
         }
 
-        main.InnerText = title!.Trim();
+        foreach (var stale in c.RefinementsOf(main).Where(r => r.GetAttribute("property") is "file-as" or "alternate-script").ToList())
+        {
+            c.Remove(stale);
+        }
+        foreach (var stale in c.Metas().Where(m => m.GetAttribute("name") == "calibre:title_sort").ToList())
+        {
+            c.Remove(stale);
+        }
+
+        if (!XmlEditing.IsBlank(titleSort))
+        {
+            var sort = c.NewMeta(string.Empty);
+            sort.SetAttribute("name", "calibre:title_sort");
+            sort.SetAttribute("content", titleSort!.Trim());
+            c.Add(sort);
+        }
+
+        // The original-language title, as an alternate script of the title (EPUB 3 only; EPUB 2 has no form for it)
+        if (c.IsEpub3 && !XmlEditing.IsBlank(originalTitle) && !XmlEditing.IsBlank(originalLanguage) &&
+            originalTitle!.Trim() != title.Trim())
+        {
+            var id = main.GetAttribute("id");
+            if (string.IsNullOrEmpty(id))
+            {
+                id = c.NewId("title");
+                main.SetAttribute("id", id);
+            }
+
+            var alternate = c.NewMeta(originalTitle.Trim());
+            alternate.SetAttribute("refines", "#" + id);
+            alternate.SetAttribute("property", "alternate-script");
+            c.SetLang(alternate, originalLanguage!.Trim());
+            c.Add(alternate);
+        }
     }
 
     private static string? RoleOf(Context c, XmlElement creator)
@@ -329,17 +391,22 @@ public static partial class OpfMetadataEditor
         return refinement?.InnerText.Trim().ToLowerInvariant();
     }
 
-    private static void SetCreators(Context c, IList<string>? names, string role, bool isWriter)
+    /// <summary>
+    /// Replaces the people with one role. Writers ("aut") are dc:creator; every other role is dc:contributor, so
+    /// readers that list every creator as an author do not list translators or illustrators among them.
+    /// </summary>
+    private static void SetPeople(Context c, IList<string>? names, string role)
     {
         if (names == null) return;
 
+        var isWriter = role == "aut";
         var existing = c.Dc("creator").Concat(c.Dc("contributor"))
             .Where(e =>
             {
                 var r = RoleOf(c, e);
                 return isWriter
                     ? e.LocalName == "creator" && (r == null || r == "aut")
-                    : r == role;
+                    : r == role || (role == "ill" && r == "art");
             })
             .ToList();
         foreach (var element in existing)
@@ -349,10 +416,10 @@ public static partial class OpfMetadataEditor
 
         foreach (var name in names.Where(n => !XmlEditing.IsBlank(n)).Select(n => n.Trim()).Distinct())
         {
-            var creator = c.NewDc("creator", name);
+            var creator = c.NewDc(isWriter ? "creator" : "contributor", name);
             if (c.IsEpub3)
             {
-                var id = c.NewId("creator");
+                var id = c.NewId(isWriter ? "creator" : "contributor");
                 creator.SetAttribute("id", id);
                 c.Add(creator);
                 var refinement = c.NewMeta(role);
@@ -474,6 +541,40 @@ public static partial class OpfMetadataEditor
         c.Add(epub2Identifier);
     }
 
+    /// <summary>
+    /// Writes each id at an outside source as its own identifier, replacing an earlier one for the same source.
+    /// EPUB 3: "ranobedb:12350"; EPUB 2: opf:scheme="ranobedb" with "12350". The package's unique identifier is kept.
+    /// </summary>
+    private static void SetIdentifiers(Context c, IDictionary<string, string>? identifiers)
+    {
+        if (identifiers == null) return;
+
+        foreach (var (source, id) in identifiers)
+        {
+            if (XmlEditing.IsBlank(source) || XmlEditing.IsBlank(id)) continue;
+            var scheme = source.Trim().ToLowerInvariant();
+
+            var existing = c.Dc("identifier").Where(i =>
+                i.GetAttribute("id") != c.UniqueIdentifierId &&
+                (i.GetAttribute("scheme", OpfNs).Equals(scheme, StringComparison.OrdinalIgnoreCase) ||
+                 i.InnerText.Trim().StartsWith(scheme + ":", StringComparison.OrdinalIgnoreCase))).ToList();
+            foreach (var element in existing)
+            {
+                c.RemoveWithRefinements(element);
+            }
+
+            if (c.IsEpub3)
+            {
+                c.Add(c.NewDc("identifier", $"{scheme}:{id.Trim()}"));
+                continue;
+            }
+
+            var identifier = c.NewDc("identifier", id.Trim());
+            c.SetOpfAttribute(identifier, "scheme", scheme);
+            c.Add(identifier);
+        }
+    }
+
     private static bool IsSeriesCollection(Context c, XmlElement meta)
     {
         if (meta.GetAttribute("property") != "belongs-to-collection") return false;
@@ -484,7 +585,8 @@ public static partial class OpfMetadataEditor
         return type == null || type.InnerText.Trim() == "series";
     }
 
-    private static void SetSeries(Context c, string? series, string? index)
+    private static void SetSeries(Context c, string? series, string? index, string? localizedSeries = null,
+        string? originalLanguage = null)
     {
         if (series == null && index == null) return;
 
@@ -502,9 +604,9 @@ public static partial class OpfMetadataEditor
         var newIndex = index ?? currentIndex;
 
         var hasIndex = !XmlEditing.IsBlank(newIndex);
-        if (hasIndex && !decimal.TryParse(newIndex, NumberStyles.Number, CultureInfo.InvariantCulture, out _))
+        if (hasIndex && (!decimal.TryParse(newIndex, NumberStyles.Number, CultureInfo.InvariantCulture, out var position) || position < 0))
         {
-            throw new ArgumentException($"Series position '{newIndex}' must be a number");
+            throw new ArgumentException($"Series position '{newIndex}' must be a number, 0 or more");
         }
 
         foreach (var element in calibreSeries.Concat(calibreIndex))
@@ -533,10 +635,20 @@ public static partial class OpfMetadataEditor
 
             if (hasIndex)
             {
-                var position = c.NewMeta(newIndex!.Trim());
-                position.SetAttribute("refines", "#" + id);
-                position.SetAttribute("property", "group-position");
-                c.Add(position);
+                var groupPosition = c.NewMeta(newIndex!.Trim());
+                groupPosition.SetAttribute("refines", "#" + id);
+                groupPosition.SetAttribute("property", "group-position");
+                c.Add(groupPosition);
+            }
+
+            // The series' name in its original script, e.g. the Japanese title
+            if (!XmlEditing.IsBlank(localizedSeries) && !XmlEditing.IsBlank(originalLanguage) && localizedSeries!.Trim() != newSeries)
+            {
+                var alternate = c.NewMeta(localizedSeries.Trim());
+                alternate.SetAttribute("refines", "#" + id);
+                alternate.SetAttribute("property", "alternate-script");
+                c.SetLang(alternate, originalLanguage!.Trim());
+                c.Add(alternate);
             }
         }
 

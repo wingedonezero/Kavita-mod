@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Xml.Linq;
 using Kavita.Models.Organizer;
@@ -7,8 +8,11 @@ using Kavita.Models.Organizer;
 namespace Kavita.Services.Organizer.Metadata;
 
 /// <summary>
-/// Kavita-mod: edits or creates a ComicInfo.xml (Anansi ComicInfo schema). Only the fields asked for are touched;
-/// elements this editor does not know about are kept. New elements go in the schema's order.
+/// Kavita-mod: edits or creates a ComicInfo.xml (Anansi ComicInfo schema v2.0, with v2.1's Translator, Tags,
+/// StoryArcNumber and GTIN, and Kavita's LocalizedSeries and SeriesSort). Only the fields asked for are touched;
+/// elements this editor does not know about are kept. New elements go in the schema's order. Values are written the
+/// way other readers (Komga, ComicTagger, YACReader) expect: whole-number Volume and Count, comma-separated lists with
+/// no commas inside a name, space-separated Web links, ISBN-13 in GTIN, and only the schema's AgeRating values.
 /// </summary>
 public static class ComicInfoEditor
 {
@@ -17,12 +21,19 @@ public static class ComicInfoEditor
     /// </summary>
     private static readonly string[] SchemaOrder =
     [
-        "Title", "Series", "Number", "Count", "Volume", "AlternateSeries", "AlternateNumber", "AlternateCount",
+        "Title", "Series", "LocalizedSeries", "SeriesSort", "Number", "Count", "Volume", "AlternateSeries", "AlternateNumber", "AlternateCount",
         "Summary", "Notes", "Year", "Month", "Day", "Writer", "Penciller", "Inker", "Colorist", "Letterer",
         "CoverArtist", "Editor", "Translator", "Publisher", "Imprint", "Genre", "Tags", "Web", "PageCount",
         "LanguageISO", "Format", "BlackAndWhite", "Manga", "Characters", "Teams", "Locations", "ScanInformation",
         "StoryArc", "StoryArcNumber", "SeriesGroup", "AgeRating", "Pages", "CommunityRating", "MainCharacterOrTeam",
         "Review", "GTIN",
+    ];
+
+    /// <summary>The AgeRating values the schema allows</summary>
+    private static readonly string[] AgeRatings =
+    [
+        "Unknown", "Adults Only 18+", "Early Childhood", "Everyone", "Everyone 10+", "G", "Kids to Adults", "M",
+        "MA15+", "Mature 17+", "PG", "R18+", "Rating Pending", "Teen", "X18+",
     ];
 
     private static readonly XNamespace Xsi = "http://www.w3.org/2001/XMLSchema-instance";
@@ -45,25 +56,87 @@ public static class ComicInfoEditor
 
         Set(root, indent, "Title", metadata.Title);
         Set(root, indent, "Series", metadata.Series);
+        Set(root, indent, "LocalizedSeries", metadata.LocalizedSeries);
+        Set(root, indent, "SeriesSort", metadata.SeriesSort);
         Set(root, indent, "Number", metadata.Number);
-        Set(root, indent, "Volume", metadata.Volume);
+        Set(root, indent, "Count", metadata.Count is > 0 ? metadata.Count.Value.ToString(CultureInfo.InvariantCulture) : null);
+        Set(root, indent, "Volume", WholeNumber(metadata.Volume));
         Set(root, indent, "Summary", metadata.Summary);
         SetDate(root, indent, metadata.ReleaseDate);
-        Set(root, indent, "Writer", Join(metadata.Writers, ", "));
-        Set(root, indent, "Translator", Join(metadata.Translators, ", "));
+        Set(root, indent, "Writer", People(metadata.Writers));
+        // ComicInfo's Penciller is the artist; a light novel's or manga's illustrator goes there
+        Set(root, indent, "Penciller", People(Merge(metadata.Pencillers, metadata.Illustrators)));
+        Set(root, indent, "Inker", People(metadata.Inkers));
+        Set(root, indent, "Colorist", People(metadata.Colorists));
+        Set(root, indent, "Letterer", People(metadata.Letterers));
+        Set(root, indent, "CoverArtist", People(metadata.CoverArtists));
+        Set(root, indent, "Editor", People(metadata.Editors));
+        Set(root, indent, "Translator", People(metadata.Translators));
         Set(root, indent, "Publisher", metadata.Publisher);
-        Set(root, indent, "Genre", Join(metadata.Genres, ","));
+        Set(root, indent, "Imprint", metadata.Imprint);
+        Set(root, indent, "Genre", People(metadata.Genres));
+        Set(root, indent, "Tags", People(metadata.Tags));
+        Set(root, indent, "Web", Links(ProviderLinks.AllLinks(metadata.WebLinks, metadata.Identifiers)));
         Set(root, indent, "LanguageISO", metadata.Language);
-        Set(root, indent, "GTIN", NormalizeIsbn(metadata.Isbn));
+        Set(root, indent, "Characters", People(metadata.Characters));
+        Set(root, indent, "Teams", People(metadata.Teams));
+        Set(root, indent, "Locations", People(metadata.Locations));
+        Set(root, indent, "StoryArc", metadata.StoryArc);
+        Set(root, indent, "StoryArcNumber", metadata.StoryArcNumber);
+        Set(root, indent, "AgeRating", AgeRating(metadata.AgeRating));
+        Set(root, indent, "GTIN", ToIsbn13(NormalizeIsbn(metadata.Isbn)));
 
         return XmlEditing.Save(doc);
     }
 
-    private static string? Join(IList<string>? values, string separator)
+    /// <summary>
+    /// A comma-separated list; a comma inside one name would split it into two, so it is dropped
+    /// </summary>
+    private static string? People(IList<string>? values)
     {
         if (values == null) return null;
 
-        return string.Join(separator, values.Where(v => !XmlEditing.IsBlank(v)).Select(XmlEditing.Clean).Distinct());
+        return string.Join(", ", values.Where(v => !XmlEditing.IsBlank(v))
+            .Select(v => XmlEditing.Clean(v.Replace(',', ' ')).Replace("  ", " ").Trim())
+            .Distinct(StringComparer.OrdinalIgnoreCase));
+    }
+
+    private static IList<string>? Merge(IList<string>? first, IList<string>? second) =>
+        first == null && second == null ? null : (first ?? []).Concat(second ?? []).ToList();
+
+    /// <summary>Web links are space-separated; a space inside a link is percent-encoded</summary>
+    private static string? Links(IList<string>? links) =>
+        links == null ? null : string.Join(" ", links.Select(l => l.Trim().Replace(" ", "%20")));
+
+    /// <summary>The schema's Volume is a whole number; "2.0" becomes "2", and a half volume is left out of the file</summary>
+    private static string? WholeNumber(string? volume)
+    {
+        if (volume == null) return null;
+        if (XmlEditing.IsBlank(volume)) return string.Empty;
+
+        return decimal.TryParse(volume.Trim(), NumberStyles.Number, CultureInfo.InvariantCulture, out var number) &&
+               number == decimal.Truncate(number) && number >= 0
+            ? decimal.Truncate(number).ToString(CultureInfo.InvariantCulture)
+            : string.Empty;
+    }
+
+    private static string? AgeRating(string? rating)
+    {
+        if (rating == null) return null;
+        if (XmlEditing.IsBlank(rating)) return string.Empty;
+
+        return AgeRatings.FirstOrDefault(r => r.Equals(rating.Trim(), StringComparison.OrdinalIgnoreCase)) ?? string.Empty;
+    }
+
+    /// <summary>GTIN holds 13 digits; an ISBN-10 becomes its 978-prefixed ISBN-13</summary>
+    private static string? ToIsbn13(string? isbn)
+    {
+        if (isbn is not { Length: 10 }) return isbn;
+
+        var body = "978" + isbn[..9];
+        var sum = body.Select((ch, i) => (ch - '0') * (i % 2 == 0 ? 1 : 3)).Sum();
+
+        return body + ((10 - sum % 10) % 10).ToString(CultureInfo.InvariantCulture);
     }
 
     private static string? NormalizeIsbn(string? isbn)

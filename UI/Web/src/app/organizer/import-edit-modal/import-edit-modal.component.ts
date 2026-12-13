@@ -9,7 +9,7 @@ import {debounceTime, switchMap} from 'rxjs';
 import {OrganizerService} from '../../_services/organizer.service';
 import {LibraryService} from '../../_services/library.service';
 import {
-  BookKind, ImportDraft, ImportItem, ImportNamePreview, MetadataCandidate, MetadataMatch, MetadataProvider
+  BookKind, BookMetadata, ImportDraft, ImportItem, ImportNamePreview, MetadataCandidate, MetadataMatch, MetadataProvider
 } from '../../_models/organizer/import';
 import {Library} from '../../_models/library/library';
 import {Tabs} from '../../_models/tabs';
@@ -53,6 +53,10 @@ export class ImportEditModalComponent implements OnInit {
   libraries = signal<Library[]>([]);
   preview = signal<ImportNamePreview | null>(null);
   providerIds: Record<string, string> = {};
+  /** Fields the form has no box for, carried through untouched (e.g. ids, status, original title) */
+  extra: Partial<BookMetadata> = {};
+  /** Where each field's value came from, and the value it had then, to tell later hand edits apart */
+  private sources: Record<string, {source: string, value: string}> = {};
 
   // Search tab
   providers = signal<MetadataProvider[]>([]);
@@ -78,6 +82,8 @@ export class ImportEditModalComponent implements OnInit {
     summary: new FormControl<string>(''),
     isbn: new FormControl<string>(''),
     genres: new FormControl<string>(''),
+    tags: new FormControl<string>(''),
+    illustrators: new FormControl<string>(''),
     libraryId: new FormControl<number | null>(null),
     kind: new FormControl<BookKind | null>(null),
     startYear: new FormControl<string>(''),
@@ -97,9 +103,15 @@ export class ImportEditModalComponent implements OnInit {
         writers: (m.writers ?? []).join(', '), translators: (m.translators ?? []).join(', '),
         publisher: m.publisher ?? '', language: m.language ?? '', releaseDate: m.releaseDate ?? '',
         summary: m.summary ?? '', isbn: m.isbn ?? '', genres: (m.genres ?? []).join(', '),
+        tags: (m.tags ?? []).join(', '), illustrators: (m.illustrators ?? []).join(', '),
         libraryId: draft.libraryId, kind: draft.kind, startYear: draft.startYear ?? '', edition: draft.edition ?? '',
       });
       this.providerIds = {...(draft.providerIds ?? {})};
+      this.extra = this.extraFields(m);
+      const values = this.editForm.getRawValue() as Record<string, unknown>;
+      for (const [field, source] of Object.entries(draft.sources ?? {})) {
+        this.sources[field] = {source, value: String(values[field] ?? '')};
+      }
       this.queryControl.setValue(m.series ?? m.title ?? '');
       this.isbnControl.setValue(m.isbn ?? '');
       this.loading.set(false);
@@ -162,6 +174,19 @@ export class ImportEditModalComponent implements OnInit {
       patch[row.field] = row.incoming;
     }
     this.editForm.patchValue(patch);
+    for (const [field, value] of Object.entries(patch)) this.sources[field] = {source: match.provider, value};
+    // Fields with no box (ids, status, original title, …) come along whole
+    const extra = this.extraFields(match.metadata);
+    this.extra = {...this.extra, ...extra};
+    for (const field of Object.keys(extra)) this.sources[field] = {source: match.provider, value: ''};
+    if (match.metadata.tags?.length) {
+      this.editForm.patchValue({tags: match.metadata.tags.join(', ')});
+      this.sources['tags'] = {source: match.provider, value: match.metadata.tags.join(', ')};
+    }
+    if (match.metadata.illustrators?.length) {
+      this.editForm.patchValue({illustrators: match.metadata.illustrators.join(', ')});
+      this.sources['illustrators'] = {source: match.provider, value: match.metadata.illustrators.join(', ')};
+    }
     this.providerIds[match.provider] = match.providerId;
     this.toastr.info(translate('import-edit-modal.match-used'));
     this.activeId = Tabs.General;
@@ -211,6 +236,13 @@ export class ImportEditModalComponent implements OnInit {
     });
   }
 
+  /** The details a form box does not show */
+  private extraFields(m: BookMetadata): Partial<BookMetadata> {
+    const shown = new Set(['title', 'series', 'volume', 'number', 'writers', 'translators', 'publisher', 'language',
+      'releaseDate', 'summary', 'isbn', 'genres', 'tags', 'illustrators']);
+    return Object.fromEntries(Object.entries(m).filter(([k, v]) => !shown.has(k) && v !== null && v !== undefined));
+  }
+
   private toDraft(): ImportDraft {
     const v = this.editForm.getRawValue();
     const text = (value: string | null) => value && value.trim() !== '' ? value.trim() : null;
@@ -218,14 +250,29 @@ export class ImportEditModalComponent implements OnInit {
       ? value.split(',').map(x => x.trim()).filter(x => x !== '')
       : null;
 
+    // A field still holding the value its source gave keeps that source; one changed since is a hand edit
+    const sources: Record<string, string> = {};
+    const values = v as Record<string, unknown>;
+    for (const [field, value] of Object.entries(values)) {
+      const known = this.sources[field];
+      const now = String(value ?? '');
+      if (known && (known.value === now || !(field in this.editForm.controls))) sources[field] = known.source;
+      else if (known || now !== '') sources[field] = known ? 'manual' : (this.item.hasMetadata ? 'file' : 'name');
+    }
+    for (const field of Object.keys(this.extra)) {
+      if (this.sources[field]) sources[field] = this.sources[field].source;
+    }
+
     return {
       relativePath: this.item.relativePath,
       metadata: {
+        ...this.extra,
         title: text(v.title), series: text(v.series), volume: text(v.volume), number: text(v.number),
         writers: list(v.writers), translators: list(v.translators), publisher: text(v.publisher),
         language: text(v.language), releaseDate: text(v.releaseDate), summary: text(v.summary),
-        isbn: text(v.isbn), genres: list(v.genres),
+        isbn: text(v.isbn), genres: list(v.genres), tags: list(v.tags), illustrators: list(v.illustrators),
       },
+      sources,
       libraryId: v.libraryId === null ? null : Number(v.libraryId),
       kind: v.kind === null || (v.kind as unknown) === '' ? null : Number(v.kind),
       startYear: text(v.startYear),

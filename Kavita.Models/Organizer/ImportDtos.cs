@@ -112,6 +112,8 @@ public sealed record ImportDraftDto
     public string? Edition { get; init; }
     /// <summary>Provider ids of the match chosen, by provider (e.g. "ranobedb" → "12350")</summary>
     public Dictionary<string, string> ProviderIds { get; init; } = [];
+    /// <summary>Where each field's value came from, by field name (e.g. "title" → "ranobedb", "series" → "manual")</summary>
+    public Dictionary<string, string> Sources { get; init; } = [];
     /// <summary>True when this draft has been saved; false when it is only what the file itself says</summary>
     public bool Saved { get; init; }
 }

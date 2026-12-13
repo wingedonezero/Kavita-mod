@@ -2033,6 +2033,8 @@
         "language-label": "Language",
         "isbn-label": "ISBN",
         "genres-label": "Genres",
+        "tags-label": "Tags",
+        "illustrators-label": "Illustrators",
         "summary-label": "Summary",
         "library-label": "Library",
         "choose-library": "Choose a library",

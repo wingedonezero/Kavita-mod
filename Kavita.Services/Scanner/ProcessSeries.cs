@@ -55,6 +55,8 @@ internal sealed record UpdateChapterComicInfoArgs
     public required ComicInfo? ComicInfo { get; init; }
     public required Dictionary<string, Person> DatabasePeople { get; init; }
     public bool ForceUpdate { get; init; } = false;
+    /// <summary>Kavita-mod: the path of the file the details were read from</summary>
+    public string? FilePath { get; init; }
 }
 
 internal sealed record TemporaryPerson(string Name, string NormalizedName);
@@ -816,6 +818,7 @@ public class ProcessSeries(
                     ComicInfo = info.ComicInfo,
                     DatabasePeople = args.DatabasePeople,
                     ForceUpdate = args.ForceUpdate,
+                    FilePath = info.FullFilePath,
                 });
             }
             catch (Exception ex)
@@ -947,7 +950,11 @@ public class ProcessSeries(
         var chapter = args.Chapter;
 
         if (comicInfo == null) return;
-        var firstFile = chapter.Files.MinBy(x => x.Chapter);
+        // Kavita-mod: check the file the details came from. When a chapter's file was replaced (renamed or filed anew),
+        // the first file in the list can still be the old entry, which no longer exists, so the chapter looked
+        // unchanged and kept its old details.
+        var firstFile = (args.FilePath == null ? null : chapter.Files.FirstOrDefault(f => f.FilePath == args.FilePath))
+                        ?? chapter.Files.MinBy(x => x.Chapter);
         if (firstFile == null ||
             cacheHelper.IsFileUnmodifiedSinceCreationOrLastScan(chapter, args.ForceUpdate, firstFile)) return;
 
