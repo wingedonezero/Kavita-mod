@@ -45,6 +45,7 @@ public sealed class DataContext : IdentityDbContext<AppUser, AppRole, int,
     public DbSet<AppUser> AppUser { get; set; } = null!;
     public DbSet<MangaFile> MangaFile { get; set; } = null!;
     public DbSet<MangaFileChecksum> MangaFileChecksum { get; set; } = null!; // Kavita-mod
+    public DbSet<OrganizerSetting> OrganizerSetting { get; set; } = null!; // Kavita-mod
     public DbSet<AppUserProgress> AppUserProgresses { get; set; } = null!;
     public DbSet<AppUserRating> AppUserRating { get; set; } = null!;
     public DbSet<ServerSetting> ServerSetting { get; set; } = null!;
@@ -585,6 +586,9 @@ public sealed class DataContext : IdentityDbContext<AppUser, AppRole, int,
             entity.HasIndex(f => f.ContentFingerprint)
                 .HasDatabaseName("IX_MangaFile_ContentFingerprint");
         });
+
+        // Kavita-mod: organizer settings, keyed by name
+        builder.Entity<OrganizerSetting>().HasKey(s => s.Key);
 
         // Kavita-mod: checksum history, removed with its file
         builder.Entity<MangaFileChecksum>(entity =>

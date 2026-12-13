@@ -11,8 +11,42 @@ namespace Kavita.Server.Controllers;
 /// Kavita-mod: library organizer. Admin only.
 /// </summary>
 [Authorize(Policy = PolicyGroups.AdminPolicy)]
-public class OrganizerController(IBookFileMover bookFileMover) : BaseApiController
+public class OrganizerController(IBookFileMover bookFileMover, IImportService importService) : BaseApiController
 {
+    /// <summary>
+    /// The organizer's settings
+    /// </summary>
+    [HttpGet("settings")]
+    public async Task<ActionResult<OrganizerSettingsDto>> GetSettings()
+    {
+        return Ok(await importService.GetSettingsAsync(HttpContext.RequestAborted));
+    }
+
+    /// <summary>
+    /// Sets the Books folder, the main folder holding Import and the library folders
+    /// </summary>
+    [HttpPost("settings")]
+    public async Task<ActionResult<OrganizerSettingsDto>> SetSettings(OrganizerSettingsDto dto)
+    {
+        try
+        {
+            return Ok(await importService.SetBooksFolderAsync(dto.BooksFolder ?? string.Empty, HttpContext.RequestAborted));
+        }
+        catch (System.ArgumentException ex)
+        {
+            return BadRequest(ex.Message);
+        }
+    }
+
+    /// <summary>
+    /// Every file waiting in the Import folder, what Kavita reads from it, and what it matches in the libraries
+    /// </summary>
+    [HttpGet("import")]
+    public async Task<ActionResult<ImportListingDto>> ListImport()
+    {
+        return Ok(await importService.ListImportAsync(HttpContext.RequestAborted));
+    }
+
     /// <summary>
     /// Renames or moves one file inside its library, keeping its records and reading progress
     /// </summary>

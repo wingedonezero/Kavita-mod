@@ -1,8 +1,10 @@
+using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Kavita.API.Repositories;
 using Kavita.Models.Entities;
+using Kavita.Models.Organizer;
 using Microsoft.EntityFrameworkCore;
 
 namespace Kavita.Database.Repositories;
@@ -31,5 +33,59 @@ public class OrganizerRepository(DataContext context) : IOrganizerRepository
             .Where(f => f.Id == fileId)
             .Select(f => (int?) f.Chapter.Volume.SeriesId)
             .FirstOrDefaultAsync(ct);
+    }
+
+    public async Task<string?> GetSettingAsync(string key, CancellationToken ct = default)
+    {
+        return await context.OrganizerSetting
+            .Where(s => s.Key == key)
+            .Select(s => s.Value)
+            .FirstOrDefaultAsync(ct);
+    }
+
+    public async Task SetSettingAsync(string key, string? value, CancellationToken ct = default)
+    {
+        var setting = await context.OrganizerSetting.FirstOrDefaultAsync(s => s.Key == key, ct);
+        if (setting == null)
+        {
+            context.OrganizerSetting.Add(new OrganizerSetting { Key = key, Value = value });
+            return;
+        }
+
+        setting.Value = value;
+    }
+
+    public async Task<IList<(ImportLibraryMatchDto Match, string? FileSha256)>> GetFilesByFingerprintAsync(string contentFingerprint, CancellationToken ct = default)
+    {
+        var rows = await context.MangaFile
+            .Where(f => f.ContentFingerprint == contentFingerprint)
+            .Select(f => new
+            {
+                f.FilePath, f.FileSha256, SeriesId = f.Chapter.Volume.Series.Id, SeriesName = f.Chapter.Volume.Series.Name,
+                LibraryId = f.Chapter.Volume.Series.LibraryId, LibraryName = f.Chapter.Volume.Series.Library.Name,
+            })
+            .AsNoTracking()
+            .ToListAsync(ct);
+
+        return rows.Select(r => (new ImportLibraryMatchDto
+        {
+            Kind = "same-content", SeriesId = r.SeriesId, SeriesName = r.SeriesName, LibraryId = r.LibraryId,
+            LibraryName = r.LibraryName, FilePath = r.FilePath,
+        }, r.FileSha256)).ToList();
+    }
+
+    public async Task<IList<ImportLibraryMatchDto>> GetSeriesByNormalizedNameAsync(string normalizedName, CancellationToken ct = default)
+    {
+        if (string.IsNullOrEmpty(normalizedName)) return [];
+
+        return await context.Series
+            .Where(s => s.NormalizedName == normalizedName || s.NormalizedLocalizedName == normalizedName ||
+                        s.NormalizedOriginalName == normalizedName)
+            .Select(s => new ImportLibraryMatchDto
+            {
+                Kind = "series-name", SeriesId = s.Id, SeriesName = s.Name, LibraryId = s.LibraryId, LibraryName = s.Library.Name,
+            })
+            .AsNoTracking()
+            .ToListAsync(ct);
     }
 }

@@ -1520,6 +1520,19 @@ namespace Kavita.Database.Migrations
                     b.ToTable("MetadataSettings");
                 });
 
+            modelBuilder.Entity("Kavita.Models.Entities.OrganizerSetting", b =>
+                {
+                    b.Property<string>("Key")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Value")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Key");
+
+                    b.ToTable("OrganizerSetting");
+                });
+
             modelBuilder.Entity("Kavita.Models.Entities.Person.ChapterPeople", b =>
                 {
                     b.Property<int>("ChapterId")

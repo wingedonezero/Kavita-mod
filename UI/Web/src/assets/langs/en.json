@@ -2,6 +2,7 @@
     "title": {
         "reading-list": "Reading Lists",
         "home": "Home",
+        "import": "Import",
         "bookmarks": "Bookmarks",
         "collections": "Collections",
         "browse-genres": "Browse Genres",
@@ -1912,8 +1913,33 @@
         "filter-and-sort-alt": "Sort / Filter"
     },
 
+    "import-page": {
+        "title": "Import",
+        "subtitle": "{{count}} files waiting · {{warnings}} to check · {{matches}} already in a library",
+        "import-folder": "Import folder:",
+        "no-books-folder": "Choose your Books folder: the main folder that holds Import and one folder per library.",
+        "choose-books-folder": "Choose Books folder",
+        "change-books-folder": "Change Books folder",
+        "refresh": "Refresh",
+        "empty": "Nothing is waiting in the Import folder.",
+        "file-header": "File",
+        "reads-as-header": "Kavita reads it as",
+        "library-header": "In the library",
+        "check-header": "To check",
+        "pages": "{{count}} pages",
+        "no-series": "(no series)",
+        "special": "Special",
+        "has-metadata": "Details from inside the file",
+        "from-name": "Details from the file name only",
+        "match-identical-file": "Identical file",
+        "match-same-content": "Same book",
+        "match-series-name": "Same series name",
+        "new-to-library": "New",
+        "no-problems": "Nothing found"
+    },
     "side-nav": {
         "home": "Home",
+        "import": "Import",
         "want-to-read": "Want To Read",
         "collections": "Collections",
         "reading-lists": "Reading Lists",
