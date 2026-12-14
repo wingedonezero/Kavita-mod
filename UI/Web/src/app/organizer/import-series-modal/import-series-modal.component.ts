@@ -54,6 +54,8 @@ export class ImportSeriesModalComponent implements OnInit {
   @Input() seriesName = '';
   /** A series already in a library, by id, instead of Import files */
   @Input() librarySeriesId: number | null = null;
+  /** With a library series: only these of its books (the ones ticked in the series editor); empty means all */
+  @Input() onlyFileIds: number[] = [];
   librarySeries = signal<LibrarySeries | null>(null);
   /** Library series: replace each book's details with the match's, or only fill what is empty */
   libraryMode = new FormControl<'replace' | 'fill'>('replace', {nonNullable: true});
@@ -147,8 +149,9 @@ export class ImportSeriesModalComponent implements OnInit {
         next: series => {
           this.librarySeries.set(series);
           this.seriesName = series.seriesName;
-          this.libraryBooks = new Map(series.books.map(b => [b.draft.relativePath, b]));
-          this.items = series.books.map(b => ({
+          const books = this.onlyFileIds.length > 0 ? series.books.filter(b => this.onlyFileIds.includes(b.draft.fileId!)) : series.books;
+          this.libraryBooks = new Map(books.map(b => [b.draft.relativePath, b]));
+          this.items = books.map(b => ({
             relativePath: b.draft.relativePath,
             fileName: b.draft.relativePath.split('/').pop() ?? b.draft.relativePath,
             format: b.format,

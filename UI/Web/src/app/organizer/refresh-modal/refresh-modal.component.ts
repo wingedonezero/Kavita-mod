@@ -37,6 +37,8 @@ export class RefreshModalComponent implements OnInit {
   @Input() seriesId: number | null = null;
   /** Or just these books */
   @Input() fileIds: number[] = [];
+  /** With a series: only these of its books; empty means all */
+  @Input() onlyFileIds: number[] = [];
 
   title = signal('');
   rows = signal<RefreshRow[]>([]);
@@ -53,7 +55,8 @@ export class RefreshModalComponent implements OnInit {
       this.organizerService.getLibrarySeries(this.seriesId).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
         next: series => {
           this.title.set(series.seriesName);
-          this.rows.set(series.books.map(b => ({
+          const books = this.onlyFileIds.length > 0 ? series.books.filter(b => this.onlyFileIds.includes(b.draft.fileId!)) : series.books;
+          this.rows.set(books.map(b => ({
             fileId: b.draft.fileId!, name: b.draft.relativePath.split('/').pop() ?? b.draft.relativePath,
             hasRecord: b.hasRecord, result: null,
           })));

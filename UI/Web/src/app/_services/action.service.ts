@@ -44,6 +44,7 @@ import {EditChapterModalComponent} from "../_single-module/edit-chapter-modal/ed
 import {ImportEditModalComponent} from "../organizer/import-edit-modal/import-edit-modal.component";
 import {ImportSeriesModalComponent} from "../organizer/import-series-modal/import-series-modal.component";
 import {RefreshModalComponent} from "../organizer/refresh-modal/refresh-modal.component";
+import {SeriesEditModalComponent} from "../organizer/series-edit-modal/series-edit-modal.component";
 import {MangaFile} from "../_models/manga-file";
 import {PageBookmark} from "../_models/readers/page-bookmark";
 import {Router} from "@angular/router";
@@ -226,9 +227,13 @@ export class ActionService {
         );
 
       case Action.Edit: {
-        const modalRef = this.modalService.open(EditSeriesModalComponent, editModal());
-        modalRef.componentInstance.series = series;
-        return this.handleEditModal(modalRef, action, series);
+        // Kavita-mod: the organizer's series editor; Kavita's own series window opens from inside it
+        const organizer = this.modalService.open(SeriesEditModalComponent, {size: 'xl', scrollable: true});
+        organizer.componentInstance.seriesId = series.id;
+        return from(organizer.closed).pipe(
+          filter(saved => saved === true),
+          map(() => this.fromAction(action, series, 'reload'))
+        );
       }
 
       case Action.OrganizerRefresh: {
