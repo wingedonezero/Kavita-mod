@@ -242,6 +242,8 @@ export interface MetadataCandidate {
   releaseDate: string | null;
   /** True when the book has a release in the language asked for (possibly still to come) */
   inLanguage: boolean;
+  /** A whole series whose volumes can be listed and one picked */
+  hasVolumes?: boolean;
 }
 
 export interface MetadataSeries {

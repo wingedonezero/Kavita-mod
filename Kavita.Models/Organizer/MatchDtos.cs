@@ -55,6 +55,11 @@ public sealed record MetadataCandidateDto
     public string? ReleaseDate { get; init; }
     /// <summary>True when the book has a release in the language asked for (possibly still to come)</summary>
     public bool InLanguage { get; init; } = true;
+    /// <summary>
+    /// True when this result is a whole series whose volumes can be listed (GetSeries) and one picked; false when it
+    /// is one book, or a series the provider has no volumes for
+    /// </summary>
+    public bool HasVolumes { get; init; }
 }
 
 /// <summary>

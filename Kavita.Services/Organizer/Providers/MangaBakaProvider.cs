@@ -49,7 +49,7 @@ public partial class MangaBakaProvider : IMetadataProvider, ISeriesMetadataProvi
         return (await SearchSeriesAsync(search, ct)).Select(s => new MetadataCandidateDto
         {
             Provider = Info.Id, ProviderId = s.ProviderId, Title = s.Title, Series = s.Title, Year = s.StartYear,
-            CoverUrl = s.CoverUrl, Note = s.Note,
+            CoverUrl = s.CoverUrl, Note = s.Note, HasVolumes = true,
         }).ToList();
     }
 

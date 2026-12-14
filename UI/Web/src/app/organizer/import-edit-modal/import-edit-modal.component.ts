@@ -11,7 +11,7 @@ import {OrganizerService} from '../../_services/organizer.service';
 import {LibraryService} from '../../_services/library.service';
 import {
   BookKind, BookMetadata, FileDetails, ImportDraft, ImportItem, ImportNamePreview, LibraryBook, MetadataCandidate, MetadataMatch,
-  MetadataProvider
+  MetadataProvider, MetadataSeries
 } from '../../_models/organizer/import';
 import {Library} from '../../_models/library/library';
 import {Tabs} from '../../_models/tabs';
@@ -172,6 +172,8 @@ export class ImportEditModalComponent implements OnInit {
   searchError = signal<string | null>(null);
   candidates = signal<MetadataCandidate[] | null>(null);
   match = signal<MetadataMatch | null>(null);
+  /** A series result opened to pick one of its volumes */
+  openSeries = signal<MetadataSeries | null>(null);
   compareRows = signal<CompareRow[]>([]);
   /** What the last "use" put into the form, and on which tab */
   usedFields = signal<{field: string, tab: string}[] | null>(null);
@@ -401,6 +403,7 @@ export class ImportEditModalComponent implements OnInit {
     this.searching.set(true);
     this.searchError.set(null);
     this.match.set(null);
+    this.openSeries.set(null);
     this.organizerService.search(this.providerControl.value, query, isbn).subscribe({
       next: results => {
         this.candidates.set(results);
@@ -414,6 +417,23 @@ export class ImportEditModalComponent implements OnInit {
   }
 
   pick(candidate: MetadataCandidate) {
+    // A whole series: list its volumes so this book's one can be picked
+    if (candidate.hasVolumes) {
+      this.searching.set(true);
+      this.organizerService.getSeries(candidate.provider, candidate.providerId, this.editForm.value.language || 'en').subscribe({
+        next: series => {
+          this.openSeries.set(series);
+          this.searching.set(false);
+        },
+        error: err => {
+          this.searchError.set(typeof err.error === 'string' ? err.error : 'Could not load the series');
+          this.searching.set(false);
+        }
+      });
+      return;
+    }
+
+    this.openSeries.set(null);
     this.searching.set(true);
     this.organizerService.matchDetails(candidate).subscribe({
       next: match => {
@@ -427,6 +447,18 @@ export class ImportEditModalComponent implements OnInit {
         this.searching.set(false);
       }
     });
+  }
+
+  /** Series details only, for a book that is none of the listed volumes */
+  pickSeriesOnly(series: MetadataSeries) {
+    this.openSeries.set(null);
+    this.pick({provider: series.provider, providerId: series.providerId, title: series.title} as MetadataCandidate);
+  }
+
+  /** True for the volume with this book's volume number */
+  isThisVolume(book: MetadataCandidate) {
+    const volume = (this.editForm.value.volume ?? '').trim();
+    return !!volume && !!book.volume && Number(book.volume) === Number(volume);
   }
 
   toggleRow(row: CompareRow) {
