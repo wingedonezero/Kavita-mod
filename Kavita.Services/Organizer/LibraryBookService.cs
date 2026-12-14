@@ -257,6 +257,7 @@ public class LibraryBookService(
             {
                 warnings.Add("This format cannot hold the details; they are kept in the organizer's record");
             }
+            if (canHoldMetadata && BookFiling.IsbnNotWritten(path, draft.Metadata.Isbn) is { } isbnNote) warnings.Add(isbnNote);
 
             // 2. The record keeps every detail, linked to Kavita's file
             await BookFiling.SaveRecordAsync(unitOfWork, draft, library.Id, path, written?.ContentFingerprint, crc, ct);

@@ -268,3 +268,41 @@ public class OddFileValuesTests
         Assert.Contains($"<GTIN>{written}</GTIN>", xml);
     }
 }
+
+/// <summary>Kavita-mod: ComicInfo dates and ISBNs a file may hold in odd forms</summary>
+public class OddComicInfoTests : IDisposable
+{
+    private readonly string _path = Path.Combine(Path.GetTempPath(), "kavita-mod-odd-" + Guid.NewGuid().ToString("N") + ".cbz");
+
+    public void Dispose()
+    {
+        if (File.Exists(_path)) File.Delete(_path);
+        GC.SuppressFinalize(this);
+    }
+
+    private string Read(string comicInfo)
+    {
+        using (var zip = System.IO.Compression.ZipFile.Open(_path, System.IO.Compression.ZipArchiveMode.Create))
+        using (var writer = new StreamWriter(zip.CreateEntry("ComicInfo.xml").Open())) writer.Write(comicInfo);
+        return Kavita.Services.Organizer.Metadata.BookMetadataReader.Read(_path).Current?.ReleaseDate ?? "(none)";
+    }
+
+    [Theory]
+    [InlineData("<Year>1950?</Year><Month>3</Month>", "1950-03")]
+    [InlineData("<Year>-1</Year>", "(none)")]
+    [InlineData("<Year>1950</Year><Month>Spring</Month><Day>4</Day>", "1950")]
+    public void OddYears_ReadAsAYearOrNothing(string fields, string expected)
+    {
+        Assert.Equal(expected, Read($"<ComicInfo><Series>S</Series>{fields}</ComicInfo>"));
+    }
+
+    [Theory]
+    [InlineData("book.epub", "12345", true)]
+    [InlineData("book.epub", "978-0-316-55613-2", false)]
+    [InlineData("book.cbz", "761941333355", false)]
+    [InlineData("book.cbz", "none", true)]
+    public void IsbnThatCannotBeWritten_IsSaid(string file, string isbn, bool said)
+    {
+        Assert.Equal(said, Kavita.Services.Organizer.BookFiling.IsbnNotWritten(file, isbn) != null);
+    }
+}

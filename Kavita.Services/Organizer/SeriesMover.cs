@@ -53,14 +53,19 @@ public class SeriesMover(ILogger<SeriesMover> logger, IUnitOfWork unitOfWork)
                 }
             }
 
-            int? lastTarget = null;
-            foreach (var move in group) lastTarget = await MoveBookAsync(from, move, ct) ?? lastTarget;
+            var targets = new List<int>();
+            foreach (var move in group)
+            {
+                if (await MoveBookAsync(from, move, ct) is { } target) targets.Add(target);
+            }
 
             // A series with no books left goes (the scan would remove it anyway); what belongs to it as a series goes
             // first to the series it was merged into
             if (!from.Volumes.SelectMany(v => v.Chapters).Any())
             {
-                if (lastTarget != null && names.Count == 1) await unitOfWork.OrganizerRepository.HandOverSeriesAsync(from.Id, lastTarget.Value, ct);
+                // Its readers' ratings, want-to-read marks, collections and links go to the series most of its books went to
+                var heir = targets.GroupBy(t => t).OrderByDescending(g => g.Count()).Select(g => (int?) g.Key).FirstOrDefault();
+                if (heir != null) await unitOfWork.OrganizerRepository.HandOverSeriesAsync(from.Id, heir.Value, ct);
                 await unitOfWork.OrganizerRepository.DeleteEmptiedAsync(null, from, ct);
             }
         }

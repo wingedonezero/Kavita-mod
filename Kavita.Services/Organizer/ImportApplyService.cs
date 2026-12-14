@@ -253,6 +253,11 @@ public class ImportApplyService(
             }
         }
 
+        if (canHoldMetadata && BookFiling.IsbnNotWritten(source, draft.Metadata.Isbn) is { } isbnNote)
+        {
+            warnings.Add(new Warning(isbnNote, false));
+        }
+
         if (!canHoldMetadata)
         {
             warnings.Add(new Warning("This format cannot hold details inside the file; they are kept in the organizer's record", false));
