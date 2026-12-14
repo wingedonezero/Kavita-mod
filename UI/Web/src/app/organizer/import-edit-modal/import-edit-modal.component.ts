@@ -4,9 +4,10 @@ import {takeUntilDestroyed} from '@angular/core/rxjs-interop';
 import {FormControl, FormGroup, ReactiveFormsModule} from '@angular/forms';
 import {NgbActiveModal, NgbModal} from '@ng-bootstrap/ng-bootstrap';
 import {RefreshModalComponent} from '../refresh-modal/refresh-modal.component';
+import {ConfirmService} from '../../shared/confirm.service';
 import {translate, TranslocoDirective} from '@jsverse/transloco';
 import {ToastrService} from '@openng/ngx-toastr';
-import {debounceTime, map, switchMap} from 'rxjs';
+import {debounceTime, lastValueFrom, map, switchMap} from 'rxjs';
 import {OrganizerService} from '../../_services/organizer.service';
 import {LibraryService} from '../../_services/library.service';
 import {
@@ -133,6 +134,7 @@ export class ImportEditModalComponent implements OnInit {
   private readonly coverChooserConfigFactory = inject(CoverChooserConfigFactoryService);
   private readonly actionFactoryService = inject(ActionFactoryService);
   private readonly ngbModal = inject(NgbModal);
+  private readonly confirmService = inject(ConfirmService);
   saving = signal(false);
 
   get isLibraryBook() {
@@ -296,7 +298,7 @@ export class ImportEditModalComponent implements OnInit {
       // Edit and this editor are left out: this is the editor
       this.tasks.set(this.actionFactoryService.getActionablesForSettingsPage(
         this.actionFactoryService.getChapterActions(book.seriesId, book.libraryId, type),
-        [Action.Edit, Action.OrganizerDetails, Action.IncognitoRead, Action.AddToReadingList]));
+        [Action.Edit, Action.IncognitoRead, Action.AddToReadingList]));
     });
   }
 
@@ -330,7 +332,7 @@ export class ImportEditModalComponent implements OnInit {
   /** "RanobeDB", "typed by hand", "from the file" */
   sourceLabel(source: string | null) {
     if (!source) return '';
-    if (source === 'manual' || source === 'file' || source === 'name') return translate('import-edit-modal.source-' + source);
+    if (source === 'manual' || source === 'file' || source === 'name' || source === 'record') return translate('import-edit-modal.source-' + source);
     return this.providers().find(p => p.id === source)?.name ?? source;
   }
 
@@ -372,6 +374,12 @@ export class ImportEditModalComponent implements OnInit {
       const values = this.editForm.getRawValue() as Record<string, unknown>;
       for (const [field, source] of Object.entries(draft.sources ?? {})) {
         this.sources[field] = {source, value: String(values[field] ?? '')};
+      }
+      // A value with no recorded source came with the book: from its saved record, its file, or its file name
+      const origin = this.libraryBook()?.hasRecord ? 'record' : (this.item && !this.item.hasMetadata ? 'name' : 'file');
+      for (const [field, value] of Object.entries(values)) {
+        const text = String(value ?? '');
+        if (!this.sources[field] && text !== '' && field in this.editForm.controls) this.sources[field] = {source: origin, value: text};
       }
       this.queryControl.setValue(m.series ?? m.title ?? '');
       this.isbnControl.setValue(m.isbn ?? '');
@@ -559,38 +567,53 @@ export class ImportEditModalComponent implements OnInit {
     this.modal.close(false);
   }
 
-  save() {
-    // A match still open with fields ticked: Save takes them, as the user expects
-    if (this.match() && this.compareRows().some(r => r.use)) this.useSelected();
-
-    // A new cover is Kavita's own: saved straight to it, locked so a scan keeps it
-    const book = this.libraryBook();
-    if (book && this.coverDirty) {
-      this.uploadService.updateChapterCoverImage(book.chapterId, this.selectedCover, true).subscribe();
-      this.coverDirty = false;
+  async save() {
+    // A match left open with fields ticked: ask, so a result that was only looked at cannot overwrite anything
+    const match = this.match();
+    const ticked = this.compareRows().filter(r => r.use).length;
+    if (match && ticked > 0) {
+      const take = await this.confirmService.confirm(translate('import-edit-modal.save-take-match',
+        {count: ticked, provider: this.providers().find(p => p.id === match.provider)?.name ?? match.provider}));
+      if (take) this.useSelected();
     }
 
     if (this.isLibraryBook) {
       this.saving.set(true);
-      this.organizerService.saveLibraryBook(this.toDraft()).subscribe({
-        next: result => {
-          this.saving.set(false);
-          this.toastr.success(translate('import-edit-modal.library-saved'));
-          for (const warning of result.warnings ?? []) this.toastr.warning(warning);
-          this.modal.close(true);
-        },
-        error: err => {
-          this.saving.set(false);
-          this.toastr.error(err.error?.error ?? (typeof err.error === 'string' ? err.error : 'Could not save'));
-        }
-      });
+      try {
+        const result = await lastValueFrom(this.organizerService.saveLibraryBook(this.toDraft()));
+        // A new cover is Kavita's own; it goes only once the book is saved, and its own error is shown
+        await this.saveCover();
+        this.toastr.success(translate('import-edit-modal.library-saved'));
+        for (const warning of result.warnings ?? []) this.toastr.warning(warning);
+        this.modal.close(true);
+      } catch (err) {
+        const e = err as {error?: {error?: string} | string};
+        this.toastr.error(typeof e.error === 'string' ? e.error : (e.error?.error ?? translate('import-edit-modal.save-failed')));
+      } finally {
+        this.saving.set(false);
+      }
       return;
     }
 
-    this.organizerService.saveDraft(this.toDraft()).subscribe({
-      next: () => this.modal.close(true),
-      error: err => this.toastr.error(typeof err.error === 'string' ? err.error : 'Could not save')
-    });
+    try {
+      await lastValueFrom(this.organizerService.saveDraft(this.toDraft()));
+      this.modal.close(true);
+    } catch (err) {
+      const e = err as {error?: unknown};
+      this.toastr.error(typeof e.error === 'string' ? e.error : translate('import-edit-modal.save-failed'));
+    }
+  }
+
+  /** Uploads a chosen cover to Kavita, locked so a scan keeps it; a failure is shown, the book's details stay saved */
+  private async saveCover() {
+    const book = this.libraryBook();
+    if (!book || !this.coverDirty) return;
+    try {
+      await lastValueFrom(this.uploadService.updateChapterCoverImage(book.chapterId, this.selectedCover, true));
+      this.coverDirty = false;
+    } catch {
+      this.toastr.error(translate('import-edit-modal.cover-failed'));
+    }
   }
 
   /** Turns two-part names round ("Hiro Ainana" ↔ "Ainana Hiro"), for names a source gave in the other order */
@@ -622,8 +645,9 @@ export class ImportEditModalComponent implements OnInit {
     for (const [field, value] of Object.entries(values)) {
       const known = this.sources[field];
       const now = String(value ?? '');
+      // Still as it came: its source; changed or typed since: by hand
       if (known && (known.value === now || !(field in this.editForm.controls))) sources[field] = known.source;
-      else if (known || now !== '') sources[field] = known ? 'manual' : (this.item?.hasMetadata ?? true ? 'file' : 'name');
+      else if (now !== '') sources[field] = 'manual';
     }
     for (const field of Object.keys(this.extra)) {
       if (this.sources[field]) sources[field] = this.sources[field].source;

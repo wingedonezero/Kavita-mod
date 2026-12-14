@@ -83,7 +83,6 @@ import {ActionResult} from "../../../_models/actionables/action-result";
 import {CardEntityFactory, ChapterCardEntity, VolumeCardEntity} from "../../../_models/card/card-entity";
 import {CardConfigFactory} from "../../../_services/card-config-factory.service";
 import {EntityCardComponent} from "../../../cards/entity-card/entity-card.component";
-import {ModalResult} from "../../../_models/modal/modal-result";
 import {patchEntitySignal, patchSignalArray} from "../../../../libs/patch";
 import {ModalService} from "../../../_services/modal.service";
 import {getResolvedData, getWritableResolvedData} from "../../../../libs/route-util";
@@ -116,7 +115,6 @@ import {NotificationProgressEvent} from "../../../_models/events/notification-pr
 import {LibraryScanSummary} from "../../../_models/activity/library-scan-summary";
 import {RelatedSeries} from "../../../_models/series-detail/related-series";
 import {RelationKind} from "../../../_models/series-detail/relation-kind";
-import {EditSeriesModalComponent} from "../../../cards/_modals/edit-series-modal/edit-series-modal.component";
 import {SeriesEditModalComponent} from "../../../organizer/series-edit-modal/series-edit-modal.component";
 import {ReadingHistoryViewerComponent} from "../../../shared/reading-history-viewer/reading-history-viewer.component";
 import {StatisticsService} from "../../../_services/statistics.service";

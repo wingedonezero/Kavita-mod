@@ -30,7 +30,8 @@ interface SeriesField {
 const SERIES_FIELDS: SeriesField[] = [
   {key: 'series', kind: 'text'}, {key: 'seriesSort', kind: 'text'}, {key: 'localizedSeries', kind: 'text'},
   {key: 'romanizedSeries', kind: 'text'}, {key: 'otherSeriesNames', kind: 'lines'},
-  {key: 'writers', kind: 'list'}, {key: 'publisher', kind: 'text'}, {key: 'imprint', kind: 'text'},
+  // One per line: a name can hold a comma ("Martin Luther King, Jr.")
+  {key: 'writers', kind: 'lines'}, {key: 'publisher', kind: 'text'}, {key: 'imprint', kind: 'text'},
   {key: 'language', kind: 'text'}, {key: 'originalLanguage', kind: 'text'}, {key: 'originalPublisher', kind: 'text'},
   {key: 'status', kind: 'text', options: ['ongoing', 'completed', 'hiatus', 'cancelled']},
   {key: 'count', kind: 'number'},
@@ -150,8 +151,9 @@ export class SeriesEditModalComponent implements OnInit {
         if (is === was.trim()) continue;
 
         if (field.key === 'startYear') {
-          if (is !== '' && is !== (startYear ?? '')) {
-            startYear = is;
+          // Emptied: the shared start year is taken away
+          if (is !== (startYear ?? '')) {
+            startYear = is === '' ? null : is;
             changed = true;
           }
           continue;
@@ -175,9 +177,10 @@ export class SeriesEditModalComponent implements OnInit {
             changed = true;
             sources[field.key] = 'manual';
           }
-        } else if (is !== '') {
-          const value = field.kind === 'number' ? Number(is) : is;
-          if (metadata[field.key] !== value) {
+        } else {
+          // A shared value emptied is taken away from every ticked book ("Varies" left empty changed nothing above)
+          const value = is === '' ? null : field.kind === 'number' ? Number(is) : is;
+          if ((metadata[field.key] ?? null) !== value) {
             metadata[field.key] = value;
             sources[field.key] = 'manual';
             changed = true;

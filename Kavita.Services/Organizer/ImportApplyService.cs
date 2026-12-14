@@ -143,28 +143,41 @@ public class ImportApplyService(
                             (written != null ? "The details were written into the file; it is still in Import." : "Nothing was changed."));
             }
 
-            // 3. Into the library; a repacked archive's original is removed only once the CBZ is in place
+            // 3. Into the library
             Directory.CreateDirectory(Path.GetDirectoryName(target)!);
             File.Move(source, target, overwrite: false);
+
+            // 4. The organizer's record of the book keeps every detail, including what the file cannot hold; done with
+            //    the draft. If that cannot be saved, the file goes back where it came from, so a book is never left in
+            //    a library without its record
+            try
+            {
+                await BookFiling.SaveRecordAsync(unitOfWork, draft with { Kind = kind }, library.Id, target, written?.ContentFingerprint, crc, ct);
+                var saved = await unitOfWork.OrganizerRepository.GetImportDraftAsync(draft.RelativePath, ct);
+                if (saved != null) unitOfWork.OrganizerRepository.RemoveImportDraft(saved);
+                await unitOfWork.CommitAsync(ct);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                await unitOfWork.RollbackAsync(CancellationToken.None);
+                File.Move(target, source, overwrite: false);
+                logger.LogError(ex, "[ImportApply] Could not save the record for {Target}; the file was put back", target);
+                return Fail($"Could not save the book's record, so it was put back in Import: {ex.Message}");
+            }
+            bookRecords?.Invalidate();
+
+            // 5. Only now is a repacked archive's original removed: the CBZ and its record are both in place
             if (converted != null)
             {
                 converted = null;
                 File.Delete(original);
             }
-
-            // 4. The organizer's record of the book keeps every detail, including what the file cannot hold; then
-            //    done with the draft and any folder in Import it leaves empty
-            await BookFiling.SaveRecordAsync(unitOfWork, draft with { Kind = kind }, library.Id, target, written?.ContentFingerprint, crc, ct);
-            var saved = await unitOfWork.OrganizerRepository.GetImportDraftAsync(draft.RelativePath, ct);
-            if (saved != null) unitOfWork.OrganizerRepository.RemoveImportDraft(saved);
-            await unitOfWork.CommitAsync(ct);
-            bookRecords?.Invalidate();
             RemoveEmptyFolders(Path.GetDirectoryName(original)!, settings.ImportFolder);
 
             logger.LogInformation("[ImportApply] {Source} -> {Target} (CRC32 {Crc}, metadata {Written})",
                 original, target, crc, written != null ? "written" : "not writable");
 
-            // 5. The caller has Kavita scan the library
+            // 6. The caller has Kavita scan the library
             return new ImportApplyResultDto
             {
                 Success = true,
@@ -240,7 +253,7 @@ public class ImportApplyService(
 
         if (!canHoldMetadata)
         {
-            warnings.Add(new Warning("This format cannot hold the details; only its name carries them for now", false));
+            warnings.Add(new Warning("This format cannot hold details inside the file; they are kept in the organizer's record", false));
         }
 
         return warnings;

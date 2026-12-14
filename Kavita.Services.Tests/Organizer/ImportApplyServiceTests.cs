@@ -569,7 +569,7 @@ public class ImportApplyServiceTests(ITestOutputHelper output) : AbstractDbTest(
 
         Assert.True(result.Success, result.Error);
         Assert.False(result.MetadataWritten);
-        Assert.Contains(result.Warnings, w => w.Contains("cannot hold the details"));
+        Assert.Contains(result.Warnings, w => w.Contains("kept in the organizer's record"));
         Assert.Equal(before, File.ReadAllBytes(result.TargetPath!));
         Assert.EndsWith(".pdf", result.TargetPath);
     }

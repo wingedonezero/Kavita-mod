@@ -31,7 +31,6 @@ import {VolumeService} from "./volume.service";
 import {
   BulkSetReadingProfileModalComponent
 } from "../cards/_modals/bulk-set-reading-profile-modal/bulk-set-reading-profile-modal.component";
-import {EditSeriesModalComponent} from "../cards/_modals/edit-series-modal/edit-series-modal.component";
 import {EditVolumeModalComponent} from "../_single-module/edit-volume-modal/edit-volume-modal.component";
 import {DownloadService} from '../shared/_services/download.service';
 import {DownloadEntityType} from '../shared/_models/download-queue-item';
@@ -42,8 +41,6 @@ import {EMPTY, filter, forkJoin, from, Observable, of, switchMap, tap} from "rxj
 import {ActionEffect, ActionResult} from "../_models/actionables/action-result";
 import {EditChapterModalComponent} from "../_single-module/edit-chapter-modal/edit-chapter-modal.component";
 import {ImportEditModalComponent} from "../organizer/import-edit-modal/import-edit-modal.component";
-import {ImportSeriesModalComponent} from "../organizer/import-series-modal/import-series-modal.component";
-import {RefreshModalComponent} from "../organizer/refresh-modal/refresh-modal.component";
 import {SeriesEditModalComponent} from "../organizer/series-edit-modal/series-edit-modal.component";
 import {MangaFile} from "../_models/manga-file";
 import {PageBookmark} from "../_models/readers/page-bookmark";
@@ -236,24 +233,6 @@ export class ActionService {
         return from(organizer.closed).pipe(
           filter(saved => saved === true),
           map(() => this.fromAction(action, series, 'reload'))
-        );
-      }
-
-      case Action.OrganizerRefresh: {
-        const ref = this.modalService.open(RefreshModalComponent, {size: 'xl', scrollable: true});
-        ref.componentInstance.seriesId = series.id;
-        return from(ref.closed).pipe(
-          filter(saved => saved === true),
-          map(() => this.fromAction(action, series, 'none'))
-        );
-      }
-
-      case Action.OrganizerDetails: {
-        const ref = this.modalService.open(ImportSeriesModalComponent, {size: 'xl', scrollable: true});
-        ref.componentInstance.librarySeriesId = series.id;
-        return from(ref.closed).pipe(
-          filter(saved => saved === true),
-          map(() => this.fromAction(action, series, 'none'))
         );
       }
 
@@ -454,9 +433,6 @@ export class ActionService {
           map(() => this.fromAction(action, volume, 'remove'))
         );
 
-      case Action.OrganizerDetails:
-        return this.openOrganizerDetails(action, volume, (volume.chapters ?? []).flatMap(c => c.files ?? []));
-
       case Action.Edit: {
         // Kavita-mod: a volume that is one book file is edited in the organizer's editor
         const single = this.openBookEditor((volume.chapters ?? []).flatMap(c => c.files ?? []));
@@ -586,9 +562,6 @@ export class ActionService {
       case Action.Download:
         this.downloadService.download(DownloadEntityType.Chapter, chapter, libraryId, seriesId);
         return of(this.fromAction(action, chapter, 'none'));
-
-      case Action.OrganizerDetails:
-        return this.openOrganizerDetails(action, chapter, chapter.files ?? []);
 
       case Action.Edit:
         // Kavita-mod: a book file is edited in the organizer's editor
@@ -1633,23 +1606,6 @@ export class ActionService {
     return from(ref.closed).pipe(
       filter(saved => saved === true),
       map(() => this.fromAction(action, entity, 'reload'))
-    );
-  }
-
-  /**
-   * Kavita-mod: the organizer's editor for the one book file behind a volume or chapter
-   */
-  private openOrganizerDetails<T>(action: ActionItem<T>, entity: T, files: MangaFile[]): Observable<ActionResult<T>> {
-    if (files.length !== 1) {
-      this.toastr.info(translate('actionable.organizer-details-files', {count: files.length}));
-      return EMPTY;
-    }
-
-    const ref = this.modalService.open(ImportEditModalComponent, editModal());
-    ref.componentInstance.fileId = files[0].id;
-    return from(ref.closed).pipe(
-      filter(saved => saved === true),
-      map(() => this.fromAction(action, entity, 'none'))
     );
   }
 
