@@ -28,6 +28,9 @@ public partial class RanobeDbProvider : IMetadataProvider, ISeriesMetadataProvid
     private static readonly PoliteHttp Http = new(TimeSpan.FromMilliseconds(1100));
     /// <summary>Series details kept briefly, so matching many books of one series reads the series once</summary>
     private static readonly ConcurrentDictionary<int, (DateTime At, JsonElement Series)> SeriesCache = new();
+
+    /// <summary>Forgets cached series (for tests)</summary>
+    internal static void ClearCache() => SeriesCache.Clear();
     private static readonly TimeSpan SeriesCacheTime = TimeSpan.FromMinutes(15);
 
     public MetadataProviderDto Info { get; } = new()
@@ -225,7 +228,8 @@ public partial class RanobeDbProvider : IMetadataProvider, ISeriesMetadataProvid
         }
 
         // Publisher: from the release's own publishers when the release detail has them, else the book's
-        var publisher = await ReleasePublisherAsync(release, ct)
+        var (releasePublisher, imprint) = await ReleasePublishersAsync(release, ct);
+        var publisher = releasePublisher
                         ?? book.Arr("publishers").Where(p => p.Str("lang") == lang && p.Str("publisher_type") == "publisher")
                             .Select(p => p.Str("name")).FirstOrDefault();
 
@@ -261,6 +265,26 @@ public partial class RanobeDbProvider : IMetadataProvider, ISeriesMetadataProvid
         if (seriesId != null) identifiers["ranobedb-series"] = seriesId.Value.ToString(CultureInfo.InvariantCulture);
         if (s.Int("anilist_id") is { } anilist) identifiers["anilist"] = anilist.ToString(CultureInfo.InvariantCulture);
         if (s.Int("mal_id") is { } mal) identifiers["mal"] = mal.ToString(CultureInfo.InvariantCulture);
+        if (s.Int("wikidata_id") is { } wikidata) identifiers["wikidata"] = "Q" + wikidata.ToString(CultureInfo.InvariantCulture);
+        if (hasRelease && release.Int("id") is { } releaseId) identifiers["ranobedb-release"] = releaseId.ToString(CultureInfo.InvariantCulture);
+
+        // The original: its language, publisher and first release date
+        var olang = book.Str("olang") ?? s.Str("olang");
+        var originalPublisher = book.Arr("publishers")
+            .Where(p => p.Str("lang") == olang && p.Str("publisher_type") == "publisher")
+            .Select(p => p.Str("name")).FirstOrDefault();
+        var originalDate = olang != null ? DateFrom(book.Prop("c_release_dates").Int(olang)) : null;
+
+        // The publisher's page, the store page and the web novel, as links
+        var links = new List<string?>();
+        if (hasRelease) links.AddRange([release.Str("website"), release.Str("bookwalker")]);
+        links.AddRange([s.Str("website"), s.Str("web_novel")]);
+
+        // Other English names of the series, besides the one used
+        var seriesTitle = series.Str("title") ?? series.Str("romaji") ?? series.Str("title_orig");
+        var otherNames = s.Arr("titles").Where(t => t.Str("lang") == lang).Select(t => t.Str("title"))
+            .Concat((s.Str("aliases") ?? string.Empty).Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+            .OfType<string>().Where(n => !string.Equals(n, seriesTitle, StringComparison.OrdinalIgnoreCase)).Distinct().ToList();
 
         var tags = s.Arr("tags").ToList();
         if (tags.Count == 0) tags = series.Arr("tags").ToList();
@@ -279,7 +303,7 @@ public partial class RanobeDbProvider : IMetadataProvider, ISeriesMetadataProvid
             Metadata = new BookMetadata
             {
                 Title = title,
-                Series = series.Str("title") ?? series.Str("romaji") ?? series.Str("title_orig"),
+                Series = seriesTitle,
                 Volume = volume,
                 Writers = Staff(original, "author"),
                 Translators = Staff(translated, "translator"),
@@ -292,6 +316,16 @@ public partial class RanobeDbProvider : IMetadataProvider, ISeriesMetadataProvid
                 Genres = MetadataText.FixCase(tags.Where(t => t.Str("ttype") == "genre").Select(t => t.Str("name")!).ToList()),
                 Tags = MetadataText.FixCase(tags.Where(t => t.Str("ttype") != "genre").Select(t => t.Str("name")!).ToList()),
                 Illustrators = Staff(original, "artist"),
+                Editors = Staff(translated, "editor"),
+                Imprint = imprint,
+                OriginalPublisher = originalPublisher,
+                OriginalReleaseDate = originalDate,
+                PageCount = hasRelease ? release.Int("pages") : null,
+                RomanizedTitle = book.Str("romaji_orig") is { Length: > 0 } romajiTitle && romajiTitle != title ? romajiTitle : null,
+                RomanizedSeries = s.Str("romaji_orig") ?? series.Str("romaji_orig"),
+                OtherSeriesNames = otherNames.Count > 0 ? otherNames : null,
+                SeriesType = "light-novel",
+                WebLinks = links.OfType<string>().Where(l => l.Length > 0).Distinct().ToList() is { Count: > 0 } webLinks ? webLinks : null,
                 OriginalTitle = originalTitle != title ? originalTitle : null,
                 OriginalLanguage = book.Str("olang") ?? s.Str("olang"),
                 LocalizedSeries = s.Str("title_orig") ?? series.Str("title_orig"),
@@ -304,15 +338,19 @@ public partial class RanobeDbProvider : IMetadataProvider, ISeriesMetadataProvid
         };
     }
 
-    private static async Task<string?> ReleasePublisherAsync(JsonElement release, CancellationToken ct)
+    /// <summary>The release's publisher and imprint (e.g. Yen Press, Yen On)</summary>
+    private static async Task<(string? Publisher, string? Imprint)> ReleasePublishersAsync(JsonElement release, CancellationToken ct)
     {
-        if (release.ValueKind != JsonValueKind.Object) return null;
+        if (release.ValueKind != JsonValueKind.Object) return (null, null);
 
         using var doc = await Http.GetJsonAsync($"{Api}/release/{release.Int("id")}", ct);
         var publishers = doc?.RootElement.Prop("release").Arr("publishers").ToList() ?? [];
 
-        return publishers.Where(p => p.Str("publisher_type") == "publisher").Select(p => p.Str("name")).FirstOrDefault()
-               ?? publishers.Select(p => p.Str("name")).FirstOrDefault();
+        var publisher = publishers.Where(p => p.Str("publisher_type") == "publisher").Select(p => p.Str("name")).FirstOrDefault()
+                        ?? publishers.Where(p => p.Str("publisher_type") != "imprint").Select(p => p.Str("name")).FirstOrDefault();
+        var imprint = publishers.Where(p => p.Str("publisher_type") == "imprint").Select(p => p.Str("name")).FirstOrDefault();
+
+        return (publisher, imprint);
     }
 
     private static List<string>? Staff(JsonElement edition, string role)

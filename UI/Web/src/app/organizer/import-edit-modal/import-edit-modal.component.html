@@ -22,6 +22,9 @@
           @if (!book.hasRecord) { {{t('library-no-record')}} }
         </div>
       }
+      @if (fileDetails(); as fd) {
+        <div class="small text-muted mb-2">{{t('file-format', {format: fd.format})}}@if (fd.note) {<span> · {{fd.note}}</span>}</div>
+      }
       @if (saving()) {
         <div class="alert alert-secondary small py-2">{{t('library-saving')}}</div>
       }
@@ -30,7 +33,7 @@
           <div class="col-md-12 mb-3">
             @if (editForm.get('title'); as c) {
               <app-setting-item [title]="t('title-label')" [showEdit]="false" [toggleOnViewClick]="false" [control]="c">
-                <ng-template #view><input class="form-control" formControlName="title" type="text" [appFormField]="c"></ng-template>
+                <ng-template #view><input class="form-control" formControlName="title" type="text" [appFormField]="c"><ng-container [ngTemplateOutlet]="mark" [ngTemplateOutletContext]="{$implicit: 'title'}" /></ng-template>
               </app-setting-item>
             }
           </div>
@@ -39,21 +42,21 @@
           <div class="col-md-6 mb-3">
             @if (editForm.get('series'); as c) {
               <app-setting-item [title]="t('series-label')" [showEdit]="false" [toggleOnViewClick]="false" [control]="c">
-                <ng-template #view><input class="form-control" formControlName="series" type="text" [appFormField]="c"></ng-template>
+                <ng-template #view><input class="form-control" formControlName="series" type="text" [appFormField]="c"><ng-container [ngTemplateOutlet]="mark" [ngTemplateOutletContext]="{$implicit: 'series'}" /></ng-template>
               </app-setting-item>
             }
           </div>
           <div class="col-md-3 col-6 mb-3">
             @if (editForm.get('volume'); as c) {
               <app-setting-item [title]="t('volume-label')" [showEdit]="false" [toggleOnViewClick]="false" [control]="c">
-                <ng-template #view><input class="form-control" formControlName="volume" type="text" inputmode="decimal" [appFormField]="c"></ng-template>
+                <ng-template #view><input class="form-control" formControlName="volume" type="text" inputmode="decimal" [appFormField]="c"><ng-container [ngTemplateOutlet]="mark" [ngTemplateOutletContext]="{$implicit: 'volume'}" /></ng-template>
               </app-setting-item>
             }
           </div>
           <div class="col-md-3 col-6 mb-3">
             @if (editForm.get('number'); as c) {
               <app-setting-item [title]="t('number-label')" [showEdit]="false" [toggleOnViewClick]="false" [control]="c">
-                <ng-template #view><input class="form-control" formControlName="number" type="text" inputmode="decimal" [appFormField]="c"></ng-template>
+                <ng-template #view><input class="form-control" formControlName="number" type="text" inputmode="decimal" [appFormField]="c"><ng-container [ngTemplateOutlet]="mark" [ngTemplateOutletContext]="{$implicit: 'number'}" /></ng-template>
               </app-setting-item>
             }
           </div>
@@ -67,14 +70,14 @@
                     <input class="form-control" formControlName="writers" type="text" [appFormField]="c">
                     <button class="btn btn-secondary" type="button" (click)="swapNameOrder()" [title]="t('swap-help')">{{t('swap')}}</button>
                   </div>
-                </ng-template>
+                <ng-container [ngTemplateOutlet]="mark" [ngTemplateOutletContext]="{$implicit: 'writers'}" /></ng-template>
               </app-setting-item>
             }
           </div>
           <div class="col-md-6 mb-3">
             @if (editForm.get('translators'); as c) {
               <app-setting-item [title]="t('translators-label')" [subtitle]="t('comma-help')" [showEdit]="false" [toggleOnViewClick]="false" [control]="c">
-                <ng-template #view><input class="form-control" formControlName="translators" type="text" [appFormField]="c"></ng-template>
+                <ng-template #view><input class="form-control" formControlName="translators" type="text" [appFormField]="c"><ng-container [ngTemplateOutlet]="mark" [ngTemplateOutletContext]="{$implicit: 'translators'}" /></ng-template>
               </app-setting-item>
             }
           </div>
@@ -83,21 +86,21 @@
           <div class="col-md-6 mb-3">
             @if (editForm.get('publisher'); as c) {
               <app-setting-item [title]="t('publisher-label')" [showEdit]="false" [toggleOnViewClick]="false" [control]="c">
-                <ng-template #view><input class="form-control" formControlName="publisher" type="text" [appFormField]="c"></ng-template>
+                <ng-template #view><input class="form-control" formControlName="publisher" type="text" [appFormField]="c"><ng-container [ngTemplateOutlet]="mark" [ngTemplateOutletContext]="{$implicit: 'publisher'}" /></ng-template>
               </app-setting-item>
             }
           </div>
           <div class="col-md-3 col-6 mb-3">
             @if (editForm.get('releaseDate'); as c) {
               <app-setting-item [title]="t('date-label')" [subtitle]="t('date-help')" [showEdit]="false" [toggleOnViewClick]="false" [control]="c">
-                <ng-template #view><input class="form-control" formControlName="releaseDate" type="text" placeholder="yyyy-mm-dd" [appFormField]="c"></ng-template>
+                <ng-template #view><input class="form-control" formControlName="releaseDate" type="text" placeholder="yyyy-mm-dd" [appFormField]="c"><ng-container [ngTemplateOutlet]="mark" [ngTemplateOutletContext]="{$implicit: 'releaseDate'}" /></ng-template>
               </app-setting-item>
             }
           </div>
           <div class="col-md-3 col-6 mb-3">
             @if (editForm.get('language'); as c) {
               <app-setting-item [title]="t('language-label')" [showEdit]="false" [toggleOnViewClick]="false" [control]="c">
-                <ng-template #view><input class="form-control" formControlName="language" type="text" placeholder="en" [appFormField]="c"></ng-template>
+                <ng-template #view><input class="form-control" formControlName="language" type="text" placeholder="en" [appFormField]="c"><ng-container [ngTemplateOutlet]="mark" [ngTemplateOutletContext]="{$implicit: 'language'}" /></ng-template>
               </app-setting-item>
             }
           </div>
@@ -106,14 +109,14 @@
           <div class="col-md-6 mb-3">
             @if (editForm.get('isbn'); as c) {
               <app-setting-item [title]="t('isbn-label')" [showEdit]="false" [toggleOnViewClick]="false" [control]="c">
-                <ng-template #view><input class="form-control" formControlName="isbn" type="text" [appFormField]="c"></ng-template>
+                <ng-template #view><input class="form-control" formControlName="isbn" type="text" [appFormField]="c"><ng-container [ngTemplateOutlet]="mark" [ngTemplateOutletContext]="{$implicit: 'isbn'}" /></ng-template>
               </app-setting-item>
             }
           </div>
           <div class="col-md-6 mb-3">
             @if (editForm.get('genres'); as c) {
               <app-setting-item [title]="t('genres-label')" [subtitle]="t('comma-help')" [showEdit]="false" [toggleOnViewClick]="false" [control]="c">
-                <ng-template #view><input class="form-control" formControlName="genres" type="text" [appFormField]="c"></ng-template>
+                <ng-template #view><input class="form-control" formControlName="genres" type="text" [appFormField]="c"><ng-container [ngTemplateOutlet]="mark" [ngTemplateOutletContext]="{$implicit: 'genres'}" /></ng-template>
               </app-setting-item>
             }
           </div>
@@ -122,14 +125,14 @@
           <div class="col-md-6 mb-3 pe-md-2">
             @if (editForm.get('tags'); as c) {
               <app-setting-item [title]="t('tags-label')" [subtitle]="t('comma-help')" [showEdit]="false" [toggleOnViewClick]="false" [control]="c">
-                <ng-template #view><input class="form-control" formControlName="tags" type="text" [appFormField]="c"></ng-template>
+                <ng-template #view><input class="form-control" formControlName="tags" type="text" [appFormField]="c"><ng-container [ngTemplateOutlet]="mark" [ngTemplateOutletContext]="{$implicit: 'tags'}" /></ng-template>
               </app-setting-item>
             }
           </div>
           <div class="col-md-6 mb-3">
             @if (editForm.get('illustrators'); as c) {
               <app-setting-item [title]="t('illustrators-label')" [subtitle]="t('comma-help')" [showEdit]="false" [toggleOnViewClick]="false" [control]="c">
-                <ng-template #view><input class="form-control" formControlName="illustrators" type="text" [appFormField]="c"></ng-template>
+                <ng-template #view><input class="form-control" formControlName="illustrators" type="text" [appFormField]="c"><ng-container [ngTemplateOutlet]="mark" [ngTemplateOutletContext]="{$implicit: 'illustrators'}" /></ng-template>
               </app-setting-item>
             }
           </div>
@@ -138,7 +141,7 @@
           <div class="col-md-12 mb-3">
             @if (editForm.get('summary'); as c) {
               <app-setting-item [title]="t('summary-label')" [showEdit]="false" [toggleOnViewClick]="false" [control]="c">
-                <ng-template #view><textarea class="form-control" formControlName="summary" rows="4" [appFormField]="c"></textarea></ng-template>
+                <ng-template #view><textarea class="form-control" formControlName="summary" rows="4" [appFormField]="c"></textarea><ng-container [ngTemplateOutlet]="mark" [ngTemplateOutletContext]="{$implicit: 'summary'}" /></ng-template>
               </app-setting-item>
             }
           </div>
@@ -147,6 +150,48 @@
     </ng-template>
 
     <!-- Search providers, compare, and choose what to use -->
+
+    <!-- Where a field stands with the file, and where its value came from -->
+    <ng-template #mark let-key>
+      @if (marker(key); as mk) {
+        <div class="small mt-1" [class.text-success]="mk.kind === 'in-file'" [class.text-warning]="mk.kind === 'different'"
+             [class.text-info]="mk.kind === 'will-write'" [class.text-muted]="mk.kind === 'record-only'">
+          @if (mk.source) {<span>{{sourceLabel(mk.source)}} · </span>}{{mk.text}}
+        </div>
+      }
+    </ng-template>
+
+    <!-- Every other field the record keeps -->
+    @for (group of fieldTabs; track group.tab) {
+      <ng-template [appEditTab]="group.tab">
+        @if (!loading()) {
+          <div class="row">
+            @for (field of group.fields; track field.key) {
+              <div class="mb-3" [class.col-md-6]="field.kind !== 'lines' && field.kind !== 'ids'" [class.col-md-12]="field.kind === 'lines' || field.kind === 'ids'">
+                @if (editForm.get(field.key); as c) {
+                  <app-setting-item [title]="t('field-' + field.key)" [subtitle]="field.kind === 'text' || field.kind === 'number' ? '' : t('help-' + field.kind)"
+                                    [showEdit]="false" [toggleOnViewClick]="false" [control]="c">
+                    <ng-template #view>
+                      @if (field.kind === 'lines' || field.kind === 'ids') {
+                        <textarea class="form-control" rows="3" [formControlName]="field.key"></textarea>
+                      } @else {
+                        <input class="form-control" type="text" [formControlName]="field.key" [attr.list]="field.options ? 'opts-' + field.key : null"
+                               [attr.inputmode]="field.kind === 'number' ? 'decimal' : null">
+                        @if (field.options) {
+                          <datalist [id]="'opts-' + field.key">@for (o of field.options; track o) {<option [value]="o"></option>}</datalist>
+                        }
+                      }
+                      <ng-container [ngTemplateOutlet]="mark" [ngTemplateOutletContext]="{$implicit: field.key}" />
+                    </ng-template>
+                  </app-setting-item>
+                }
+              </div>
+            }
+          </div>
+        }
+      </ng-template>
+    }
+
     <ng-template [appEditTab]="Tabs.Match">
       <div class="row g-2 mb-2">
         <div class="col-md-3">
@@ -189,6 +234,18 @@
             @for (note of m.notes; track note) {<div class="small text-muted">{{note}}</div>}
           </div>
           <button class="btn btn-sm btn-secondary" type="button" (click)="match.set(null)">{{t('back-to-results')}}</button>
+        </div>
+        <div class="d-flex flex-wrap align-items-center gap-3 mb-2">
+          <div class="btn-group btn-group-sm" role="group" [attr.aria-label]="t('mode-label')">
+            @for (mode of ['replace', 'fill', 'pick']; track mode) {
+              <input type="radio" class="btn-check" [id]="'mode-' + mode" [value]="mode" [formControl]="$any(matchMode)">
+              <label class="btn btn-outline-primary" [for]="'mode-' + mode" [title]="t('mode-' + mode + '-help')">{{t('mode-' + mode)}}</label>
+            }
+          </div>
+          <div class="form-check mb-0">
+            <input class="form-check-input" type="checkbox" id="merge-lists" [formControl]="mergeLists">
+            <label class="form-check-label small" for="merge-lists">{{t('merge-lists')}}</label>
+          </div>
         </div>
         <table class="table table-sm align-middle">
           <thead><tr><th>{{t('use-header')}}</th><th>{{t('field-header')}}</th><th>{{t('now-header')}}</th><th>{{t('incoming-header')}}</th></tr></thead>

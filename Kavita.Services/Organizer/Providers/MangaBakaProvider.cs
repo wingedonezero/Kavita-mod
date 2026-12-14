@@ -31,6 +31,13 @@ public partial class MangaBakaProvider : IMetadataProvider, ISeriesMetadataProvi
     private static readonly ConcurrentDictionary<int, (DateTime At, JsonElement Series, IList<JsonElement> Works)> Cache = new();
     private static readonly ConcurrentDictionary<string, int> WorkSeries = new();
 
+    /// <summary>Forgets cached series and works (for tests)</summary>
+    internal static void ClearCache()
+    {
+        Cache.Clear();
+        WorkSeries.Clear();
+    }
+
     public MetadataProviderDto Info { get; } = new()
     {
         Id = "mangabaka", Name = "MangaBaka", SupportsIsbn = false, SupportsSeries = true,
@@ -148,6 +155,8 @@ public partial class MangaBakaProvider : IMetadataProvider, ISeriesMetadataProvi
         if (source.Prop("my_anime_list").Int("id") is { } mal) identifiers["mal"] = mal.ToString(CultureInfo.InvariantCulture);
         if (source.Prop("manga_updates").Str("id") is { } mu) identifiers["mangaupdates"] = mu;
         if (source.Prop("kitsu").Int("id") is { } kitsu) identifiers["kitsu"] = kitsu.ToString(CultureInfo.InvariantCulture);
+        if (source.Prop("anime_news_network").Int("id") is { } ann) identifiers["ann"] = ann.ToString(CultureInfo.InvariantCulture);
+        if (source.Prop("anime_planet").Str("id") is { } animePlanet) identifiers["anime-planet"] = animePlanet;
         if (work?.Str("id") is { } workId) identifiers["mangabaka-work"] = workId;
 
         var collection = work?.Arr("collections").FirstOrDefault() ?? default;
@@ -179,6 +188,17 @@ public partial class MangaBakaProvider : IMetadataProvider, ISeriesMetadataProvi
 
         var links = new List<string?> { series.Str("canonical_url") };
         if (work is { } wl) links.AddRange(wl.Arr("links").Select(l => l.Str("link")));
+        links.AddRange(collection.Arr("links").Select(l => l.Str("link")));
+
+        var title = Straight(series.Str("title"));
+        var otherNames = series.Prop("secondary_titles").Arr(lang).Select(t => Straight(t.Str("title")))
+            .OfType<string>().Where(n => !string.Equals(n, title, StringComparison.OrdinalIgnoreCase)).Distinct().ToList();
+        var seriesType = series.Str("type") switch
+        {
+            "manga" or "manhwa" or "manhua" or "oel" => series.Str("type"),
+            "novel" => "light-novel",
+            _ => null,
+        };
 
         return new MetadataMatchDto
         {
@@ -190,7 +210,7 @@ public partial class MangaBakaProvider : IMetadataProvider, ISeriesMetadataProvi
             Notes = notes,
             Metadata = new BookMetadata
             {
-                Series = Straight(series.Str("title")),
+                Series = title,
                 LocalizedSeries = series.Str("native_title"),
                 Volume = work is { } wv && wv.Str("count_type") == "main" ? Number(wv.Str("sequence_string")) : null,
                 Title = work is { } wt ? Straight(wt.Str("sub_title")) : null,
@@ -215,6 +235,20 @@ public partial class MangaBakaProvider : IMetadataProvider, ISeriesMetadataProvi
                 Count = status is "completed" or "cancelled" && int.TryParse(series.Str("final_volume"), out var total) ? total : null,
                 Identifiers = identifiers,
                 WebLinks = links.OfType<string>().Distinct().ToList(),
+                RomanizedSeries = series.Str("romanized_title"),
+                OtherSeriesNames = otherNames.Count > 0 ? otherNames : null,
+                OriginalPublisher = series.Arr("publishers").Where(p => p.Str("type") == "Original").Select(p => p.Str("name")).FirstOrDefault(),
+                PageCount = work?.Int("pages"),
+                Rating = series.Num("rating") is { } rating ? Math.Round(rating, 1) : null,
+                SeriesType = seriesType,
+                // The English edition says how it reads; otherwise Japanese manga is right to left
+                ReadingDirection = collection.Str("reading") switch
+                {
+                    "rtl" => "rtl",
+                    "ltr" => "ltr",
+                    "ttb" or "vertical" => "vertical",
+                    _ => series.Str("type") == "manga" ? "rtl" : series.Str("type") is "manhwa" or "manhua" ? "ltr" : null,
+                },
             },
         };
     }

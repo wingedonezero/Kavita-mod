@@ -25,6 +25,12 @@ public class BookRecord
     public string? StartYear { get; set; }
     /// <summary>Edition label, if any</summary>
     public string? Edition { get; set; }
+    /// <summary>What the file itself held (its details as JSON), read when it was last written or found changed</summary>
+    public string? FileDetailsJson { get; set; }
+    /// <summary>The file's format as read ("EPUB 3", "EPUB 2", "ComicInfo", …)</summary>
+    public string? FileFormat { get; set; }
+    /// <summary>CRC32 of the file when its details were read; a different CRC32 means it must be read again</summary>
+    public string? FileDetailsCrc32 { get; set; }
     /// <summary>Every detail, as JSON (BookMetadata)</summary>
     public required string DetailsJson { get; set; }
     /// <summary>Where each field came from, as JSON: field name → source (e.g. "ranobedb", "manual", "file")</summary>

@@ -9,6 +9,13 @@ namespace Kavita.Services.Tests.Organizer;
 /// </summary>
 public class MetadataProviderTests
 {
+    public MetadataProviderTests()
+    {
+        // The sample tests use the same ids with real answers; start each test with nothing cached
+        RanobeDbProvider.ClearCache();
+        MangaBakaProvider.ClearCache();
+    }
+
     private const string RanobeBook = """
         {"book":{"id":12975,"lang":"en","title":"Death March, Vol. 2","romaji":null,"title_orig":"デスマーチ","c_release_date":20140799,
           "description":"Living in a gamelike world.\n\n[From [Yen Press](https://yenpress.com)]",

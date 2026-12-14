@@ -311,6 +311,9 @@ public static class ReviewedTextFields
         "BookRecord.SourcesJson",
         "BookRecord.StartYear",
         "BookRecord.Edition",
+        "BookRecord.FileDetailsJson",
+        "BookRecord.FileFormat",
+        "BookRecord.FileDetailsCrc32",
         #endregion
     ];
 }

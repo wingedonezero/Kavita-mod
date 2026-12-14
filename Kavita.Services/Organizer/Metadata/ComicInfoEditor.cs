@@ -83,10 +83,30 @@ public static class ComicInfoEditor
         Set(root, indent, "Locations", People(metadata.Locations));
         Set(root, indent, "StoryArc", metadata.StoryArc);
         Set(root, indent, "StoryArcNumber", metadata.StoryArcNumber);
+        Set(root, indent, "Manga", Manga(metadata.ReadingDirection, metadata.SeriesType));
         Set(root, indent, "AgeRating", AgeRating(metadata.AgeRating));
+        Set(root, indent, "CommunityRating", metadata.Rating is >= 0 and <= 100
+            ? Math.Round(metadata.Rating.Value / 20, 1).ToString("0.0", CultureInfo.InvariantCulture)
+            : null);
         Set(root, indent, "GTIN", ToIsbn13(NormalizeIsbn(metadata.Isbn)));
 
         return XmlEditing.Save(doc);
+    }
+
+    /// <summary>
+    /// ComicInfo's Manga field: right-to-left reading, a manga-style book read left to right, or a Western comic.
+    /// Unknown (e.g. a novel) leaves the file as it is.
+    /// </summary>
+    internal static string? Manga(string? readingDirection, string? seriesType)
+    {
+        if (string.Equals(readingDirection, "rtl", StringComparison.OrdinalIgnoreCase)) return "YesAndRightToLeft";
+
+        return seriesType?.ToLowerInvariant() switch
+        {
+            "manga" or "manhwa" or "manhua" or "webtoon" or "oel" => "Yes",
+            "comic" => "No",
+            _ => null,
+        };
     }
 
     /// <summary>

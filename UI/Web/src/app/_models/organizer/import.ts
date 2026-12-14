@@ -115,6 +115,16 @@ export interface BookMetadata {
   webLinks?: string[] | null;
   releaseFormat?: string | null;
   identifiers?: Record<string, string> | null;
+  // Added 14 December
+  romanizedTitle?: string | null;
+  romanizedSeries?: string | null;
+  otherSeriesNames?: string[] | null;
+  originalPublisher?: string | null;
+  originalReleaseDate?: string | null;
+  pageCount?: number | null;
+  rating?: number | null;
+  readingDirection?: string | null;
+  seriesType?: string | null;
 }
 
 export interface ImportDraft {
@@ -132,6 +142,16 @@ export interface ImportDraft {
   fromRecord?: boolean;
   /** Set for a book already in a library: its file id */
   fileId?: number | null;
+  /** What the file holds now, and which fields its format can hold (not saved with the draft) */
+  file?: FileDetails | null;
+}
+
+/** The details inside a book file, and the fields its format can hold */
+export interface FileDetails {
+  format: string;
+  current: BookMetadata | null;
+  holds: string[];
+  note: string | null;
 }
 
 /** A book already in a library, opened in the organizer's editor */

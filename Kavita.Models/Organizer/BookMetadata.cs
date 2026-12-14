@@ -75,6 +75,27 @@ public sealed record BookMetadata
     public string? ReleaseFormat { get; init; }
     /// <summary>Ids of this book at outside sources, by source (e.g. "ranobedb" → "12350", "anilist" → "86345")</summary>
     public IDictionary<string, string>? Identifiers { get; init; }
+
+    // Added 14 December after auditing what the providers give
+
+    /// <summary>The original title in Latin letters (e.g. romaji: "Death March kara Hajimaru Isekai Kyousoukyoku")</summary>
+    public string? RomanizedTitle { get; init; }
+    /// <summary>The series' original name in Latin letters</summary>
+    public string? RomanizedSeries { get; init; }
+    /// <summary>Other names the series is known by (alternate English titles, synonyms)</summary>
+    public IList<string>? OtherSeriesNames { get; init; }
+    /// <summary>The publisher of the original (e.g. KADOKAWA for a Japanese light novel published in English by Yen Press)</summary>
+    public string? OriginalPublisher { get; init; }
+    /// <summary>When the book first came out in its original language, as "yyyy", "yyyy-MM" or "yyyy-MM-dd"</summary>
+    public string? OriginalReleaseDate { get; init; }
+    /// <summary>Printed page count of the release the details describe (not the number of images in the file)</summary>
+    public int? PageCount { get; init; }
+    /// <summary>Community score from 0 to 100</summary>
+    public double? Rating { get; init; }
+    /// <summary>rtl (right to left, Japanese manga), ltr, or vertical (webtoon)</summary>
+    public string? ReadingDirection { get; init; }
+    /// <summary>manga, manhwa, manhua, light-novel, novel, comic, webtoon or oel</summary>
+    public string? SeriesType { get; init; }
 }
 
 /// <summary>

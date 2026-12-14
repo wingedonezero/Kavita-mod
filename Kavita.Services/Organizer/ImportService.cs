@@ -146,6 +146,24 @@ public class ImportService(
     public async Task<ImportDraftDto> GetDraftAsync(string relativePath, CancellationToken ct = default)
     {
         var (importFolder, path) = await ResolveImportFileAsync(relativePath, ct);
+        var draft = await DraftWithoutFileAsync(path, importFolder, ct);
+
+        return draft with { File = ImportFileDetails(path) };
+    }
+
+    /// <summary>
+    /// What an Import file holds, and what it will be able to hold once filed: a CBR, CB7 or CBT is repacked as CBZ
+    /// </summary>
+    internal static FileDetailsDto ImportFileDetails(string path)
+    {
+        var details = Metadata.BookMetadataReader.Read(path);
+        return ArchiveConverter.NeedsConversion(path)
+            ? details with { Holds = Metadata.BookMetadataReader.Holds[Metadata.BookMetadataReader.ComicInfo] }
+            : details;
+    }
+
+    private async Task<ImportDraftDto> DraftWithoutFileAsync(string path, string importFolder, CancellationToken ct)
+    {
         var saved = await unitOfWork.OrganizerRepository.GetImportDraftAsync(Relative(path, importFolder), ct);
         if (saved != null)
         {
@@ -238,7 +256,7 @@ public class ImportService(
     {
         var (importFolder, path) = await ResolveImportFileAsync(draft.RelativePath, ct);
         var relativePath = Relative(path, importFolder);
-        var toSave = draft with { RelativePath = relativePath, Saved = true };
+        var toSave = draft with { RelativePath = relativePath, Saved = true, File = null };
         var json = JsonSerializer.Serialize(toSave, DraftJson);
         var fingerprint = Checksums(new FileInfo(path)).ContentFingerprint;
 

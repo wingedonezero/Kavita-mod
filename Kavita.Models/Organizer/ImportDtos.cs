@@ -143,6 +143,23 @@ public sealed record ImportDraftDto
     public bool FromRecord { get; init; }
     /// <summary>Set when the draft is for a book already in a library (its file id) rather than one in Import</summary>
     public int? FileId { get; init; }
+    /// <summary>What the file itself holds now, and which fields its format can hold; not saved with the draft</summary>
+    public FileDetailsDto? File { get; init; }
+}
+
+/// <summary>
+/// Kavita-mod: the details inside a book file, read when it was last written or changed, and the fields its format
+/// can hold (the rest stay in the organizer's record only)
+/// </summary>
+public sealed record FileDetailsDto
+{
+    /// <summary>"EPUB 3", "EPUB 2", "ComicInfo", or the file type when it cannot hold details</summary>
+    public string Format { get; init; } = string.Empty;
+    /// <summary>What the file says now; null when it says nothing</summary>
+    public BookMetadata? Current { get; init; }
+    /// <summary>The record fields this format can hold, by the names the editor uses (e.g. "title", "writers")</summary>
+    public IReadOnlyList<string> Holds { get; init; } = [];
+    public string? Note { get; init; }
 }
 
 /// <summary>

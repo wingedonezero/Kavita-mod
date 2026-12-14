@@ -9,7 +9,8 @@ import {OrganizerService} from '../../_services/organizer.service';
 import {LibraryService} from '../../_services/library.service';
 import {ConfirmService} from '../../shared/confirm.service';
 import {
-  ImportApplyBatchItem, ImportDraft, ImportItem, LibraryBook, LibrarySeries, MetadataCandidate, MetadataMatch, MetadataProvider,
+  BookMetadata, ImportApplyBatchItem, ImportDraft, ImportItem, LibraryBook, LibrarySeries, MetadataCandidate, MetadataMatch,
+  MetadataProvider,
   MetadataSeries
 } from '../../_models/organizer/import';
 import {Library, LibraryType} from '../../_models/library/library';
@@ -54,6 +55,10 @@ export class ImportSeriesModalComponent implements OnInit {
   /** A series already in a library, by id, instead of Import files */
   @Input() librarySeriesId: number | null = null;
   librarySeries = signal<LibrarySeries | null>(null);
+  /** Library series: replace each book's details with the match's, or only fill what is empty */
+  libraryMode = new FormControl<'replace' | 'fill'>('replace', {nonNullable: true});
+  /** Lists keep what they have and gain what is new */
+  mergeLists = new FormControl<boolean>(true, {nonNullable: true});
   /** Each library book by the path shown for it */
   private libraryBooks = new Map<string, LibraryBook>();
 
@@ -508,11 +513,28 @@ export class ImportSeriesModalComponent implements OnInit {
       if (!book) return draft;
 
       const current = book.draft;
-      const given = Object.fromEntries(Object.entries(draft.metadata).filter(([, v]) => v !== null && v !== undefined && v !== ''));
+      const fill = this.libraryMode.value === 'fill';
+      const now = current.metadata as unknown as Record<string, unknown>;
+      const empty = (v: unknown) => v === null || v === undefined || v === '' || (Array.isArray(v) && v.length === 0);
+      const key = (v: string) => v.toLowerCase().normalize('NFKD').replace(/[^\p{L}\p{N}]+/gu, '');
+      const metadata: Record<string, unknown> = {...now};
+      for (const [field, value] of Object.entries(draft.metadata)) {
+        if (empty(value)) continue;
+        const have = now[field];
+        if (Array.isArray(value) && Array.isArray(have) && this.mergeLists.value) {
+          // Lists keep what they have and gain the new values ("Time-Travel" and "time travel" are one)
+          const seen = new Set((have as string[]).map(key));
+          metadata[field] = [...have, ...(value as string[]).filter(v => !seen.has(key(v)) && seen.add(key(v)))];
+        } else if (field === 'identifiers') {
+          metadata[field] = fill ? {...(value as object), ...(have as object ?? {})} : {...(have as object ?? {}), ...(value as object)};
+        } else if (!fill || empty(have)) {
+          metadata[field] = value;
+        }
+      }
       return {
         ...draft,
         fileId: current.fileId,
-        metadata: {...current.metadata, ...given, identifiers: {...(current.metadata.identifiers ?? {}), ...(draft.metadata.identifiers ?? {})}},
+        metadata: metadata as unknown as BookMetadata,
         sources: {...(current.sources ?? {}), ...draft.sources},
         providerIds: {...(current.providerIds ?? {}), ...draft.providerIds},
         libraryId: book.libraryId,

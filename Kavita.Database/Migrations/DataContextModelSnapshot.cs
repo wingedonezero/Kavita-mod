@@ -161,6 +161,15 @@ namespace Kavita.Database.Migrations
                     b.Property<string>("FileCrc32")
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("FileDetailsCrc32")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("FileDetailsJson")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("FileFormat")
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("FilePath")
                         .HasColumnType("TEXT");
 
