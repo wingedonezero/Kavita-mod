@@ -164,11 +164,10 @@ public static class ComicInfoEditor
     {
         if (isbn == null) return null;
 
+        // GTIN holds any trade number: an ISBN, or a comic's UPC (12 digits, or 17 with its add-on), EAN-8, GTIN-14
         var normalized = new string(isbn.Where(ch => char.IsDigit(ch) || ch is 'X' or 'x').ToArray()).ToUpperInvariant();
-        if (normalized.Length != 0 && normalized.Length != 10 && normalized.Length != 13)
-        {
-            throw new ArgumentException($"ISBN '{isbn}' must have 10 or 13 digits");
-        }
+        if (normalized.Length == 0) return XmlEditing.IsBlank(isbn) ? string.Empty : null; // not a number at all: left as it is
+        if (normalized.Contains('X') && normalized.Length != 10) return null;
 
         return normalized;
     }

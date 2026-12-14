@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
@@ -53,13 +53,15 @@ public class SeriesMover(ILogger<SeriesMover> logger, IUnitOfWork unitOfWork)
                 }
             }
 
-            foreach (var move in group) await MoveBookAsync(from, move, ct);
+            int? lastTarget = null;
+            foreach (var move in group) lastTarget = await MoveBookAsync(from, move, ct) ?? lastTarget;
 
-            // A series with no books left goes; the scan would remove it anyway
+            // A series with no books left goes (the scan would remove it anyway); what belongs to it as a series goes
+            // first to the series it was merged into
             if (!from.Volumes.SelectMany(v => v.Chapters).Any())
             {
-                unitOfWork.SeriesRepository.Remove(from);
-                await unitOfWork.CommitAsync(ct);
+                if (lastTarget != null && names.Count == 1) await unitOfWork.OrganizerRepository.HandOverSeriesAsync(from.Id, lastTarget.Value, ct);
+                await unitOfWork.OrganizerRepository.DeleteEmptiedAsync(null, from, ct);
             }
         }
     }
@@ -77,11 +79,12 @@ public class SeriesMover(ILogger<SeriesMover> logger, IUnitOfWork unitOfWork)
         }
     }
 
-    private async Task MoveBookAsync(Series from, SeriesMove move, CancellationToken ct)
+    /// <returns>The id of the series the book went to</returns>
+    private async Task<int?> MoveBookAsync(Series from, SeriesMove move, CancellationToken ct)
     {
         var volume = from.Volumes.FirstOrDefault(v => v.Chapters.Any(c => c.Files.Any(f => f.Id == move.FileId)));
         var chapter = volume?.Chapters.First(c => c.Files.Any(f => f.Id == move.FileId));
-        if (volume == null || chapter == null) return;
+        if (volume == null || chapter == null) return null;
 
         // The series it now belongs to: the one Kavita would match by name, or a new one
         var target = await unitOfWork.OrganizerRepository.FindSeriesByAnyNameAsync(from.LibraryId, from.Format, move.NewName,
@@ -111,15 +114,19 @@ public class SeriesMover(ILogger<SeriesMover> logger, IUnitOfWork unitOfWork)
         chapter.Volume = targetVolume;
         chapter.VolumeId = targetVolume.Id;
         targetVolume.Chapters.Add(chapter);
+        await unitOfWork.CommitAsync(ct);
+
+        // Everything the chapter has goes with it, before its old volume can be removed: the database removes a
+        // volume's bookmarks, reading-list entries and reading history with it
+        await unitOfWork.OrganizerRepository.MoveChapterReferencesAsync(chapter.Id, target.Id, targetVolume.Id, ct);
         if (volume.Chapters.Count == 0)
         {
             from.Volumes.Remove(volume);
-            unitOfWork.VolumeRepository.Remove(volume);
+            await unitOfWork.OrganizerRepository.DeleteEmptiedAsync(volume, null, ct);
         }
-        await unitOfWork.CommitAsync(ct);
-        await unitOfWork.OrganizerRepository.MoveChapterReferencesAsync(chapter.Id, target.Id, targetVolume.Id, ct);
 
         logger.LogInformation("[SeriesMover] Moved chapter {Chapter} (file {File}) from series {From} to {To}",
             chapter.Id, move.FileId, from.Id, target.Id);
+        return target.Id;
     }
 }

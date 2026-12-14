@@ -52,7 +52,33 @@ jobs:
           echo "VERSION=${version}-${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
           echo "BUILD_DATE=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_OUTPUT"
 
+      # A registry can refuse a pull for a while ("too many requests", e.g. GitHub's own for linuxserver's base image);
+      # the build is tried again once after a pause, reusing what the first try built
       - name: Build & push
+        id: build
+        continue-on-error: true
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ./Dockerfile
+          platforms: linux/amd64
+          push: true
+          tags: |
+            ghcr.io/${{ github.repository_owner }}/kavita-mod:latest
+            ghcr.io/${{ github.repository_owner }}/kavita-mod:${{ github.sha }}
+          build-args: |
+            VERSION=${{ steps.meta.outputs.VERSION }}
+            BUILD_DATE=${{ steps.meta.outputs.BUILD_DATE }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+          provenance: false
+
+      - name: Wait before trying again
+        if: steps.build.outcome == 'failure'
+        run: sleep 120
+
+      - name: Build & push (second try)
+        if: steps.build.outcome == 'failure'
         uses: docker/build-push-action@v6
         with:
           context: .

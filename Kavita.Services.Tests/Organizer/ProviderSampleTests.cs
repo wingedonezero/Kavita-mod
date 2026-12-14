@@ -241,3 +241,30 @@ public class BookMetadataReaderTests : IDisposable
         Assert.DoesNotContain("originalTitle", read.Holds);
     }
 }
+
+/// <summary>Kavita-mod: values a file holds in forms other than the editor's own</summary>
+public class OddFileValuesTests
+{
+    [Theory]
+    [InlineData("2017-01-31T00:00:00Z", "2017-01-31")]
+    [InlineData("2017-01", "2017-01")]
+    [InlineData("January 31, 2017", "2017-01-31")]
+    [InlineData("Spring 2015", "2015")]
+    [InlineData("unknown", null)]
+    public void FileDates_BecomeTheEditorsForm(string inFile, string? expected)
+    {
+        Assert.Equal(expected, Kavita.Services.Organizer.Metadata.BookMetadataReader.Date(inFile));
+    }
+
+    [Theory]
+    [InlineData("761941333355", "761941333355")]             // a comic's 12-digit UPC
+    [InlineData("76194133335500111", "76194133335500111")]   // with its 5-digit add-on
+    [InlineData("0-316-55613-6", "9780316556132")]           // an ISBN-10 becomes its ISBN-13
+    public void ComicInfo_TakesAnyTradeNumber(string gtin, string written)
+    {
+        var xml = System.Text.Encoding.UTF8.GetString(Kavita.Services.Organizer.Metadata.ComicInfoEditor.Apply(null,
+            new BookMetadata { Series = "S", Isbn = gtin }));
+
+        Assert.Contains($"<GTIN>{written}</GTIN>", xml);
+    }
+}

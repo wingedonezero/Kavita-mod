@@ -260,6 +260,8 @@ export class SeriesEditModalComponent implements OnInit {
     this.seriesService.getSeries(this.seriesId).subscribe(series => {
       const ref = this.ngbModal.open(EditSeriesModalComponent, {size: 'xl', scrollable: true});
       ref.componentInstance.series = series;
+      // Saved there (e.g. a new name or sort name): show it here too
+      ref.closed.subscribe((result: {success?: boolean} | undefined) => this.afterChild(result?.success === true));
     });
   }
 

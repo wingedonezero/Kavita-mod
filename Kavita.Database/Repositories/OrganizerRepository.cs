@@ -4,6 +4,9 @@ using System.Threading;
 using System.Threading.Tasks;
 using Kavita.API.Repositories;
 using Kavita.Models.Entities;
+using Kavita.Models.Entities.ReadingLists;
+using Kavita.Models.Entities.Progress;
+using Kavita.Models.Entities.User;
 using Kavita.Database.Extensions;
 using Kavita.Models.Entities.Enums;
 using Kavita.Models.Organizer;
@@ -162,6 +165,66 @@ public class OrganizerRepository(DataContext context) : IOrganizerRepository
             .ExecuteUpdateAsync(u => u.SetProperty(r => r.SeriesId, seriesId), ct);
         await context.AppUserReadingSessionActivityData.Where(d => d.ChapterId == chapterId)
             .ExecuteUpdateAsync(u => u.SetProperty(d => d.SeriesId, seriesId).SetProperty(d => d.VolumeId, volumeId), ct);
+        await context.AppUserTableOfContent.Where(t => t.ChapterId == chapterId)
+            .ExecuteUpdateAsync(u => u.SetProperty(t => t.SeriesId, seriesId).SetProperty(t => t.VolumeId, volumeId), ct);
+    }
+
+    public void DiscardUnsavedChanges()
+    {
+        context.ChangeTracker.Clear();
+    }
+
+    public async Task DeleteEmptiedAsync(Volume? volume, Series? series, CancellationToken ct = default)
+    {
+        // Anything loaded that still points at it (e.g. a bookmark from before its move) is forgotten, not deleted
+        foreach (var entry in context.ChangeTracker.Entries().ToList())
+        {
+            var itself = ReferenceEquals(entry.Entity, volume) || ReferenceEquals(entry.Entity, series);
+            var stale = entry.Entity is AppUserBookmark or AppUserProgress or ReadingListItem or AppUserTableOfContent;
+            if (itself || stale) entry.State = EntityState.Detached;
+        }
+
+        if (volume != null) await context.Volume.Where(v => v.Id == volume.Id).ExecuteDeleteAsync(ct);
+        if (series != null) await context.Series.Where(s => s.Id == series.Id).ExecuteDeleteAsync(ct);
+    }
+
+    public async Task HandOverSeriesAsync(int fromSeriesId, int toSeriesId, CancellationToken ct = default)
+    {
+        // Per reader: only where the reader has none for the other series already
+        var ratedThere = await context.AppUserRating.Where(r => r.SeriesId == toSeriesId).Select(r => r.AppUserId).ToListAsync(ct);
+        await context.AppUserRating.Where(r => r.SeriesId == fromSeriesId && !ratedThere.Contains(r.AppUserId))
+            .ExecuteUpdateAsync(u => u.SetProperty(r => r.SeriesId, toSeriesId), ct);
+
+        var wantedThere = await context.Set<AppUserWantToRead>().Where(w => w.SeriesId == toSeriesId).Select(w => w.AppUserId).ToListAsync(ct);
+        await context.Set<AppUserWantToRead>().Where(w => w.SeriesId == fromSeriesId && !wantedThere.Contains(w.AppUserId))
+            .ExecuteUpdateAsync(u => u.SetProperty(w => w.SeriesId, toSeriesId), ct);
+
+        var removedThere = await context.AppUserOnDeckRemoval.Where(r => r.SeriesId == toSeriesId).Select(r => r.AppUserId).ToListAsync(ct);
+        await context.AppUserOnDeckRemoval.Where(r => r.SeriesId == fromSeriesId && !removedThere.Contains(r.AppUserId))
+            .ExecuteUpdateAsync(u => u.SetProperty(r => r.SeriesId, toSeriesId), ct);
+
+        // Collections that held the old series hold the new one
+        var target = await context.Series.FirstAsync(s => s.Id == toSeriesId, ct);
+        foreach (var collection in await context.AppUserCollection.Include(c => c.Items)
+                     .Where(c => c.Items.Any(s => s.Id == fromSeriesId)).ToListAsync(ct))
+        {
+            if (collection.Items.All(s => s.Id != toSeriesId)) collection.Items.Add(target);
+        }
+
+        // Related-series links point at the new series, unless that would link it to itself or repeat a link
+        foreach (var relation in await context.SeriesRelation
+                     .Where(r => r.SeriesId == fromSeriesId || r.TargetSeriesId == fromSeriesId).ToListAsync(ct))
+        {
+            var from = relation.SeriesId == fromSeriesId ? toSeriesId : relation.SeriesId;
+            var to = relation.TargetSeriesId == fromSeriesId ? toSeriesId : relation.TargetSeriesId;
+            var exists = await context.SeriesRelation.AnyAsync(r => r.Id != relation.Id && r.SeriesId == from &&
+                                                                    r.TargetSeriesId == to && r.RelationKind == relation.RelationKind, ct);
+            if (from == to || exists) continue;
+            relation.SeriesId = from;
+            relation.TargetSeriesId = to;
+        }
+
+        await context.SaveChangesAsync(ct);
     }
 
     public async Task<BookRecord?> GetBookRecordForFileAsync(int mangaFileId, string filePath, CancellationToken ct = default)

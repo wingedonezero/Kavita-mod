@@ -158,7 +158,12 @@ public static class BookMetadataReader
         ids.Remove("uuid");
 
         var subjects = dc.Where(e => e.Name.LocalName == "subject").Select(e => Blank(e.Value)).OfType<string>().Distinct().ToList();
-        var date = Blank(dc.FirstOrDefault(e => e.Name.LocalName == "date")?.Value);
+        // The publication date: not a "modification" or "creation" date (EPUB 2 marks them with opf:event)
+        var dates = dc.Where(e => e.Name.LocalName == "date").ToList();
+        string? Event(XElement e) => e.Attribute(XName.Get("event", OpfNs))?.Value?.ToLowerInvariant();
+        var date = Date((dates.FirstOrDefault(e => Event(e) == "publication")
+                         ?? dates.FirstOrDefault(e => Event(e) == null)
+                         ?? dates.FirstOrDefault(e => Event(e) == "original-publication"))?.Value);
 
         return new FileDetailsDto
         {
@@ -180,7 +185,7 @@ public static class BookMetadataReader
                 Editors = Role("edt"),
                 Publisher = Blank(dc.FirstOrDefault(e => e.Name.LocalName == "publisher")?.Value),
                 Language = Blank(dc.FirstOrDefault(e => e.Name.LocalName == "language")?.Value),
-                ReleaseDate = date is { Length: >= 4 } ? date[..Math.Min(10, date.Length)] : null,
+                ReleaseDate = date,
                 Summary = Blank(dc.FirstOrDefault(e => e.Name.LocalName == "description")?.Value),
                 Isbn = isbn,
                 Genres = subjects.Count > 0 ? subjects : null,
@@ -265,4 +270,25 @@ public static class BookMetadataReader
     }
 
     private static string? Blank(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+
+    /// <summary>
+    /// A date as "yyyy", "yyyy-MM" or "yyyy-MM-dd", whatever form the file wrote it in ("2017-01-31T00:00:00Z",
+    /// "January 31, 2017", "2017"); just the year when that is all that can be read; null when not even that
+    /// </summary>
+    internal static string? Date(string? text)
+    {
+        text = Blank(text);
+        if (text == null) return null;
+
+        var iso = System.Text.RegularExpressions.Regex.Match(text, @"^(\d{4})(?:-(\d{2})(?:-(\d{2}))?)?");
+        if (iso.Success) return iso.Value;
+        if (DateTime.TryParse(text, CultureInfo.InvariantCulture, DateTimeStyles.AllowWhiteSpaces, out var parsed) &&
+            System.Text.RegularExpressions.Regex.IsMatch(text, @"\b\d{1,2}\b.*\b\d{4}\b|\b\d{4}\b.*\b\d{1,2}\b"))
+        {
+            return parsed.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+        }
+
+        var year = System.Text.RegularExpressions.Regex.Match(text, @"\b(1[5-9]\d{2}|20\d{2})\b");
+        return year.Success ? year.Value : null;
+    }
 }

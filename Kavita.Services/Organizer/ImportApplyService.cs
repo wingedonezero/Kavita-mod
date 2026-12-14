@@ -150,16 +150,18 @@ public class ImportApplyService(
             // 4. The organizer's record of the book keeps every detail, including what the file cannot hold; done with
             //    the draft. If that cannot be saved, the file goes back where it came from, so a book is never left in
             //    a library without its record
+            //    Once the file has moved this is not cancelled part way: it completes, or is undone
             try
             {
-                await BookFiling.SaveRecordAsync(unitOfWork, draft with { Kind = kind }, library.Id, target, written?.ContentFingerprint, crc, ct);
-                var saved = await unitOfWork.OrganizerRepository.GetImportDraftAsync(draft.RelativePath, ct);
+                await BookFiling.SaveRecordAsync(unitOfWork, draft with { Kind = kind }, library.Id, target, written?.ContentFingerprint, crc, CancellationToken.None);
+                var saved = await unitOfWork.OrganizerRepository.GetImportDraftAsync(draft.RelativePath, CancellationToken.None);
                 if (saved != null) unitOfWork.OrganizerRepository.RemoveImportDraft(saved);
-                await unitOfWork.CommitAsync(ct);
+                await unitOfWork.CommitAsync(CancellationToken.None);
             }
-            catch (Exception ex) when (ex is not OperationCanceledException)
+            catch (Exception ex)
             {
-                await unitOfWork.RollbackAsync(CancellationToken.None);
+                // The failed record is forgotten, so the next book in a batch does not try to save it again
+                unitOfWork.OrganizerRepository.DiscardUnsavedChanges();
                 File.Move(target, source, overwrite: false);
                 logger.LogError(ex, "[ImportApply] Could not save the record for {Target}; the file was put back", target);
                 return Fail($"Could not save the book's record, so it was put back in Import: {ex.Message}");
