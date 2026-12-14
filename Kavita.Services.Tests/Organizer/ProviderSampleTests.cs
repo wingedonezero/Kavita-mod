@@ -9,6 +9,8 @@ namespace Kavita.Services.Tests.Organizer;
 /// Test Data/ProviderSamples), checking that every field it gives lands in the right place in the book's record.
 /// The full field-by-field mapping is in docs: provider field, record field, and which file formats can hold it.
 /// </summary>
+/// <remarks>The providers cache series in memory, shared by every test: these classes never run at once</remarks>
+[Collection("Provider caches")]
 public class ProviderSampleTests
 {
     public ProviderSampleTests()

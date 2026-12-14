@@ -7,6 +7,8 @@ namespace Kavita.Services.Tests.Organizer;
 /// <summary>
 /// Kavita-mod: reading provider answers, with canned responses shaped like the real APIs (checked 13 December 2026)
 /// </summary>
+/// <remarks>The providers cache series in memory, shared by every test: these classes never run at once</remarks>
+[Collection("Provider caches")]
 public class MetadataProviderTests
 {
     public MetadataProviderTests()
