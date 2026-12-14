@@ -250,6 +250,7 @@ public class MigrationService(IUnitOfWork unitOfWork, DataContext context, IVers
 
             #region Kavita-mod
             await new KavitaMod.ManualMigrateGenreTagCase().RunAsync(context, logger);
+            await new KavitaMod.ManualMigrateBookRecordCleanup().RunAsync(context, logger);
             #endregion
 
             #endregion
