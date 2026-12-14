@@ -12,7 +12,7 @@ namespace Kavita.Server.Controllers;
 /// </summary>
 [Authorize(Policy = PolicyGroups.AdminPolicy)]
 public class OrganizerController(IBookFileMover bookFileMover, IImportService importService, IImportApplyService importApplyService,
-    IMetadataMatchService metadataMatchService, ILibraryBookService libraryBookService)
+    IMetadataMatchService metadataMatchService, ILibraryBookService libraryBookService, IBookRefreshService bookRefreshService)
     : BaseApiController
 {
     /// <summary>
@@ -45,6 +45,15 @@ public class OrganizerController(IBookFileMover bookFileMover, IImportService im
         {
             return BadRequest(ex.Message);
         }
+    }
+
+    /// <summary>
+    /// What asking a book's provider again (by the id its record keeps) would change; nothing is written
+    /// </summary>
+    [HttpGet("library-book/refresh")]
+    public async Task<ActionResult<BookRefreshDto>> PreviewRefresh([FromQuery] int fileId, [FromQuery] bool replace = false)
+    {
+        return Ok(await bookRefreshService.PreviewAsync(fileId, replace, HttpContext.RequestAborted));
     }
 
     /// <summary>

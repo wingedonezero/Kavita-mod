@@ -174,6 +174,17 @@ export interface LibraryBook {
   kavitaNumber: string | null;
 }
 
+/** What asking a book's provider again would change */
+export interface BookRefresh {
+  fileId: number;
+  relativePath: string;
+  provider: string | null;
+  providerId: string | null;
+  changes: {field: string, now: string, incoming: string}[];
+  draft: ImportDraft | null;
+  error: string | null;
+}
+
 /** A series already in a library, with its books */
 export interface LibrarySeries {
   seriesId: number;

@@ -130,4 +130,8 @@ export enum Action {
    * Kavita-mod: open the organizer's editor for a book already in a library
    */
   OrganizerDetails = 41,
+  /**
+   * Kavita-mod: ask each book's provider again by the id its record keeps
+   */
+  OrganizerRefresh = 42,
 }

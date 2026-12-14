@@ -2,7 +2,7 @@ import {HttpClient} from '@angular/common/http';
 import {inject, Injectable} from '@angular/core';
 import {environment} from '../../environments/environment';
 import {
-  ImportApplyBatchItem, ImportApplyResult, ImportDraft, ImportListing, LibraryBook, LibrarySeries, ImportNamePreview, MetadataCandidate, MetadataMatch,
+  BookRefresh, ImportApplyBatchItem, ImportApplyResult, ImportDraft, ImportListing, LibraryBook, LibrarySeries, ImportNamePreview, MetadataCandidate, MetadataMatch,
   MetadataProvider, MetadataSeries, OrganizerSettings
 } from '../_models/organizer/import';
 
@@ -44,6 +44,11 @@ export class OrganizerService {
   /** A book already in a library, with its details */
   getLibraryBook(fileId: number) {
     return this.http.get<LibraryBook>(this.baseUrl + 'organizer/library-book', {params: {fileId}});
+  }
+
+  /** What asking a book's provider again, by its saved id, would change; nothing is written */
+  previewRefresh(fileId: number, replace: boolean) {
+    return this.http.get<BookRefresh>(this.baseUrl + 'organizer/library-book/refresh', {params: {fileId, replace}});
   }
 
   /** A series already in a library, with its books */

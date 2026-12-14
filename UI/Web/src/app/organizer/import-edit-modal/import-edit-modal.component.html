@@ -25,7 +25,12 @@
           @if (!book.hasRecord) { {{t('library-no-record')}} }
         </div>
       }
-      <div class="d-flex justify-content-end mb-2">
+      <div class="d-flex justify-content-end gap-2 mb-2">
+        @if (libraryBook()?.hasRecord) {
+          <button class="btn btn-sm btn-secondary" type="button" (click)="refresh()" [title]="t('refresh-help')">
+            <i class="fa-solid fa-rotate me-1" aria-hidden="true"></i>{{t('refresh')}}
+          </button>
+        }
         <button class="btn btn-sm btn-primary" type="button" (click)="activeId = Tabs.Match">
           <i class="fa-solid fa-magnifying-glass me-1" aria-hidden="true"></i>{{t('search-providers')}}
         </button>
