@@ -63,6 +63,7 @@ public static class BookFiling
             ? System.Text.Json.JsonSerializer.Serialize(draft.Sources, BookRecordJson.Options)
             : null;
         record.UpdatedUtc = now;
+        TakeSnapshot(record, target, crc);
 
         // Older records of the same book whose files are gone are replaced by this one
         if (record.ContentFingerprint != null)
@@ -75,6 +76,33 @@ public static class BookFiling
                 }
             }
         }
+    }
+
+    /// <summary>
+    /// Reads what the file holds now and keeps it with the record, so the editor can show it without reading the
+    /// file each time. Done when the file is written, and again whenever its CRC32 has changed since.
+    /// </summary>
+    public static void TakeSnapshot(BookRecord record, string path, string crc)
+    {
+        var details = Kavita.Services.Organizer.Metadata.BookMetadataReader.Read(path);
+        record.FileFormat = details.Format;
+        record.FileDetailsJson = details.Current == null ? null : System.Text.Json.JsonSerializer.Serialize(details.Current, BookRecordJson.Options);
+        record.FileDetailsCrc32 = crc;
+    }
+
+    /// <summary>The stored snapshot, with the fields its format can hold</summary>
+    public static FileDetailsDto? Snapshot(BookRecord record)
+    {
+        if (record.FileFormat == null) return null;
+
+        var holds = Kavita.Services.Organizer.Metadata.BookMetadataReader.Holds;
+        return new FileDetailsDto
+        {
+            Format = record.FileFormat,
+            Current = record.FileDetailsJson == null ? null
+                : System.Text.Json.JsonSerializer.Deserialize<BookMetadata>(record.FileDetailsJson, BookRecordJson.Options),
+            Holds = holds.TryGetValue(record.FileFormat, out var fields) ? fields : [],
+        };
     }
 
     /// <summary>

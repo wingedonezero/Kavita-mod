@@ -60,6 +60,8 @@ public partial class AniListProvider : IMetadataProvider, ISeriesMetadataProvide
             genres
             tags { name rank isMediaSpoiler isGeneralSpoiler isAdult category }
             staff(perPage: 25) { edges { role node { name { full } } } }
+            characters(sort: [ROLE, RELEVANCE], perPage: 25) { edges { role node { name { full } } } }
+            averageScore
             coverImage { extraLarge large }
             externalLinks { site url type language }
           }
@@ -172,6 +174,16 @@ public partial class AniListProvider : IMetadataProvider, ISeriesMetadataProvide
                 Publisher = publisher,
                 Language = lang,
                 OriginalLanguage = Language(m.Str("countryOfOrigin")),
+                RomanizedSeries = m.Prop("title").Str("romaji") is { } romaji && romaji != SeriesTitle(m) ? romaji : null,
+                OtherSeriesNames = m.Arr("synonyms").Select(n => n.GetString()).OfType<string>()
+                    .Where(n => n != SeriesTitle(m) && n.Any(char.IsAsciiLetter)).Distinct().ToList() is { Count: > 0 } synonyms ? synonyms : null,
+                Rating = m.Int("averageScore"),
+                // Main characters first, then supporting ones; walk-on parts are left out
+                Characters = m.Prop("characters").Arr("edges").Where(e => e.Str("role") is "MAIN" or "SUPPORTING")
+                    .Select(e => e.Prop("node").Prop("name").Str("full")).OfType<string>().Distinct().ToList() is { Count: > 0 } characters ? characters : null,
+                SeriesType = SeriesType(m.Str("countryOfOrigin")),
+                // Japanese manga reads right to left; Korean and Chinese comics left to right
+                ReadingDirection = m.Str("countryOfOrigin") switch { "JP" => "rtl", "KR" or "CN" or "TW" => "ltr", _ => null },
                 Identifiers = identifiers,
                 WebLinks = new[] { m.Str("siteUrl") }.Concat(infoLinks.Select(l => l.Str("url"))).OfType<string>().Distinct().ToList(),
             });
@@ -186,6 +198,14 @@ public partial class AniListProvider : IMetadataProvider, ISeriesMetadataProvide
 
         return media.ValueKind == JsonValueKind.Object ? media.Clone() : null;
     }
+
+    private static string? SeriesType(string? country) => country switch
+    {
+        "JP" => "manga",
+        "KR" => "manhwa",
+        "CN" or "TW" or "HK" => "manhua",
+        _ => null,
+    };
 
     /// <summary>The English title when there is one, else the romanised one</summary>
     private static string SeriesTitle(JsonElement m)

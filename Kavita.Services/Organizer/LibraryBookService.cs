@@ -108,11 +108,27 @@ public class LibraryBookService(
         if (string.IsNullOrWhiteSpace(draft.Metadata.Series)) draft = draft with { Metadata = draft.Metadata with { Series = series.Name } };
 
         var sums = withChecksums ? FileFingerprint.Compute(file.FilePath) : null;
+
+        // What the file holds: the record's snapshot, read again only when the file has changed since
+        FileDetailsDto? fileDetails;
+        if (record != null)
+        {
+            if (sums != null && sums.Error == null && (record.FileFormat == null || record.FileDetailsCrc32 != sums.FileCrc32))
+            {
+                BookFiling.TakeSnapshot(record, file.FilePath, sums.FileCrc32);
+                await unitOfWork.CommitAsync(ct);
+            }
+            fileDetails = BookFiling.Snapshot(record);
+        }
+        else
+        {
+            fileDetails = withChecksums ? Metadata.BookMetadataReader.Read(file.FilePath) : null;
+        }
         var chapter = series.Volumes.SelectMany(v => v.Chapters).First(c => c.Files.Contains(file));
         var volume = series.Volumes.First(v => v.Chapters.Contains(chapter));
         return new LibraryBookDto
         {
-            Draft = draft with { RelativePath = relative, LibraryId = series.LibraryId, FileId = file.Id, FromRecord = record != null },
+            Draft = draft with { RelativePath = relative, LibraryId = series.LibraryId, FileId = file.Id, FromRecord = record != null, File = fileDetails },
             FilePath = Parser.NormalizePath(file.FilePath),
             SeriesId = series.Id,
             SeriesName = series.Name,

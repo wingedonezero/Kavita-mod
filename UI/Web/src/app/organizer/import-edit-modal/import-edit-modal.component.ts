@@ -1,4 +1,4 @@
-import {SlicePipe} from '@angular/common';
+import {NgTemplateOutlet, SlicePipe} from '@angular/common';
 import {ChangeDetectionStrategy, Component, DestroyRef, inject, Input, OnInit, signal} from '@angular/core';
 import {takeUntilDestroyed} from '@angular/core/rxjs-interop';
 import {FormControl, FormGroup, ReactiveFormsModule} from '@angular/forms';
@@ -9,7 +9,8 @@ import {debounceTime, map, switchMap} from 'rxjs';
 import {OrganizerService} from '../../_services/organizer.service';
 import {LibraryService} from '../../_services/library.service';
 import {
-  BookKind, BookMetadata, ImportDraft, ImportItem, ImportNamePreview, LibraryBook, MetadataCandidate, MetadataMatch, MetadataProvider
+  BookKind, BookMetadata, FileDetails, ImportDraft, ImportItem, ImportNamePreview, LibraryBook, MetadataCandidate, MetadataMatch,
+  MetadataProvider
 } from '../../_models/organizer/import';
 import {Library} from '../../_models/library/library';
 import {Tabs} from '../../_models/tabs';
@@ -18,6 +19,61 @@ import {EditTabDirective} from '../../shared/_directive/edit-tab.directive';
 import {SettingItemComponent} from '../../settings/_components/setting-item/setting-item.component';
 import {FormFieldDirective} from '../../_directives/form-field.directive';
 import {BytesPipe} from '../../_pipes/bytes.pipe';
+
+/** How a field is edited: one text, a comma-separated list, one value per line, a number, or "source: id" lines */
+type FieldKind = 'text' | 'list' | 'lines' | 'number' | 'ids';
+
+interface FieldSpec {
+  key: string;
+  kind: FieldKind;
+  /** Suggested values (the field still takes any) */
+  options?: string[];
+}
+
+/** The fields laid out on the General tab; every other field is listed in FIELD_TABS */
+const GENERAL_FIELDS: FieldSpec[] = [
+  {key: 'title', kind: 'text'}, {key: 'series', kind: 'text'}, {key: 'volume', kind: 'text'}, {key: 'number', kind: 'text'},
+  {key: 'writers', kind: 'list'}, {key: 'translators', kind: 'list'}, {key: 'publisher', kind: 'text'},
+  {key: 'language', kind: 'text'}, {key: 'releaseDate', kind: 'text'}, {key: 'summary', kind: 'text'},
+  {key: 'isbn', kind: 'text'}, {key: 'genres', kind: 'list'}, {key: 'tags', kind: 'list'}, {key: 'illustrators', kind: 'list'},
+];
+
+/** Every other field the record keeps, by tab, so nothing in the database is hidden */
+const FIELD_TABS: {tab: Tabs, fields: FieldSpec[]}[] = [
+  {tab: Tabs.People, fields: [
+    {key: 'coverArtists', kind: 'list'}, {key: 'pencillers', kind: 'list'}, {key: 'inkers', kind: 'list'},
+    {key: 'colorists', kind: 'list'}, {key: 'letterers', kind: 'list'}, {key: 'editors', kind: 'list'},
+    {key: 'characters', kind: 'list'}, {key: 'teams', kind: 'list'}, {key: 'locations', kind: 'list'},
+  ]},
+  {tab: Tabs.Series, fields: [
+    {key: 'seriesSort', kind: 'text'}, {key: 'localizedSeries', kind: 'text'}, {key: 'romanizedSeries', kind: 'text'},
+    {key: 'otherSeriesNames', kind: 'lines'}, {key: 'count', kind: 'number'},
+    {key: 'status', kind: 'text', options: ['ongoing', 'completed', 'hiatus', 'cancelled']},
+    {key: 'seriesType', kind: 'text', options: ['manga', 'manhwa', 'manhua', 'light-novel', 'novel', 'comic', 'webtoon', 'oel']},
+    {key: 'readingDirection', kind: 'text', options: ['rtl', 'ltr', 'vertical']},
+    {key: 'storyArc', kind: 'text'}, {key: 'storyArcNumber', kind: 'text'},
+  ]},
+  {tab: Tabs.Metadata, fields: [
+    {key: 'titleSort', kind: 'text'}, {key: 'imprint', kind: 'text'},
+    {key: 'releaseFormat', kind: 'text', options: ['digital', 'print']}, {key: 'pageCount', kind: 'number'},
+    {key: 'ageRating', kind: 'text', options: ['Everyone', 'Everyone 10+', 'Teen', 'Mature 17+', 'Adults Only 18+', 'Rating Pending']},
+    {key: 'rating', kind: 'number'},
+    {key: 'originalTitle', kind: 'text'}, {key: 'romanizedTitle', kind: 'text'}, {key: 'originalLanguage', kind: 'text'},
+    {key: 'originalPublisher', kind: 'text'}, {key: 'originalReleaseDate', kind: 'text'},
+  ]},
+  {tab: Tabs.ExternalMetadataIds, fields: [
+    {key: 'identifiers', kind: 'ids'}, {key: 'webLinks', kind: 'lines'},
+  ]},
+];
+
+const ALL_FIELDS: FieldSpec[] = [...GENERAL_FIELDS, ...FIELD_TABS.flatMap(t => t.fields)];
+
+/** Where a field stands with the file: in it, different in it, not in it yet, or a field the format cannot hold */
+export interface FieldMarker {
+  kind: 'in-file' | 'different' | 'will-write' | 'record-only';
+  text: string;
+  source: string | null;
+}
 
 interface CompareRow {
   field: string;
@@ -37,7 +93,7 @@ interface CompareRow {
   templateUrl: './import-edit-modal.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [ReactiveFormsModule, TranslocoDirective, EditModalShellComponent, EditTabDirective, SettingItemComponent,
-    FormFieldDirective, BytesPipe, SlicePipe]
+    FormFieldDirective, BytesPipe, SlicePipe, NgTemplateOutlet]
 })
 export class ImportEditModalComponent implements OnInit {
   protected readonly modal = inject(NgbActiveModal);
@@ -62,6 +118,9 @@ export class ImportEditModalComponent implements OnInit {
   }
 
   protected readonly Tabs = Tabs;
+  protected readonly fieldTabs = FIELD_TABS;
+  /** What the file holds now and which fields its format can hold */
+  fileDetails = signal<FileDetails | null>(null);
   protected readonly kinds = [BookKind.Volume, BookKind.SeriesBook, BookKind.Chapter, BookKind.Issue, BookKind.Single];
   activeId = Tabs.General;
   loading = signal(true);
@@ -83,6 +142,10 @@ export class ImportEditModalComponent implements OnInit {
   candidates = signal<MetadataCandidate[] | null>(null);
   match = signal<MetadataMatch | null>(null);
   compareRows = signal<CompareRow[]>([]);
+  /** Replace what is there, fill only the gaps, or choose field by field */
+  matchMode = new FormControl<'replace' | 'fill' | 'pick'>('replace', {nonNullable: true});
+  /** Lists (genres, tags, people, links) keep what they have and gain what is new */
+  mergeLists = new FormControl<boolean>(true, {nonNullable: true});
 
   editForm = new FormGroup({
     title: new FormControl<string>(''),
@@ -104,6 +167,95 @@ export class ImportEditModalComponent implements OnInit {
     startYear: new FormControl<string>(''),
     edition: new FormControl<string>(''),
   });
+
+  constructor() {
+    // Boxes for every field outside the General tab
+    for (const field of FIELD_TABS.flatMap(t => t.fields)) {
+      (this.editForm as unknown as FormGroup).addControl(field.key, new FormControl<string>(''));
+    }
+  }
+
+  /** A record value as the box shows it */
+  private toForm(value: unknown, kind: FieldKind): string {
+    if (value === null || value === undefined) return '';
+    if (kind === 'list') return (value as string[]).join(', ');
+    if (kind === 'lines') return (value as string[]).join('\n');
+    if (kind === 'ids') return Object.entries(value as Record<string, string>).map(([k, v]) => `${k}: ${v}`).join('\n');
+    return String(value);
+  }
+
+  /** A box's text as the record keeps it */
+  private fromForm(text: string | null | undefined, kind: FieldKind): unknown {
+    const value = (text ?? '').trim();
+    if (value === '') return null;
+    if (kind === 'list') return value.split(',').map(x => x.trim()).filter(x => x !== '');
+    if (kind === 'lines') return value.split('\n').map(x => x.trim()).filter(x => x !== '');
+    if (kind === 'number') {
+      const n = Number(value);
+      return Number.isFinite(n) ? n : null;
+    }
+    if (kind === 'ids') {
+      const ids: Record<string, string> = {};
+      for (const line of value.split('\n')) {
+        const at = line.indexOf(':');
+        if (at > 0 && line.slice(at + 1).trim() !== '') ids[line.slice(0, at).trim()] = line.slice(at + 1).trim();
+      }
+      return Object.keys(ids).length > 0 ? ids : null;
+    }
+    return value;
+  }
+
+  /** Where this field stands with the file, and where its value came from */
+  marker(key: string): FieldMarker | null {
+    const spec = ALL_FIELDS.find(f => f.key === key);
+    const file = this.fileDetails();
+    if (!spec || !file) return null;
+
+    const value = this.fromForm(this.editForm.get(key)?.value, spec.kind);
+    const known = this.sources[key];
+    const now = String(this.editForm.get(key)?.value ?? '');
+    const source = known ? (known.value === now ? known.source : 'manual') : null;
+    if (value === null) return null;
+
+    if (!file.holds.includes(key)) {
+      return {kind: 'record-only', text: translate('import-edit-modal.marker-record-only', {format: file.format}), source};
+    }
+
+    const inFile = (file.current as Record<string, unknown> | null)?.[key];
+    const normal = (x: unknown) => String(x).toLowerCase().replace(/[\s\-_.,'’]+/g, ' ').trim();
+    if (inFile === null || inFile === undefined || (Array.isArray(inFile) && inFile.length === 0)) {
+      return {kind: 'will-write', text: translate('import-edit-modal.marker-will-write'), source};
+    }
+
+    let same: boolean;
+    if (spec.kind === 'list' || spec.kind === 'lines') {
+      const have = new Set((inFile as string[]).map(normal));
+      same = (value as string[]).every(v => have.has(normal(v)));
+    } else if (spec.kind === 'ids') {
+      const have = inFile as Record<string, string>;
+      same = Object.entries(value as Record<string, string>).every(([k, v]) => have[k] === v);
+    } else if (spec.kind === 'number' || key === 'volume') {
+      same = Math.abs(Number(value) - Number(inFile)) <= (key === 'rating' ? 1 : 0) || normal(value) === normal(inFile);
+    } else if (key === 'releaseDate') {
+      same = String(inFile).startsWith(String(value)) || String(value).startsWith(String(inFile));
+    } else {
+      same = normal(value) === normal(inFile);
+    }
+
+    if (same) return {kind: 'in-file', text: translate('import-edit-modal.marker-in-file'), source};
+
+    const shown = Array.isArray(inFile) ? inFile.join(', ')
+      : typeof inFile === 'object' ? Object.entries(inFile as Record<string, string>).map(([k, v]) => `${k}: ${v}`).join(', ')
+      : String(inFile);
+    return {kind: 'different', text: translate('import-edit-modal.marker-different', {value: shown.length > 80 ? shown.slice(0, 80) + '…' : shown}), source};
+  }
+
+  /** "RanobeDB", "typed by hand", "from the file" */
+  sourceLabel(source: string | null) {
+    if (!source) return '';
+    if (source === 'manual' || source === 'file' || source === 'name') return translate('import-edit-modal.source-' + source);
+    return this.providers().find(p => p.id === source)?.name ?? source;
+  }
 
   ngOnInit() {
     this.libraryService.getLibraries().pipe(takeUntilDestroyed(this.destroyRef))
@@ -131,6 +283,12 @@ export class ImportEditModalComponent implements OnInit {
         tags: (m.tags ?? []).join(', '), illustrators: (m.illustrators ?? []).join(', '),
         libraryId: draft.libraryId, kind: draft.kind, startYear: draft.startYear ?? '', edition: draft.edition ?? '',
       });
+      const generic: Record<string, string> = {};
+      for (const field of FIELD_TABS.flatMap(t => t.fields)) {
+        generic[field.key] = this.toForm((m as unknown as Record<string, unknown>)[field.key], field.kind);
+      }
+      this.editForm.patchValue(generic as never);
+      this.fileDetails.set(draft.file ?? null);
       this.providerIds = {...(draft.providerIds ?? {})};
       this.extra = this.extraFields(m);
       const values = this.editForm.getRawValue() as Record<string, unknown>;
@@ -143,6 +301,14 @@ export class ImportEditModalComponent implements OnInit {
       this.loading.set(false);
       this.refreshPreview();
     }});
+
+    // A new mode re-ticks the rows from the match
+    for (const control of [this.matchMode, this.mergeLists] as FormControl<unknown>[]) {
+      control.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => {
+        const match = this.match();
+        if (match) this.compareRows.set(this.buildCompare(match));
+      });
+    }
 
     this.editForm.valueChanges.pipe(
       debounceTime(400),
@@ -198,49 +364,65 @@ export class ImportEditModalComponent implements OnInit {
     const patch: Record<string, string> = {};
     for (const row of this.compareRows().filter(r => r.use)) {
       patch[row.field] = row.incoming;
+      this.sources[row.field] = {source: match.provider, value: row.incoming};
     }
-    this.editForm.patchValue(patch);
-    for (const [field, value] of Object.entries(patch)) this.sources[field] = {source: match.provider, value};
-    // Fields with no box (ids, status, original title, …) come along whole
-    const extra = this.extraFields(match.metadata);
-    this.extra = {...this.extra, ...extra};
-    for (const field of Object.keys(extra)) this.sources[field] = {source: match.provider, value: ''};
-    if (match.metadata.tags?.length) {
-      this.editForm.patchValue({tags: match.metadata.tags.join(', ')});
-      this.sources['tags'] = {source: match.provider, value: match.metadata.tags.join(', ')};
-    }
-    if (match.metadata.illustrators?.length) {
-      this.editForm.patchValue({illustrators: match.metadata.illustrators.join(', ')});
-      this.sources['illustrators'] = {source: match.provider, value: match.metadata.illustrators.join(', ')};
-    }
+    this.editForm.patchValue(patch as never);
+    // Anything the form has no box for comes along whole
+    this.extra = {...this.extra, ...this.extraFields(match.metadata)};
     this.providerIds[match.provider] = match.providerId;
     this.toastr.info(translate('import-edit-modal.match-used'));
     this.activeId = Tabs.General;
   }
 
-  private buildCompare(match: MetadataMatch): CompareRow[] {
-    const v = this.editForm.getRawValue();
-    const m = match.metadata;
-    const join = (list: string[] | null) => (list ?? []).join(', ');
-    const rows: CompareRow[] = [
-      {field: 'title', current: v.title ?? '', incoming: m.title ?? '', use: false},
-      {field: 'series', current: v.series ?? '', incoming: m.series ?? '', use: false},
-      {field: 'volume', current: v.volume ?? '', incoming: m.volume ?? '', use: false},
-      {field: 'writers', current: v.writers ?? '', incoming: join(m.writers), use: false},
-      {field: 'translators', current: v.translators ?? '', incoming: join(m.translators), use: false},
-      {field: 'publisher', current: v.publisher ?? '', incoming: m.publisher ?? '', use: false},
-      {field: 'releaseDate', current: v.releaseDate ?? '', incoming: m.releaseDate ?? '', use: false},
-      {field: 'language', current: v.language ?? '', incoming: m.language ?? '', use: false},
-      {field: 'isbn', current: v.isbn ?? '', incoming: m.isbn ?? '', use: false},
-      {field: 'genres', current: v.genres ?? '', incoming: join(m.genres), use: false},
-      {field: 'summary', current: v.summary ?? '', incoming: m.summary ?? '', use: false},
-      {field: 'startYear', current: v.startYear ?? '', incoming: match.startYear ?? '', use: false},
-    ];
+  /** "Time-Travel", "time travel" and "TIME TRAVEL" are the same word */
+  private wordKey(value: string) {
+    return value.toLowerCase().normalize('NFKD').replace(/[^\p{L}\p{N}]+/gu, '');
+  }
 
-    // Tick what the provider has and differs from now; leave the rest for the user to decide
-    return rows
-      .filter(r => r.incoming !== '')
-      .map(r => ({...r, use: r.incoming.trim() !== r.current.trim()}));
+  /** A list with the new values added that it does not already have; ids keep the current one unless replacing */
+  private mergeValues(current: string, incoming: string, kind: FieldKind, keepCurrent: boolean) {
+    if (kind === 'ids') {
+      const now = (this.fromForm(current, 'ids') ?? {}) as Record<string, string>;
+      const add = (this.fromForm(incoming, 'ids') ?? {}) as Record<string, string>;
+      return this.toForm(keepCurrent ? {...add, ...now} : {...now, ...add}, 'ids');
+    }
+
+    const now = (this.fromForm(current, kind) ?? []) as string[];
+    const seen = new Set(now.map(v => this.wordKey(v)));
+    const added = ((this.fromForm(incoming, kind) ?? []) as string[]).filter(v => {
+      const key = this.wordKey(v);
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+    return this.toForm([...now, ...added], kind);
+  }
+
+  /**
+   * One row per field the match gives that differs from now. Replace ticks them all; Fill gaps ticks only empty
+   * fields (and lists, which then gain the new values); Choose ticks none. With "merge lists", lists keep what they
+   * have and add what is new.
+   */
+  private buildCompare(match: MetadataMatch): CompareRow[] {
+    const mode = this.matchMode.value;
+    const merge = this.mergeLists.value;
+    const rows: CompareRow[] = [];
+    for (const field of [...ALL_FIELDS, {key: 'startYear', kind: 'text' as FieldKind}]) {
+      const current = String(this.editForm.get(field.key)?.value ?? '');
+      const raw = field.key === 'startYear' ? match.startYear : (match.metadata as unknown as Record<string, unknown>)[field.key];
+      let incoming = this.toForm(raw, field.kind);
+      if (incoming.trim() === '') continue;
+
+      const isList = field.kind === 'list' || field.kind === 'lines' || field.kind === 'ids';
+      if (isList && merge && current.trim() !== '') incoming = this.mergeValues(current, incoming, field.kind, mode === 'fill');
+      if (incoming.trim() === current.trim()) continue;
+
+      const empty = current.trim() === '';
+      const use = mode === 'replace' || (mode === 'fill' && (empty || (isList && merge)));
+      rows.push({field: field.key, current, incoming, use});
+    }
+
+    return rows;
   }
 
   refreshPreview() {
@@ -291,8 +473,7 @@ export class ImportEditModalComponent implements OnInit {
 
   /** The details a form box does not show */
   private extraFields(m: BookMetadata): Partial<BookMetadata> {
-    const shown = new Set(['title', 'series', 'volume', 'number', 'writers', 'translators', 'publisher', 'language',
-      'releaseDate', 'summary', 'isbn', 'genres', 'tags', 'illustrators']);
+    const shown = new Set(ALL_FIELDS.map(f => f.key));
     return Object.fromEntries(Object.entries(m).filter(([k, v]) => !shown.has(k) && v !== null && v !== undefined));
   }
 
@@ -325,6 +506,8 @@ export class ImportEditModalComponent implements OnInit {
         writers: list(v.writers), translators: list(v.translators), publisher: text(v.publisher),
         language: text(v.language), releaseDate: text(v.releaseDate), summary: text(v.summary),
         isbn: text(v.isbn), genres: list(v.genres), tags: list(v.tags), illustrators: list(v.illustrators),
+        ...Object.fromEntries(FIELD_TABS.flatMap(t => t.fields)
+          .map(f => [f.key, this.fromForm((v as unknown as Record<string, string>)[f.key], f.kind)])),
       },
       sources,
       libraryId: this.libraryBook()?.libraryId ?? (v.libraryId === null ? null : Number(v.libraryId)),

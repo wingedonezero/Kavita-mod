@@ -119,9 +119,43 @@ public partial class OpenLibraryProvider : IMetadataProvider
                 if (name != null) writers.Add(name);
             }
 
-            var genres = work.Arr("subjects").Select(s => s.GetString()!)
+            var subjects = work.Arr("subjects").Select(s => s.GetString()!)
                 .Where(s => s.Length <= 30 && !s.Contains("--") && !s.Contains("Fiction,", StringComparison.Ordinal))
-                .Take(5).ToList();
+                .Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+            var genres = subjects.Take(5).ToList();
+            // The rest of Open Library's subjects are tags; people and places named in it are characters and locations
+            var tags = subjects.Skip(5).Take(20).ToList();
+            static List<string>? Strings(JsonElement e, string name, int max)
+            {
+                var list = e.Arr(name).Select(s => s.ValueKind == JsonValueKind.String ? s.GetString() : null)
+                    .OfType<string>().Where(s => s.Length <= 60).Distinct().Take(max).ToList();
+                return list.Count > 0 ? list : null;
+            }
+
+            // Contributors with their roles (translator, illustrator, …), when the edition lists them
+            List<string>? Contributors(params string[] roles)
+            {
+                if (!isEdition) return null;
+                var names = edition.Arr("contributors")
+                    .Where(c => roles.Any(r => (c.Str("role") ?? string.Empty).Contains(r, StringComparison.OrdinalIgnoreCase)))
+                    .Select(c => c.Str("name")).OfType<string>().Distinct().ToList();
+                return names.Count > 0 ? names : null;
+            }
+
+            // Its ids here and elsewhere
+            var identifiers = new Dictionary<string, string>();
+            if (isEdition) identifiers["openlibrary"] = id;
+            if (Key(work.Str("key")) is { } workId) identifiers["openlibrary-work"] = workId;
+            if (isEdition)
+            {
+                foreach (var (name, key) in new[] { ("goodreads", "goodreads"), ("librarything", "librarything") })
+                {
+                    if (edition.Prop("identifiers").Arr(key).Select(v => v.GetString()).FirstOrDefault() is { } value) identifiers[name] = value;
+                }
+                if (edition.Arr("oclc_numbers").Select(v => v.GetString()).FirstOrDefault() is { } oclc) identifiers["oclc"] = oclc;
+                if (edition.Arr("lccn").Select(v => v.GetString()).FirstOrDefault() is { } lccn) identifiers["lccn"] = lccn;
+            }
+            var physical = isEdition ? edition.Str("physical_format") : null;
 
             return new MetadataMatchDto
             {
@@ -140,6 +174,18 @@ public partial class OpenLibraryProvider : IMetadataProvider
                     Summary = Description(isEdition ? edition : default) ?? Description(work),
                     Isbn = isEdition ? edition.Arr("isbn_13").Concat(edition.Arr("isbn_10")).Select(i => i.GetString()).FirstOrDefault() : null,
                     Genres = genres.Count == 0 ? null : genres,
+                    Tags = tags.Count == 0 ? null : tags,
+                    Characters = Strings(work, "subject_people", 25),
+                    Locations = Strings(work, "subject_places", 25),
+                    Translators = Contributors("Translat"),
+                    Illustrators = Contributors("Illustrat", "Artist"),
+                    Editors = Contributors("Editor"),
+                    PageCount = isEdition ? edition.Int("number_of_pages") : null,
+                    ReleaseFormat = physical == null ? null
+                        : physical.Contains("book", StringComparison.OrdinalIgnoreCase) && physical.StartsWith('e') || physical.Contains("electronic", StringComparison.OrdinalIgnoreCase)
+                            ? "digital" : "print",
+                    OriginalTitle = isEdition ? edition.Str("translation_of") : null,
+                    Identifiers = identifiers.Count > 0 ? identifiers : null,
                 },
             };
         }
