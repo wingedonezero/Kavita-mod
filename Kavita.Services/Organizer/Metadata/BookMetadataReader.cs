@@ -213,13 +213,17 @@ public static class BookMetadataReader
             return values is { Count: > 0 } ? values : null;
         }
 
-        var year = Get("Year");
-        var month = Get("Month");
-        var day = Get("Day");
+        // Year, Month and Day as numbers: an odd year ("1950?") gives its year, an odd month or day is left out, and
+        // ComicInfo's -1 (unknown) means no date
+        var yearText = Get("Year");
+        int? year = int.TryParse(yearText, out var y) ? y : int.TryParse(Date(yearText), out var fromText) ? fromText : null;
+        if (year is < 1000 or > 9999) year = null;
+        int? month = int.TryParse(Get("Month"), out var mo) && mo is >= 1 and <= 12 ? mo : null;
+        int? day = month != null && int.TryParse(Get("Day"), out var d) && d is >= 1 and <= 31 ? d : null;
         var date = year == null ? null
-            : month == null ? year
-            : day == null ? $"{year}-{month.PadLeft(2, '0')}"
-            : $"{year}-{month.PadLeft(2, '0')}-{day.PadLeft(2, '0')}";
+            : month == null ? year.Value.ToString(CultureInfo.InvariantCulture)
+            : day == null ? $"{year:D4}-{month:D2}"
+            : $"{year:D4}-{month:D2}-{day:D2}";
         var pencillers = List("Penciller");
         var manga = Get("Manga");
 

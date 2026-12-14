@@ -235,7 +235,8 @@ export class ImportSeriesModalComponent implements OnInit {
     this.shared.patchValue({
       series: series.title,
       // The sources give names given-name-first already; the swap button turns them round if wanted
-      writers: (series.authors ?? '').split(',').map(a => a.trim()).filter(a => !!a).join(', '),
+      // The provider gives one comma-joined line; the box shows one name per line, as the editors do
+      writers: (series.authors ?? '').split(',').map(a => a.trim()).filter(a => !!a).join('\n'),
       startYear: series.startYear ? String(series.startYear) : '',
     });
     this.pair();
@@ -312,7 +313,7 @@ export class ImportSeriesModalComponent implements OnInit {
   /** Swaps a two-part name ("Ainana Hiro" becomes "Hiro Ainana") for every writer */
   swapNameOrder() {
     const writers = this.shared.value.writers ?? '';
-    this.shared.patchValue({writers: writers.split(',').map(w => this.swap(w.trim())).filter(w => !!w).join(', ')});
+    this.shared.patchValue({writers: writers.split('\n').map(w => this.swap(w.trim())).filter(w => !!w).join('\n')});
   }
 
   /** Reads each paired book's details from the provider, one at a time, at the provider's polite pace */
@@ -477,7 +478,8 @@ export class ImportSeriesModalComponent implements OnInit {
   /** Each ready file's draft from its paired book and the shared fields; a library book keeps what the book lacks */
   private buildDrafts(): ImportDraft[] {
     const shared = this.shared.getRawValue();
-    const writers = shared.writers.split(',').map(w => w.trim()).filter(w => !!w);
+    // One name per line: a name may hold a comma
+    const writers = shared.writers.split('\n').map(w => w.trim()).filter(w => !!w);
     const provider = this.chosen()!.provider;
     const drafts: ImportDraft[] = this.readyRows().map(row => {
       const match = this.details().get(row.bookId!)!;

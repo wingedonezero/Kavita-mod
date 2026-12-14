@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Kavita.API.Database;
@@ -103,6 +104,25 @@ public static class BookFiling
                 : System.Text.Json.JsonSerializer.Deserialize<BookMetadata>(record.FileDetailsJson, BookRecordJson.Options),
             Holds = holds.TryGetValue(record.FileFormat, out var fields) ? fields : [],
         };
+    }
+
+    /// <summary>
+    /// Why an ISBN will be kept in the record but not written into this file, or null when it will be written: an
+    /// EPUB takes only a 10- or 13-digit ISBN; ComicInfo takes any trade number, but not text with no digits
+    /// </summary>
+    public static string? IsbnNotWritten(string path, string? isbn)
+    {
+        if (string.IsNullOrWhiteSpace(isbn)) return null;
+
+        var normalized = new string(isbn.Where(ch => char.IsDigit(ch) || ch is 'X' or 'x').ToArray()).ToUpperInvariant();
+        var isEpub = Parser.ParseFormat(path) == MangaFormat.Epub;
+        var fits = isEpub
+            ? normalized.Length is 10 or 13
+            : normalized.Length > 0 && (!normalized.Contains('X') || normalized.Length == 10);
+
+        return fits ? null : isEpub
+            ? $"The ISBN '{isbn.Trim()}' is not 10 or 13 digits, so it is kept in the organizer's record but not written into the file"
+            : $"The barcode '{isbn.Trim()}' is not a number, so it is kept in the organizer's record but not written into the file";
     }
 
     /// <summary>

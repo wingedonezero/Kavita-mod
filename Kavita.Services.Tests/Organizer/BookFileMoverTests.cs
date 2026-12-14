@@ -368,7 +368,8 @@ public class BookFileMoverTests(ITestOutputHelper output) : AbstractDbTest(outpu
         {
             Assert.True((await mover.MoveFileAsync(file.Id, Into(file.FilePath))).Success);
         }
-        await seriesMover.ApplyAsync(files.Skip(1).Select(f => new SeriesMove(f.Id, seriesId, "Other Series", null)).ToList());
+        // Each book with its own localized name: the hand-over must not depend on them agreeing
+        await seriesMover.ApplyAsync(files.Skip(1).Select(f => new SeriesMove(f.Id, seriesId, "Other Series", "Localized " + f.Id)).ToList());
         await scanner.ScanLibrary(library.Id, forceUpdate: true);
 
         context.ChangeTracker.Clear();
