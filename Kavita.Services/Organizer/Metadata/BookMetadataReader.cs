@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
@@ -154,6 +154,8 @@ public static class BookMetadataReader
                 ids.TryAdd(value[..colon].ToLowerInvariant(), value[(colon + 1)..]);
             }
         }
+        // The package's own id ("uuid:…") is not an id at an outside source
+        ids.Remove("uuid");
 
         var subjects = dc.Where(e => e.Name.LocalName == "subject").Select(e => Blank(e.Value)).OfType<string>().Distinct().ToList();
         var date = Blank(dc.FirstOrDefault(e => e.Name.LocalName == "date")?.Value);
