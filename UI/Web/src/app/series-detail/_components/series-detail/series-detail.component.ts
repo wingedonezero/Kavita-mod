@@ -85,7 +85,6 @@ import {CardEntityFactory, ChapterCardEntity, VolumeCardEntity} from "../../../_
 import {CardConfigFactory} from "../../../_services/card-config-factory.service";
 import {EntityCardComponent} from "../../../cards/entity-card/entity-card.component";
 import {patchEntitySignal, patchSignalArray} from "../../../../libs/patch";
-import {ModalService} from "../../../_services/modal.service";
 import {getResolvedData, getWritableResolvedData} from "../../../../libs/route-util";
 import {Tabs} from "../../../_models/tabs";
 import {TabTitlePipe} from "../../../_pipes/tab-title.pipe";
@@ -114,7 +113,6 @@ import {SeriesRemovedEvent} from "../../../_models/events/series-removed-event";
 import {ScanSeriesEvent} from "../../../_models/events/scan-series-event";
 import {RelatedSeries} from "../../../_models/series-detail/related-series";
 import {RelationKind} from "../../../_models/series-detail/relation-kind";
-import {SeriesEditModalComponent} from "../../../organizer/series-edit-modal/series-edit-modal.component";
 import {ReadingHistoryViewerComponent} from "../../../shared/reading-history-viewer/reading-history-viewer.component";
 import {StatisticsService} from "../../../_services/statistics.service";
 import {ReadingHistoryItem} from "../../../_models/stats/reading-history-item";
@@ -151,7 +149,6 @@ class SeriesDetailComponent implements OnInit, AfterViewInit {
   private readonly seriesService = inject(SeriesService);
   private readonly metadataService = inject(MetadataService);
   private readonly router = inject(Router);
-  private readonly modalService = inject(ModalService);
   private readonly toastr = inject(ToastrService);
   protected readonly accountService = inject(AccountService);
   private readonly actionFactoryService = inject(ActionFactoryService);
@@ -840,10 +837,9 @@ class SeriesDetailComponent implements OnInit, AfterViewInit {
   }
 
   openEditSeriesModal() {
-    // Kavita-mod: the organizer's series editor; Kavita's own series window opens from inside it
-    const organizer = this.modalService.open(SeriesEditModalComponent, {size: 'xl', scrollable: true});
-    organizer.componentInstance.seriesId = this.seriesId();
-    organizer.closed.subscribe(() => this.loadPageSource.next(false));
+    // Kavita-mod: the organizer's series editor for admins; Kavita's own series window for everyone else
+    const ref = this.actionService.openSeriesEditor(this.series()!);
+    ref.closed.subscribe(() => this.loadPageSource.next(false));
   }
 
   toggleWantToRead() {
