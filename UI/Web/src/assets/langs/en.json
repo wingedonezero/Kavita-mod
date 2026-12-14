@@ -2062,6 +2062,8 @@
         "selected-count": "{{count}} files selected",
         "clear-selection": "Clear",
         "select-file": "Select {{name}}",
+        "edit-match": "Edit & match",
+        "edit-match-help": "Edit this book's details and search the providers for it",
         "known": "Known",
         "known-record": "Came back; its details on record will be used ({{library}})",
         "known-library": "Came back to {{library}}; match it to fill in its details",
