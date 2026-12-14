@@ -2058,6 +2058,10 @@
         "series-only": "{{provider}} knows the series, not its volumes: each file keeps its own volume number and gets the series' details"
     },
     "import-edit-modal": {
+        "pick-volume": "Pick this book's volume",
+        "series-only": "Series details only",
+        "no-volumes": "This series has no volumes listed; use its series details instead.",
+        "this-volume": "This book's volume",
         "refresh": "Refresh from provider",
         "refresh-help": "Ask the provider this book was matched to again, by its saved id, and fill in what is new",
         "used-fields": "Put {{count}} fields into the form:",
