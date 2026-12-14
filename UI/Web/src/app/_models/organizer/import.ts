@@ -162,6 +162,8 @@ export interface LibraryBook {
   seriesName: string;
   libraryId: number;
   libraryName: string;
+  chapterId: number;
+  volumeId: number;
   bytes: number;
   fileCrc32: string | null;
   contentFingerprint: string | null;

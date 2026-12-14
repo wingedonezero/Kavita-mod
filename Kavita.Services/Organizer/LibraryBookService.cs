@@ -134,6 +134,8 @@ public class LibraryBookService(
             SeriesName = series.Name,
             LibraryId = series.LibraryId,
             LibraryName = series.Library.Name,
+            ChapterId = chapter.Id,
+            VolumeId = volume.Id,
             Bytes = sums?.Bytes ?? new FileInfo(file.FilePath).Length,
             FileCrc32 = sums?.FileCrc32,
             ContentFingerprint = sums?.ContentFingerprint,

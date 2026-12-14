@@ -174,6 +174,9 @@ public sealed record LibraryBookDto
     public string SeriesName { get; init; } = string.Empty;
     public int LibraryId { get; init; }
     public string LibraryName { get; init; } = string.Empty;
+    /// <summary>Kavita's chapter and volume the file belongs to (for its cover, reading progress and tasks)</summary>
+    public int ChapterId { get; init; }
+    public int VolumeId { get; init; }
     public long Bytes { get; init; }
     public string? FileCrc32 { get; init; }
     public string? ContentFingerprint { get; init; }

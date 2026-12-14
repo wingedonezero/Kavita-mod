@@ -370,8 +370,29 @@
       }
     </ng-template>
 
+    <!-- Kavita's cover for the book -->
+    @if (libraryBook()) {
+      <ng-template [appEditTab]="Tabs.CoverImage">
+        <ng-container *transloco="let k; prefix: 'edit-chapter-modal'">
+          <p class="alert alert-warning" role="alert">{{k('cover-image-description')}}</p>
+        </ng-container>
+        <app-cover-image-chooser [config]="chooserConfig()" (coverChanged)="handleCoverChanged($event)" (resetClicked)="handleCoverReset()" />
+      </ng-template>
+    }
+
     <!-- The file itself -->
     <ng-template [appEditTab]="Tabs.Info">
+      @if (chapter(); as ch) {
+        <ng-container *transloco="let k; prefix: 'edit-chapter-modal'">
+          <div class="row mb-3 small">
+            <div class="col-6 col-md-4 mb-2"><div class="text-muted">{{k('pages-label')}}</div>{{k('pages-count', {num: ch.pages | compactNumber})}}</div>
+            <div class="col-6 col-md-4 mb-2"><div class="text-muted">{{k('words-label')}}</div>{{k('words-count', {num: ch.wordCount | compactNumber})}}</div>
+            <div class="col-6 col-md-4 mb-2"><div class="text-muted">{{k('read-time-label')}}</div>{{ch | readTime}}</div>
+            <div class="col-6 col-md-4 mb-2"><div class="text-muted">{{k('date-added-label')}}</div>{{ch.createdUtc | utcToLocalTime:'short' | defaultDate}}</div>
+            <div class="col-6 col-md-4 mb-2"><div class="text-muted">{{k('id-label')}}</div>{{ch.id}}</div>
+          </div>
+        </ng-container>
+      }
       @if (item; as item) {
       <div class="mb-2"><strong>{{t('file-label')}}</strong> <span class="text-break">{{item.relativePath}}</span></div>
       <div class="mb-2 small text-muted">{{item.extension}} · {{item.bytes | bytes}}@if (item.fileCrc32) {<span> · CRC32 {{item.fileCrc32}}</span>}</div>
@@ -393,6 +414,19 @@
         }
       }
     </ng-template>
+
+    <!-- Kavita's tasks for the book -->
+    @if (libraryBook()) {
+      <ng-template [appEditTab]="Tabs.Tasks">
+        @for (task of tasks(); track task.action) {
+          <div class="mb-3">
+            <button class="btn btn-sm" type="button" [class.btn-danger]="task.action === Action.Delete" [class.btn-secondary]="task.action !== Action.Delete"
+                    (click)="runTask(task)">{{task.title}}</button>
+            @if (task.description) {<div class="small text-muted mt-1">{{task.description}}</div>}
+          </div>
+        }
+      </ng-template>
+    }
   </app-edit-modal-shell>
   </ng-container>
 </ng-container>
