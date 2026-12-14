@@ -532,6 +532,7 @@ public class Startup
 
                     #region Kavita-mod
                     await new ManualMigrations.KavitaMod.ManualMigrateGenreTagCase().RunAsync(dataContext, logger);
+                    await new ManualMigrations.KavitaMod.ManualMigrateBookRecordCleanup().RunAsync(dataContext, logger);
                     #endregion
 
                     #endregion

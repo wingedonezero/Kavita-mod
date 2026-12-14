@@ -15,7 +15,8 @@ public static class ProviderLinks
         "anilist" => $"https://anilist.co/manga/{id}",
         "mal" => $"https://myanimelist.net/manga/{id}",
         "openlibrary" => id.StartsWith('/') ? $"https://openlibrary.org{id}" : $"https://openlibrary.org/books/{id}",
-        "mangabaka" => $"https://mangabaka.org/{id}",
+        // Only a series id (a number) makes a link Kavita can read its MangaBaka id from
+        "mangabaka" when id.All(char.IsAsciiDigit) => $"https://mangabaka.org/{id}",
         "openlibrary-work" => $"https://openlibrary.org/works/{id}",
         "wikidata" => $"https://www.wikidata.org/wiki/{id}",
         "ann" => $"https://www.animenewsnetwork.com/encyclopedia/manga.php?id={id}",
