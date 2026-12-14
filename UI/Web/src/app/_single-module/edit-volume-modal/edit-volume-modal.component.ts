@@ -178,6 +178,15 @@ export class EditVolumeModalComponent implements OnInit {
       case Action.Download:
         this.downloadService.download(DownloadEntityType.Volume, this.volume, this.libraryId, this.seriesId);
         break;
+      case Action.OrganizerDetails:
+        // Kavita-mod: the organizer's editor replaces this window, so an unsaved Save here cannot undo what it writes
+        this.modal.dismiss();
+        action.callback(action, this.volume).subscribe();
+        break;
+      default:
+        // Kavita-mod: any other task runs as it does from the menu (e.g. Mark as Read with Session did nothing here)
+        action.callback(action, this.volume).subscribe();
+        break;
     }
   }
 
