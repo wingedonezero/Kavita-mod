@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Kavita.Models.Entities;
+using Kavita.Models.Entities.Enums;
 using Kavita.Models.Organizer;
 
 namespace Kavita.API.Repositories;
@@ -48,6 +49,19 @@ public interface IOrganizerRepository
     /// <summary>Every record's path and details, for the scanner's lookup</summary>
     Task<IList<(string FilePath, string DetailsJson)>> GetAllBookRecordDetailsAsync(CancellationToken ct = default);
     void AddBookRecord(BookRecord record);
+
+    /// <summary>
+    /// The series in this library (other than <paramref name="excludeSeriesId"/>) that Kavita's scanner would take a
+    /// series with this name or localized name to be, with its volumes and chapters
+    /// </summary>
+    Task<Series?> FindSeriesByAnyNameAsync(int libraryId, MangaFormat format, string name, string? localizedName,
+        int excludeSeriesId, CancellationToken ct = default);
+
+    /// <summary>
+    /// Points everything that belongs to a chapter (reading progress, bookmarks, reading-list entries, annotations,
+    /// ratings, reading-session history) at the series and volume the chapter has moved to
+    /// </summary>
+    Task MoveChapterReferencesAsync(int chapterId, int seriesId, int volumeId, CancellationToken ct = default);
     void RemoveBookRecord(BookRecord record);
     /// <summary>The record linked to this Kavita file, or else the one at this path</summary>
     Task<BookRecord?> GetBookRecordForFileAsync(int mangaFileId, string filePath, CancellationToken ct = default);

@@ -33,7 +33,8 @@ public class LibraryBookService(
     IBookFileMover bookFileMover,
     ILibraryWatcher libraryWatcher,
     ITaskScheduler taskScheduler,
-    IBookRecordIndex? bookRecords = null)
+    IBookRecordIndex? bookRecords = null,
+    SeriesMover? seriesMover = null)
     : ILibraryBookService
 {
     public async Task<LibraryBookDto> GetAsync(int fileId, CancellationToken ct = default)
@@ -74,13 +75,18 @@ public class LibraryBookService(
     {
         var results = new List<ImportApplyBatchItemDto>();
         var scans = new List<(int LibraryId, int? SeriesId)>();
+        var moves = new List<SeriesMove>();
         foreach (var draft in drafts)
         {
             ct.ThrowIfCancellationRequested();
-            var (result, scan) = await SaveOneAsync(draft, ct);
+            var (result, scan, move) = await SaveOneAsync(draft, ct);
             if (scan != null) scans.Add(scan.Value);
+            if (move != null) moves.Add(move);
             results.Add(new ImportApplyBatchItemDto { RelativePath = draft.RelativePath, Result = result });
         }
+
+        // Books that changed series take their Kavita records along before the scan, so progress is kept
+        await MoveSeriesAsync(moves, ct);
 
         // One scan once every book is written: the library if any book changed series, otherwise each series
         foreach (var library in scans.GroupBy(s => s.LibraryId))
@@ -182,16 +188,27 @@ public class LibraryBookService(
 
     public async Task<ImportApplyResultDto> SaveAsync(ImportDraftDto draft, CancellationToken ct = default)
     {
-        var (result, scan) = await SaveOneAsync(draft, ct);
+        var (result, scan, move) = await SaveOneAsync(draft, ct);
+        if (move != null) await MoveSeriesAsync([move], ct);
         if (scan != null) await QueueScanAsync(scan.Value.LibraryId, scan.Value.SeriesId);
 
         return result;
     }
 
     /// <summary>Saves one book; returns what to scan afterwards (the series, or the library when its series changed)</summary>
-    private async Task<(ImportApplyResultDto Result, (int LibraryId, int? SeriesId)? Scan)> SaveOneAsync(ImportDraftDto draft, CancellationToken ct)
+    private async Task MoveSeriesAsync(IList<SeriesMove> moves, CancellationToken ct)
     {
-        if (draft.FileId == null) return (Fail("No book chosen"), null);
+        if (moves.Count == 0) return;
+
+        await (seriesMover ?? new SeriesMover(Microsoft.Extensions.Logging.Abstractions.NullLogger<SeriesMover>.Instance, unitOfWork))
+            .ApplyAsync(moves, ct);
+        bookRecords?.Invalidate();
+    }
+
+    /// <summary>Saves one book; returns what to scan afterwards, and its series change if it has one</summary>
+    private async Task<(ImportApplyResultDto Result, (int LibraryId, int? SeriesId)? Scan, SeriesMove? Move)> SaveOneAsync(ImportDraftDto draft, CancellationToken ct)
+    {
+        if (draft.FileId == null) return (Fail("No book chosen"), null, null);
 
         Series series;
         MangaFile file;
@@ -201,7 +218,7 @@ public class LibraryBookService(
         }
         catch (FileNotFoundException ex)
         {
-            return (Fail(ex.Message), null);
+            return (Fail(ex.Message), null, null);
         }
 
         var library = series.Library;
@@ -216,7 +233,7 @@ public class LibraryBookService(
         }
         catch (ArgumentException ex)
         {
-            return (Fail(ex.Message), null);
+            return (Fail(ex.Message), null, null);
         }
 
         var warnings = new System.Collections.Generic.List<string>();
@@ -233,7 +250,7 @@ public class LibraryBookService(
             if (canHoldMetadata)
             {
                 written = metadataWriter.Write(path, BookFiling.ForWriting(BookFiling.WithProviderIds(draft)));
-                if (!written.Success) return (Fail($"Could not write the details into the file: {written.Error}. Nothing was changed."), null);
+                if (!written.Success) return (Fail($"Could not write the details into the file: {written.Error}. Nothing was changed."), null, null);
                 crc = written.FileCrc32After!;
             }
             else
@@ -255,7 +272,7 @@ public class LibraryBookService(
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             logger.LogError(ex, "[LibraryBook] Could not save {Path}", path);
-            return (Fail($"Could not save: {ex.Message}"), null);
+            return (Fail($"Could not save: {ex.Message}"), null, null);
         }
         finally
         {
@@ -290,7 +307,10 @@ public class LibraryBookService(
             MetadataWritten = written != null,
             PackagingFixed = written?.PackagingFixed ?? false,
             Warnings = warnings,
-        }, (library.Id, sameSeries ? series.Id : null));
+        }, (library.Id, sameSeries ? series.Id : null),
+            sameSeries || string.IsNullOrWhiteSpace(draft.Metadata.Series)
+                ? null
+                : new SeriesMove(file.Id, series.Id, draft.Metadata.Series, draft.Metadata.LocalizedSeries));
     }
 
     /// <summary>

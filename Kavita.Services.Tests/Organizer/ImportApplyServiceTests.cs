@@ -331,6 +331,62 @@ public class ImportApplyServiceTests(ITestOutputHelper output) : AbstractDbTest(
     }
 
     [Fact]
+    public async Task Apply_WithoutAMatch_KeepsEverythingTheFileAlreadySays()
+    {
+        // A CBZ that already carries details: filing it without matching must not strip any of them
+        var service = await Setup();
+        var path = Import("a.cbz");
+        using (var zip = ZipFile.Open(path, ZipArchiveMode.Create))
+        {
+            using (var image = zip.CreateEntry("001.jpg").Open()) image.Write([1, 2, 3]);
+            using var info = new StreamWriter(zip.CreateEntry("ComicInfo.xml").Open());
+            info.Write("""
+                <?xml version="1.0" encoding="utf-8"?>
+                <ComicInfo>
+                  <Series>Captain China</Series><Number>1</Number><Year>1950</Year><Month>3</Month><Day>14</Day>
+                  <Writer>Jane Doe</Writer><Penciller>John Roe</Penciller><Tags>Pulp, Adventure Serial</Tags>
+                  <Genre>Action</Genre><Publisher>Avon</Publisher>
+                </ComicInfo>
+                """);
+        }
+
+        var draft = await _import.GetDraftAsync("a.cbz");
+        await _import.SaveDraftAsync(draft with { LibraryId = _comics.Id });
+        var result = await service.ApplyAsync(new ImportApplyRequestDto { RelativePath = "a.cbz" });
+
+        Assert.True(result.Success, result.Error);
+        var after = _archive.GetComicInfo(result.TargetPath!)!;
+        Assert.Equal("John Roe", after.Penciller);
+        Assert.Contains("Pulp", after.Tags);
+        Assert.Equal(3, after.Month);
+        Assert.Equal(14, after.Day);
+    }
+
+    [Fact]
+    public async Task Apply_WithoutAMatch_KeepsAnEpubsIllustratorsAndFullDate()
+    {
+        var service = await Setup();
+        var path = Import("fables.epub");
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        File.Copy(Path.Join(Directory.GetCurrentDirectory(), "Data/AesopsFables.epub"), path);
+        // The file already says who illustrated it and when it came out, to the day
+        Assert.True(new BookMetadataWriter(Substitute.For<ILogger<BookMetadataWriter>>()).Write(path, new BookMetadata
+        {
+            Title = "Fables", Writers = ["Aesop"], Illustrators = ["Arthur Rackham"], ReleaseDate = "1912-10-01", Language = "en",
+        }).Success);
+
+        var draft = await _import.GetDraftAsync("fables.epub");
+        await _import.SaveDraftAsync(draft with { LibraryId = _comics.Id, Kind = BookKind.Single });
+        var result = await service.ApplyAsync(new ImportApplyRequestDto { RelativePath = "fables.epub" });
+
+        Assert.True(result.Success, result.Error);
+        var after = Kavita.Services.Organizer.Metadata.BookMetadataReader.Read(result.TargetPath!).Current!;
+        Assert.Equal(["Arthur Rackham"], after.Illustrators!);
+        Assert.Equal("1912-10-01", after.ReleaseDate);
+        Assert.Equal(["Aesop"], after.Writers!);
+    }
+
+    [Fact]
     public async Task BookThatComesBack_IsKnown_AndFiledAgainFromItsRecord()
     {
         var service = await Setup();

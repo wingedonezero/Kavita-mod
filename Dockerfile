@@ -8,7 +8,9 @@
 # own build.sh / monorepo-build.sh.
 
 # ---- Web interface ----
-FROM node:24-bookworm AS ui
+# Node from AWS's mirror of Docker's official images (the same image; Docker Hub limits downloads for builds that are
+# not logged in)
+FROM public.ecr.aws/docker/library/node:24-bookworm AS ui
 WORKDIR /src/UI/Web
 COPY UI/Web/package.json UI/Web/package-lock.json ./
 RUN npm ci --legacy-peer-deps

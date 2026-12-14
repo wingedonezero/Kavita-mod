@@ -375,26 +375,61 @@ public class ImportService(
             ? null
             : value.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
 
+        // What Kavita makes of the file (from its name when it says nothing)
+        var parsed = new BookMetadata
+        {
+            Title = item.Title,
+            Series = item.Series,
+            Volume = item.Volume,
+            Number = item.Number,
+            Writers = Split(item.Writers),
+            Translators = Split(Blank(comicInfo?.Translator)),
+            Publisher = item.Publisher,
+            Language = item.Language,
+            ReleaseDate = item.Year?.ToString(),
+            Summary = Blank(comicInfo?.Summary),
+            Isbn = item.Isbn,
+            Genres = Split(Blank(comicInfo?.Genre)),
+        };
+
         return new ImportDraftDto
         {
             RelativePath = item.RelativePath,
-            Metadata = new BookMetadata
-            {
-                Title = item.Title,
-                Series = item.Series,
-                Volume = item.Volume,
-                Number = item.Number,
-                Writers = Split(item.Writers),
-                Translators = Split(Blank(comicInfo?.Translator)),
-                Publisher = item.Publisher,
-                Language = item.Language,
-                ReleaseDate = item.Year?.ToString(),
-                Summary = Blank(comicInfo?.Summary),
-                Isbn = item.Isbn,
-                Genres = Split(Blank(comicInfo?.Genre)),
-            },
+            Metadata = FullDetails(path, parsed),
             Saved = false,
         };
+    }
+
+    /// <summary>
+    /// Everything the file itself holds, read in full, with Kavita's own reading (e.g. from the file name) only filling
+    /// gaps. A field the editor shows empty is removed from the file on save, so the draft must start from all of it:
+    /// a CBZ's pencillers, tags and full date, an EPUB's illustrators, and so on.
+    /// </summary>
+    internal static BookMetadata FullDetails(string path, BookMetadata parsed)
+    {
+        var read = Metadata.BookMetadataReader.Read(path);
+        var inFile = read.Current;
+        if (inFile == null) return parsed;
+
+        // Each value once in the editor: ComicInfo has one artist list (read as pencillers), EPUB one subject list
+        // (read as genres); the writers put them back the same way
+        inFile = read.Format switch
+        {
+            Metadata.BookMetadataReader.ComicInfo => inFile with { Illustrators = null },
+            Metadata.BookMetadataReader.Epub2 or Metadata.BookMetadataReader.Epub3 => inFile with { Tags = null },
+            _ => inFile,
+        };
+
+        // The file's own lists win (Kavita reads every EPUB 2 creator as a writer, translators included); Kavita's
+        // reading fills only what the file leaves empty
+        var gaps = parsed with
+        {
+            Writers = inFile.Writers is { Count: > 0 } ? null : parsed.Writers,
+            Translators = inFile.Translators is { Count: > 0 } ? null : parsed.Translators,
+            Genres = inFile.Genres is { Count: > 0 } ? null : parsed.Genres,
+        };
+
+        return RecordMerge.Merge(inFile, gaps, replace: false).Merged;
     }
 
     /// <summary>

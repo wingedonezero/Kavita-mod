@@ -121,8 +121,9 @@ public static class ComicInfoEditor
             .Distinct(StringComparer.OrdinalIgnoreCase));
     }
 
+    /// <summary>Both lists in one, each name once (an illustrator also listed as penciller is written once)</summary>
     private static IList<string>? Merge(IList<string>? first, IList<string>? second) =>
-        first == null && second == null ? null : (first ?? []).Concat(second ?? []).ToList();
+        first == null && second == null ? null : (first ?? []).Concat(second ?? []).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
 
     /// <summary>Web links are space-separated; a space inside a link is percent-encoded</summary>
     private static string? Links(IList<string>? links) =>

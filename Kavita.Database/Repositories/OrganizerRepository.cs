@@ -4,6 +4,8 @@ using System.Threading;
 using System.Threading.Tasks;
 using Kavita.API.Repositories;
 using Kavita.Models.Entities;
+using Kavita.Database.Extensions;
+using Kavita.Models.Entities.Enums;
 using Kavita.Models.Organizer;
 using Microsoft.EntityFrameworkCore;
 
@@ -133,6 +135,33 @@ public class OrganizerRepository(DataContext context) : IOrganizerRepository
     public void RemoveBookRecord(BookRecord record)
     {
         context.BookRecord.Remove(record);
+    }
+
+    public async Task<Series?> FindSeriesByAnyNameAsync(int libraryId, MangaFormat format, string name, string? localizedName,
+        int excludeSeriesId, CancellationToken ct = default)
+    {
+        return await context.Series
+            .Where(s => s.LibraryId == libraryId && s.Format == format && s.Id != excludeSeriesId)
+            .WhereSeriesNameMatches(name, localizedName ?? string.Empty)
+            .Include(s => s.Volumes).ThenInclude(v => v.Chapters)
+            .AsSplitQuery()
+            .FirstOrDefaultAsync(ct);
+    }
+
+    public async Task MoveChapterReferencesAsync(int chapterId, int seriesId, int volumeId, CancellationToken ct = default)
+    {
+        await context.AppUserProgresses.Where(p => p.ChapterId == chapterId)
+            .ExecuteUpdateAsync(u => u.SetProperty(p => p.SeriesId, seriesId).SetProperty(p => p.VolumeId, volumeId), ct);
+        await context.AppUserBookmark.Where(b => b.ChapterId == chapterId)
+            .ExecuteUpdateAsync(u => u.SetProperty(b => b.SeriesId, seriesId).SetProperty(b => b.VolumeId, volumeId), ct);
+        await context.ReadingListItem.Where(i => i.ChapterId == chapterId)
+            .ExecuteUpdateAsync(u => u.SetProperty(i => i.SeriesId, seriesId).SetProperty(i => i.VolumeId, volumeId), ct);
+        await context.AppUserAnnotation.Where(a => a.ChapterId == chapterId)
+            .ExecuteUpdateAsync(u => u.SetProperty(a => a.SeriesId, seriesId).SetProperty(a => a.VolumeId, volumeId), ct);
+        await context.AppUserChapterRating.Where(r => r.ChapterId == chapterId)
+            .ExecuteUpdateAsync(u => u.SetProperty(r => r.SeriesId, seriesId), ct);
+        await context.AppUserReadingSessionActivityData.Where(d => d.ChapterId == chapterId)
+            .ExecuteUpdateAsync(u => u.SetProperty(d => d.SeriesId, seriesId).SetProperty(d => d.VolumeId, volumeId), ct);
     }
 
     public async Task<BookRecord?> GetBookRecordForFileAsync(int mangaFileId, string filePath, CancellationToken ct = default)
