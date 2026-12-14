@@ -11,7 +11,7 @@ namespace Kavita.Server.Controllers;
 /// Kavita-mod: library organizer. Admin only.
 /// </summary>
 [Authorize(Policy = PolicyGroups.AdminPolicy)]
-public class OrganizerController(IBookFileMover bookFileMover, IImportService importService, IImportApplyService importApplyService,
+public class OrganizerController(IImportService importService, IImportApplyService importApplyService,
     IMetadataMatchService metadataMatchService, ILibraryBookService libraryBookService, IBookRefreshService bookRefreshService)
     : BaseApiController
 {
@@ -287,40 +287,4 @@ public class OrganizerController(IBookFileMover bookFileMover, IImportService im
             return BadRequest(ex.Message);
         }
     }
-
-    /// <summary>
-    /// Renames or moves one file inside its library, keeping its records and reading progress
-    /// </summary>
-    [HttpPost("move-file")]
-    public async Task<ActionResult<MoveResult>> MoveFile(MoveFileDto dto)
-    {
-        var result = await bookFileMover.MoveFileAsync(dto.FileId, dto.NewPath, HttpContext.RequestAborted);
-
-        return result.Success ? Ok(result) : BadRequest(result);
-    }
-
-    /// <summary>
-    /// Renames or moves a series' folder inside its library, keeping its records and reading progress
-    /// </summary>
-    [HttpPost("move-series-folder")]
-    public async Task<ActionResult<MoveResult>> MoveSeriesFolder(MoveSeriesFolderDto dto)
-    {
-        var result = await bookFileMover.MoveSeriesFolderAsync(dto.SeriesId, dto.NewFolder, HttpContext.RequestAborted);
-
-        return result.Success ? Ok(result) : BadRequest(result);
-    }
 }
-
-/// <summary>
-/// Kavita-mod
-/// </summary>
-/// <param name="FileId">The file's record id</param>
-/// <param name="NewPath">New path relative to the library folder the file is in</param>
-public sealed record MoveFileDto(int FileId, string NewPath);
-
-/// <summary>
-/// Kavita-mod
-/// </summary>
-/// <param name="SeriesId">The series' id</param>
-/// <param name="NewFolder">New folder relative to the library folder</param>
-public sealed record MoveSeriesFolderDto(int SeriesId, string NewFolder);
