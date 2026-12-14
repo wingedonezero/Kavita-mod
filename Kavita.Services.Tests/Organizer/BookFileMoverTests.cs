@@ -1,3 +1,4 @@
+using Kavita.Models.Entities.User;
 using System.IO.Abstractions;
 using Kavita.API.Database;
 using Kavita.API.Repositories;
@@ -308,6 +309,15 @@ public class BookFileMoverTests(ITestOutputHelper output) : AbstractDbTest(outpu
         await AddProgress(context, series, file);
         var (seriesId, fileId, chapterId) = (series.Id, file.Id, file.ChapterId);
 
+        // A bookmark too: the book was alone in its volume, which goes once the book has moved
+        var user = await context.AppUser.FirstAsync();
+        context.AppUserBookmark.Add(new AppUserBookmark
+        {
+            AppUserId = user.Id, Page = 2, SeriesId = seriesId, VolumeId = series.Volumes.Single(v => v.Chapters.Any(c => c.Id == chapterId)).Id,
+            ChapterId = chapterId, FileName = "bookmark.jpg",
+        });
+        await context.SaveChangesAsync();
+
         var moved = await mover.MoveFileAsync(fileId, "Other Series/Other Series v01.cbz");
         Assert.True(moved.Success, moved.Error);
         await new SeriesMover(Substitute.For<ILogger<SeriesMover>>(), unitOfWork)
@@ -322,5 +332,50 @@ public class BookFileMoverTests(ITestOutputHelper output) : AbstractDbTest(outpu
         Assert.DoesNotContain(original.Volumes.SelectMany(v => v.Chapters).SelectMany(c => c.Files), f => f.Id == fileId);
         var progress = Assert.Single(await context.AppUserProgresses.Where(p => p.ChapterId == chapterId).ToListAsync());
         Assert.Equal(other.Id, progress.SeriesId);
+        var bookmark = Assert.Single(await context.AppUserBookmark.Where(b => b.ChapterId == chapterId).ToListAsync());
+        Assert.Equal(other.Id, bookmark.SeriesId);
+    }
+
+    /// <summary>
+    /// Every book of a series moved into another series that already exists: the emptied series goes, and its
+    /// reader's rating and want-to-read mark go to the series it was merged into
+    /// </summary>
+    [Fact]
+    public async Task SeriesMergedIntoAnother_HandsOverRatingAndWantToRead()
+    {
+        var (unitOfWork, context, scanner, mover, library) = await Setup();
+        var series = await LoadSeries(context);
+        var seriesId = series.Id;
+        var user = await context.AppUser.FirstAsync();
+        context.AppUserRating.Add(new AppUserRating { AppUserId = user.Id, SeriesId = seriesId, Rating = 4, HasBeenRated = true });
+        context.Set<AppUserWantToRead>().Add(new AppUserWantToRead { AppUserId = user.Id, SeriesId = seriesId });
+        await context.SaveChangesAsync();
+        var files = series.Volumes.SelectMany(v => v.Chapters).SelectMany(c => c.Files).ToList();
+        var seriesMover = new SeriesMover(Substitute.For<ILogger<SeriesMover>>(), unitOfWork);
+
+        // First one book starts "Other Series", then the rest of the series joins it
+        // The scanner reads the series from the file name here, so the names change with it
+        static string Into(string path) => Path.GetFileName(Path.GetDirectoryName(path)) == "Specials"
+            ? "Other Series/Specials/" + Path.GetFileName(path)
+            : "Other Series/" + Path.GetFileName(path).Replace("My Dress-Up Darling", "Other Series");
+        var first = files.First(f => !f.FilePath.Contains("/Specials/"));
+        files.Remove(first);
+        files.Insert(0, first);
+        Assert.True((await mover.MoveFileAsync(first.Id, Into(first.FilePath))).Success);
+        await seriesMover.ApplyAsync([new SeriesMove(first.Id, seriesId, "Other Series", null)]);
+        context.ChangeTracker.Clear();
+        foreach (var file in files.Skip(1))
+        {
+            Assert.True((await mover.MoveFileAsync(file.Id, Into(file.FilePath))).Success);
+        }
+        await seriesMover.ApplyAsync(files.Skip(1).Select(f => new SeriesMove(f.Id, seriesId, "Other Series", null)).ToList());
+        await scanner.ScanLibrary(library.Id, forceUpdate: true);
+
+        context.ChangeTracker.Clear();
+        var other = await context.Series.SingleAsync();
+        Assert.Equal("Other Series", other.Name);
+        Assert.NotEqual(seriesId, other.Id);
+        Assert.Equal(other.Id, (await context.AppUserRating.SingleAsync()).SeriesId);
+        Assert.Equal(other.Id, (await context.Set<AppUserWantToRead>().SingleAsync()).SeriesId);
     }
 }

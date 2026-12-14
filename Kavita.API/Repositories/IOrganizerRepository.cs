@@ -50,6 +50,9 @@ public interface IOrganizerRepository
     Task<IList<(string FilePath, string DetailsJson)>> GetAllBookRecordDetailsAsync(CancellationToken ct = default);
     void AddBookRecord(BookRecord record);
 
+    /// <summary>Forgets every change not yet saved, so a failed save is not tried again by the next one</summary>
+    void DiscardUnsavedChanges();
+
     /// <summary>
     /// The series in this library (other than <paramref name="excludeSeriesId"/>) that Kavita's scanner would take a
     /// series with this name or localized name to be, with its volumes and chapters
@@ -62,6 +65,19 @@ public interface IOrganizerRepository
     /// ratings, reading-session history) at the series and volume the chapter has moved to
     /// </summary>
     Task MoveChapterReferencesAsync(int chapterId, int seriesId, int volumeId, CancellationToken ct = default);
+
+    /// <summary>
+    /// Before a series emptied by a merge is removed: its readers' ratings, want-to-read marks and on-deck removals,
+    /// its collections and its related-series links go to the series it was merged into (where that series has none
+    /// of its own for the same reader or link)
+    /// </summary>
+    Task HandOverSeriesAsync(int fromSeriesId, int toSeriesId, CancellationToken ct = default);
+
+    /// <summary>
+    /// Deletes an emptied volume or series in the database itself, after its chapters and everything attached to them
+    /// have moved; copies loaded in memory (which may still point at it) are dropped rather than deleted with it
+    /// </summary>
+    Task DeleteEmptiedAsync(Volume? volume, Series? series, CancellationToken ct = default);
     void RemoveBookRecord(BookRecord record);
     /// <summary>The record linked to this Kavita file, or else the one at this path</summary>
     Task<BookRecord?> GetBookRecordForFileAsync(int mangaFileId, string filePath, CancellationToken ct = default);

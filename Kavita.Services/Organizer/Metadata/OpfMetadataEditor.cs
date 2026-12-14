@@ -514,10 +514,8 @@ public static partial class OpfMetadataEditor
         if (isbn == null) return;
 
         var normalized = new string(isbn.Where(ch => char.IsDigit(ch) || ch is 'X' or 'x').ToArray()).ToUpperInvariant();
-        if (normalized.Length != 0 && normalized.Length != 10 && normalized.Length != 13)
-        {
-            throw new ArgumentException($"ISBN '{isbn}' must have 10 or 13 digits");
-        }
+        // Not a real ISBN (e.g. one the file already had in an odd form): the file's own ISBN entries are left as they are
+        if (normalized.Length != 0 && normalized.Length != 10 && normalized.Length != 13) return;
 
         // Never touch the package's unique identifier, even if it is an ISBN
         var existing = c.Dc("identifier")

@@ -263,6 +263,8 @@ export class SeriesEditModalComponent implements OnInit {
       // Kavita 0.9.2's series window takes its series as a signal input, which only Kavita's modal service can set
       const ref = this.modalService.open(EditSeriesModalComponent, {size: 'xl', scrollable: true});
       ref.setInput('series', series);
+      // Saved there (e.g. a new name or sort name): show it here too
+      ref.closed.subscribe((result: {success?: boolean} | undefined) => this.afterChild(result?.success === true));
     });
   }
 

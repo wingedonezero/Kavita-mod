@@ -47,17 +47,18 @@ interface FieldSpec {
 /** The fields laid out on the General tab; every other field is listed in FIELD_TABS */
 const GENERAL_FIELDS: FieldSpec[] = [
   {key: 'title', kind: 'text'}, {key: 'series', kind: 'text'}, {key: 'volume', kind: 'text'}, {key: 'number', kind: 'text'},
-  {key: 'writers', kind: 'list'}, {key: 'translators', kind: 'list'}, {key: 'publisher', kind: 'text'},
+  // People one per line: a name may hold a comma ("Martin Luther King, Jr.")
+  {key: 'writers', kind: 'lines'}, {key: 'translators', kind: 'lines'}, {key: 'publisher', kind: 'text'},
   {key: 'language', kind: 'text'}, {key: 'releaseDate', kind: 'text'}, {key: 'summary', kind: 'text'},
-  {key: 'isbn', kind: 'text'}, {key: 'genres', kind: 'list'}, {key: 'tags', kind: 'list'}, {key: 'illustrators', kind: 'list'},
+  {key: 'isbn', kind: 'text'}, {key: 'genres', kind: 'list'}, {key: 'tags', kind: 'list'}, {key: 'illustrators', kind: 'lines'},
 ];
 
 /** Every other field the record keeps, by tab, so nothing in the database is hidden */
 const FIELD_TABS: {tab: Tabs, fields: FieldSpec[]}[] = [
   {tab: Tabs.People, fields: [
-    {key: 'coverArtists', kind: 'list'}, {key: 'pencillers', kind: 'list'}, {key: 'inkers', kind: 'list'},
-    {key: 'colorists', kind: 'list'}, {key: 'letterers', kind: 'list'}, {key: 'editors', kind: 'list'},
-    {key: 'characters', kind: 'list'}, {key: 'teams', kind: 'list'}, {key: 'locations', kind: 'list'},
+    {key: 'coverArtists', kind: 'lines'}, {key: 'pencillers', kind: 'lines'}, {key: 'inkers', kind: 'lines'},
+    {key: 'colorists', kind: 'lines'}, {key: 'letterers', kind: 'lines'}, {key: 'editors', kind: 'lines'},
+    {key: 'characters', kind: 'lines'}, {key: 'teams', kind: 'lines'}, {key: 'locations', kind: 'lines'},
   ]},
   {tab: Tabs.Series, fields: [
     {key: 'seriesSort', kind: 'text'}, {key: 'localizedSeries', kind: 'text'}, {key: 'romanizedSeries', kind: 'text'},
@@ -357,10 +358,10 @@ export class ImportEditModalComponent implements OnInit {
       const m = draft.metadata;
       this.editForm.patchValue({
         title: m.title ?? '', series: m.series ?? '', volume: m.volume ?? '', number: m.number ?? '',
-        writers: (m.writers ?? []).join(', '), translators: (m.translators ?? []).join(', '),
+        writers: (m.writers ?? []).join('\n'), translators: (m.translators ?? []).join('\n'),
         publisher: m.publisher ?? '', language: m.language ?? '', releaseDate: m.releaseDate ?? '',
         summary: m.summary ?? '', isbn: m.isbn ?? '', genres: (m.genres ?? []).join(', '),
-        tags: (m.tags ?? []).join(', '), illustrators: (m.illustrators ?? []).join(', '),
+        tags: (m.tags ?? []).join(', '), illustrators: (m.illustrators ?? []).join('\n'),
         libraryId: draft.libraryId, kind: draft.kind, startYear: draft.startYear ?? '', edition: draft.edition ?? '',
       });
       const generic: Record<string, string> = {};
@@ -574,7 +575,8 @@ export class ImportEditModalComponent implements OnInit {
     if (match && ticked > 0) {
       const take = await this.confirmService.confirm(translate('import-edit-modal.save-take-match',
         {count: ticked, provider: this.providers().find(p => p.id === match.provider)?.name ?? match.provider}));
-      if (take) this.useSelected();
+      if (!take) return;
+      this.useSelected();
     }
 
     if (this.isLibraryBook) {
@@ -619,10 +621,10 @@ export class ImportEditModalComponent implements OnInit {
   /** Turns two-part names round ("Hiro Ainana" ↔ "Ainana Hiro"), for names a source gave in the other order */
   swapNameOrder() {
     const writers = this.editForm.value.writers ?? '';
-    const swapped = writers.split(',').map(w => w.trim()).filter(w => !!w).map(w => {
+    const swapped = writers.split('\n').map(w => w.trim()).filter(w => !!w).map(w => {
       const parts = w.split(/\s+/);
       return parts.length === 2 ? `${parts[1]} ${parts[0]}` : w;
-    }).join(', ');
+    }).join('\n');
     this.editForm.patchValue({writers: swapped});
   }
 
@@ -638,11 +640,14 @@ export class ImportEditModalComponent implements OnInit {
     const list = (value: string | null) => value && value.trim() !== ''
       ? value.split(',').map(x => x.trim()).filter(x => x !== '')
       : null;
+    const lines = (value: string | null) => (this.fromForm(value, 'lines') as string[] | null);
 
     // A field still holding the value its source gave keeps that source; one changed since is a hand edit
     const sources: Record<string, string> = {};
     const values = v as Record<string, unknown>;
     for (const [field, value] of Object.entries(values)) {
+      // Library, kind, start year and edition are how the book is filed, not details with a source
+      if (!ALL_FIELDS.some(f => f.key === field)) continue;
       const known = this.sources[field];
       const now = String(value ?? '');
       // Still as it came: its source; changed or typed since: by hand
@@ -659,9 +664,9 @@ export class ImportEditModalComponent implements OnInit {
       metadata: {
         ...this.extra,
         title: text(v.title), series: text(v.series), volume: text(v.volume), number: text(v.number),
-        writers: list(v.writers), translators: list(v.translators), publisher: text(v.publisher),
+        writers: lines(v.writers), translators: lines(v.translators), publisher: text(v.publisher),
         language: text(v.language), releaseDate: text(v.releaseDate), summary: text(v.summary),
-        isbn: text(v.isbn), genres: list(v.genres), tags: list(v.tags), illustrators: list(v.illustrators),
+        isbn: text(v.isbn), genres: list(v.genres), tags: list(v.tags), illustrators: lines(v.illustrators),
         ...Object.fromEntries(FIELD_TABS.flatMap(t => t.fields)
           .map(f => [f.key, this.fromForm((v as unknown as Record<string, string>)[f.key], f.kind)])),
       },
