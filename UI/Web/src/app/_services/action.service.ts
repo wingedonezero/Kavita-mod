@@ -427,6 +427,10 @@ export class ActionService {
         return this.openOrganizerDetails(action, volume, (volume.chapters ?? []).flatMap(c => c.files ?? []));
 
       case Action.Edit: {
+        // Kavita-mod: a volume that is one book file is edited in the organizer's editor
+        const single = this.openBookEditor((volume.chapters ?? []).flatMap(c => c.files ?? []));
+        if (single) return this.afterBookEditor(single, action, volume);
+
         const ref = this.modalService.open(EditVolumeModalComponent, editModal());
         ref.componentInstance.volume = volume;
         ref.componentInstance.libraryType = libraryType;
@@ -556,6 +560,10 @@ export class ActionService {
         return this.openOrganizerDetails(action, chapter, chapter.files ?? []);
 
       case Action.Edit:
+        // Kavita-mod: a book file is edited in the organizer's editor
+        const book = this.openBookEditor(chapter.files ?? []);
+        if (book) return this.afterBookEditor(book, action, chapter);
+
         const ref = this.modalService.open(EditChapterModalComponent, editModal());
         ref.componentInstance.chapter = chapter;
         ref.componentInstance.libraryType = libraryType;
@@ -1572,6 +1580,25 @@ export class ActionService {
         callback(false);
       }
     });
+  }
+
+  /**
+   * Kavita-mod: opens the organizer's editor when there is exactly one book file; null otherwise (several chapter
+   * files in one volume keep Kavita's volume editor)
+   */
+  openBookEditor(files: MangaFile[]): NgbModalRef | null {
+    if (files.length !== 1) return null;
+
+    const ref = this.modalService.open(ImportEditModalComponent, editModal());
+    ref.componentInstance.fileId = files[0].id;
+    return ref;
+  }
+
+  private afterBookEditor<T>(ref: NgbModalRef, action: ActionItem<T>, entity: T): Observable<ActionResult<T>> {
+    return from(ref.closed).pipe(
+      filter(saved => saved === true),
+      map(() => this.fromAction(action, entity, 'reload'))
+    );
   }
 
   /**

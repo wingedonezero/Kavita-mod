@@ -19,6 +19,18 @@ import {EditTabDirective} from '../../shared/_directive/edit-tab.directive';
 import {SettingItemComponent} from '../../settings/_components/setting-item/setting-item.component';
 import {FormFieldDirective} from '../../_directives/form-field.directive';
 import {BytesPipe} from '../../_pipes/bytes.pipe';
+import {ChapterService} from '../../_services/chapter.service';
+import {UploadService} from '../../_services/upload.service';
+import {CoverChooserConfigFactoryService, CoverImageChooserConfig} from '../../_services/cover-chooser-config-factory.service';
+import {CoverImageChooserComponent} from '../../cards/cover-image-chooser/cover-image-chooser.component';
+import {ActionFactoryService} from '../../_services/action-factory.service';
+import {Action} from '../../_models/actionables/action';
+import {ActionItem} from '../../_models/actionables/action-item';
+import {Chapter} from '../../_models/chapter';
+import {CompactNumberPipe} from '../../_pipes/compact-number.pipe';
+import {DefaultDatePipe} from '../../_pipes/default-date.pipe';
+import {UtcToLocalTimePipe} from '../../_pipes/utc-to-local-time.pipe';
+import {ReadTimePipe} from '../../_pipes/read-time.pipe';
 
 /** How a field is edited: one text, a comma-separated list, one value per line, a number, or "source: id" lines */
 type FieldKind = 'text' | 'list' | 'lines' | 'number' | 'ids';
@@ -93,7 +105,8 @@ interface CompareRow {
   templateUrl: './import-edit-modal.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [ReactiveFormsModule, TranslocoDirective, EditModalShellComponent, EditTabDirective, SettingItemComponent,
-    FormFieldDirective, BytesPipe, SlicePipe, NgTemplateOutlet]
+    FormFieldDirective, BytesPipe, SlicePipe, NgTemplateOutlet, CoverImageChooserComponent, CompactNumberPipe, DefaultDatePipe,
+    UtcToLocalTimePipe, ReadTimePipe]
 })
 export class ImportEditModalComponent implements OnInit {
   protected readonly modal = inject(NgbActiveModal);
@@ -107,6 +120,17 @@ export class ImportEditModalComponent implements OnInit {
   /** Or a book already in a library, by its file id */
   @Input() fileId: number | null = null;
   libraryBook = signal<LibraryBook | null>(null);
+  /** Kavita's own record of the book (its chapter): cover, pages, words, reading time */
+  chapter = signal<Chapter | null>(null);
+  chooserConfig = signal<CoverImageChooserConfig>({});
+  private selectedCover = '';
+  private coverDirty = false;
+  /** Kavita's tasks for the book (mark as read, delete, download, …) */
+  tasks = signal<ActionItem<Chapter>[]>([]);
+  private readonly chapterService = inject(ChapterService);
+  private readonly uploadService = inject(UploadService);
+  private readonly coverChooserConfigFactory = inject(CoverChooserConfigFactoryService);
+  private readonly actionFactoryService = inject(ActionFactoryService);
   saving = signal(false);
 
   get isLibraryBook() {
@@ -122,6 +146,7 @@ export class ImportEditModalComponent implements OnInit {
   }
 
   protected readonly Tabs = Tabs;
+  protected readonly Action = Action;
   protected readonly fieldTabs = FIELD_TABS;
   /** What the file holds now and which fields its format can hold */
   fileDetails = signal<FileDetails | null>(null);
@@ -256,6 +281,39 @@ export class ImportEditModalComponent implements OnInit {
     return {kind: 'different', text: translate('import-edit-modal.marker-different', {value: shown.length > 80 ? shown.slice(0, 80) + '…' : shown}), source};
   }
 
+  /** Kavita's chapter for a library book: its cover picker and its tasks */
+  private loadKavitaBook(book: LibraryBook) {
+    this.libraryService.getLibraryType(book.libraryId).pipe(
+      switchMap(type => this.chapterService.getChapterMetadata(book.chapterId).pipe(map(chapter => ({type, chapter})))),
+      takeUntilDestroyed(this.destroyRef)
+    ).subscribe(({type, chapter}) => {
+      this.chapter.set(chapter);
+      this.chooserConfig.set(this.coverChooserConfigFactory.forChapter(chapter, type, book.seriesId));
+      // Edit and this editor are left out: this is the editor
+      this.tasks.set(this.actionFactoryService.getActionablesForSettingsPage(
+        this.actionFactoryService.getChapterActions(book.seriesId, book.libraryId, type),
+        [Action.Edit, Action.OrganizerDetails, Action.IncognitoRead, Action.AddToReadingList]));
+    });
+  }
+
+  handleCoverChanged(event: {isDirty: boolean; fileName: string}) {
+    this.coverDirty = event.isDirty;
+    this.selectedCover = event.fileName;
+  }
+
+  handleCoverReset() {
+    this.chooserConfig.set({...this.chooserConfig(), isLocked: false});
+  }
+
+  runTask(task: ActionItem<Chapter>) {
+    const chapter = this.chapter();
+    if (!chapter) return;
+    task.callback(task, chapter).subscribe(result => {
+      // A deleted book closes its editor
+      if (result.effect === 'remove') this.modal.close(true);
+    });
+  }
+
   /** "RanobeDB", "typed by hand", "from the file" */
   sourceLabel(source: string | null) {
     if (!source) return '';
@@ -272,6 +330,7 @@ export class ImportEditModalComponent implements OnInit {
     const draft$ = this.isLibraryBook
       ? this.organizerService.getLibraryBook(this.fileId!).pipe(map(book => {
           this.libraryBook.set(book);
+          this.loadKavitaBook(book);
           return book.draft;
         }))
       : this.organizerService.getDraft(this.item!.relativePath);
@@ -460,6 +519,13 @@ export class ImportEditModalComponent implements OnInit {
   save() {
     // A match still open with fields ticked: Save takes them, as the user expects
     if (this.match() && this.compareRows().some(r => r.use)) this.useSelected();
+
+    // A new cover is Kavita's own: saved straight to it, locked so a scan keeps it
+    const book = this.libraryBook();
+    if (book && this.coverDirty) {
+      this.uploadService.updateChapterCoverImage(book.chapterId, this.selectedCover, true).subscribe();
+      this.coverDirty = false;
+    }
 
     if (this.isLibraryBook) {
       this.saving.set(true);

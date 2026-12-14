@@ -1,3 +1,4 @@
+import {ActionService} from '../_services/action.service';
 import {DownloadEntityType} from '../shared/_models/download-queue-item';
 import {
   ChangeDetectionStrategy,
@@ -177,6 +178,7 @@ export class VolumeDetailComponent implements OnInit {
   private readonly readerService = inject(ReaderService);
   protected readonly accountService = inject(AccountService);
   private readonly modalService = inject(ModalService);
+  private readonly actionService = inject(ActionService);
   private readonly filterUtilityService = inject(FilterUtilitiesService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly actionFactoryService = inject(ActionFactoryService);
@@ -447,6 +449,13 @@ export class VolumeDetailComponent implements OnInit {
   }
 
   openEditModal() {
+    // Kavita-mod: a volume that is one book file is edited in the organizer's editor
+    const book = this.actionService.openBookEditor((this.volume()?.chapters ?? []).flatMap(c => c.files ?? []));
+    if (book) {
+      book.closed.pipe(filter(saved => saved === true)).subscribe(() => this.loadVolume());
+      return;
+    }
+
     const ref = this.modalService.open(EditVolumeModalComponent);
     ref.componentInstance.volume = this.volume();
     ref.componentInstance.libraryType = this.libraryType();
