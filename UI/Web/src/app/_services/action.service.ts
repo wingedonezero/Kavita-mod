@@ -1,3 +1,4 @@
+import {AccountService} from './account.service';
 import {inject, Injectable} from '@angular/core';
 import {NgbModalRef} from '@ng-bootstrap/ng-bootstrap';
 import {ToastrService} from '@openng/ngx-toastr';
@@ -42,6 +43,7 @@ import {ActionEffect, ActionResult} from "../_models/actionables/action-result";
 import {EditChapterModalComponent} from "../_single-module/edit-chapter-modal/edit-chapter-modal.component";
 import {ImportEditModalComponent} from "../organizer/import-edit-modal/import-edit-modal.component";
 import {SeriesEditModalComponent} from "../organizer/series-edit-modal/series-edit-modal.component";
+import {EditSeriesModalComponent} from "../cards/_modals/edit-series-modal/edit-series-modal.component";
 import {MangaFile} from "../_models/manga-file";
 import {PageBookmark} from "../_models/readers/page-bookmark";
 import {Router} from "@angular/router";
@@ -93,6 +95,7 @@ export class ActionService {
   private readonly readerService = inject(ReaderService);
   private readonly toastr = inject(ToastrService);
   private readonly modalService = inject(ModalService);
+  private readonly accountService = inject(AccountService);
   private readonly confirmService = inject(ConfirmService);
   private readonly memberService = inject(MemberService);
   private readonly deviceService = inject(DeviceService);
@@ -227,10 +230,10 @@ export class ActionService {
         );
 
       case Action.Edit: {
-        // Kavita-mod: the organizer's series editor; Kavita's own series window opens from inside it
-        const organizer = this.modalService.open(SeriesEditModalComponent, {size: 'xl', scrollable: true});
-        organizer.componentInstance.seriesId = series.id;
-        return from(organizer.closed).pipe(
+        // Kavita-mod: the organizer's series editor for admins (Kavita's own series window opens from inside it)
+        const ref = this.openSeriesEditor(series);
+        if (!this.accountService.hasAdminRole()) return this.handleEditModal(ref, action, series);
+        return from(ref.closed).pipe(
           filter(saved => saved === true),
           map(() => this.fromAction(action, series, 'reload'))
         );
@@ -1595,10 +1598,28 @@ export class ActionService {
    * files in one volume keep Kavita's volume editor)
    */
   openBookEditor(files: MangaFile[]): NgbModalRef | null {
-    if (files.length !== 1) return null;
+    // The organizer's editors are for admins (their endpoints are admin-only); others keep Kavita's own windows
+    if (files.length !== 1 || !this.accountService.hasAdminRole()) return null;
 
     const ref = this.modalService.open(ImportEditModalComponent, editModal());
     ref.componentInstance.fileId = files[0].id;
+    return ref;
+  }
+
+  /**
+   * Kavita-mod: the organizer's series editor for admins; Kavita's own series window for everyone else, whose
+   * details it shows read-only as before
+   */
+  openSeriesEditor(series: Series): NgbModalRef {
+    if (this.accountService.hasAdminRole()) {
+      const ref = this.modalService.open(SeriesEditModalComponent, {size: 'xl', scrollable: true});
+      ref.componentInstance.seriesId = series.id;
+      return ref;
+    }
+
+    // Kavita 0.9.2's series window takes its series as a signal input
+    const ref = this.modalService.open(EditSeriesModalComponent, editModal());
+    ref.setInput('series', series);
     return ref;
   }
 

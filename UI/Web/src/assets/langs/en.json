@@ -2276,7 +2276,7 @@
         "marker-different": "The file says: {{value}}",
         "marker-will-write": "Not in the file yet; written on Save",
         "marker-record-only": "{{format}} has no place for this; kept in the database",
-        "source-manual": "Typed by hand",
+        "source-manual": "Set by user",
         "source-file": "From the file",
         "source-name": "From the file name",
         "source-record": "Saved earlier",

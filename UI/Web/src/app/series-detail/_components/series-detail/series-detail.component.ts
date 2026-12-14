@@ -115,7 +115,6 @@ import {NotificationProgressEvent} from "../../../_models/events/notification-pr
 import {LibraryScanSummary} from "../../../_models/activity/library-scan-summary";
 import {RelatedSeries} from "../../../_models/series-detail/related-series";
 import {RelationKind} from "../../../_models/series-detail/relation-kind";
-import {SeriesEditModalComponent} from "../../../organizer/series-edit-modal/series-edit-modal.component";
 import {ReadingHistoryViewerComponent} from "../../../shared/reading-history-viewer/reading-history-viewer.component";
 import {StatisticsService} from "../../../_services/statistics.service";
 import {ReadingHistoryItem} from "../../../_models/stats/reading-history-item";
@@ -871,10 +870,9 @@ class SeriesDetailComponent implements OnInit, AfterViewInit {
   }
 
   openEditSeriesModal() {
-    // Kavita-mod: the organizer's series editor; Kavita's own series window opens from inside it
-    const organizer = this.modalService.open(SeriesEditModalComponent, {size: 'xl', scrollable: true});
-    organizer.componentInstance.seriesId = this.seriesId();
-    organizer.closed.subscribe(() => this.loadPageSource.next(false));
+    // Kavita-mod: the organizer's series editor for admins; Kavita's own series window for everyone else
+    const ref = this.actionService.openSeriesEditor(this.series()!);
+    ref.closed.subscribe(() => this.loadPageSource.next(false));
   }
 
   toggleWantToRead() {
