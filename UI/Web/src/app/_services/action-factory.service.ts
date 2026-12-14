@@ -717,28 +717,6 @@ export class ActionFactoryService {
         requiredRoles: [Role.Admin],
         children: [],
       },
-      {
-        action: Action.OrganizerDetails,
-        title: 'organizer-series',
-        description: 'organizer-series-tooltip',
-
-        callback: this.dummyCallback,
-        shouldRender: this.dummyShouldRender,
-
-        requiredRoles: [Role.Admin],
-        children: [],
-      },
-      {
-        action: Action.OrganizerRefresh,
-        title: 'organizer-refresh',
-        description: 'organizer-refresh-tooltip',
-
-        callback: this.dummyCallback,
-        shouldRender: this.dummyShouldRender,
-
-        requiredRoles: [Role.Admin],
-        children: [],
-      },
     ];
 
     this.volumeActions = [

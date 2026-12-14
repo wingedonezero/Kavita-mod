@@ -1,0 +1,87 @@
+<ng-container *transloco="let t; prefix: 'series-edit-modal'">
+  <!-- Kavita 0.9.2's edit-window frame no longer wraps its tabs in a form, so the form group is given here -->
+  <ng-container [formGroup]="form">
+  <app-edit-modal-shell
+    [activeTabId]="activeId"
+    (activeTabIdChange)="changeTab($event)"
+    [field]="form"
+    [translocoPrefix]="'series-edit-modal'"
+    [title]="t('title')"
+    (close)="close()"
+    (save)="save()">
+
+    <ng-template #title>
+      <div class="text-truncate">{{t('title')}} <span class="text-muted small">{{series()?.seriesName}}</span></div>
+    </ng-template>
+
+    <!-- Series-wide fields, written to the ticked books -->
+    <ng-template [appEditTab]="Tabs.General">
+      <div class="alert alert-info small py-2">
+        {{t('help', {ticked: ticked().length, count: rows().length})}}
+      </div>
+      <div class="d-flex justify-content-end mb-2">
+        <button class="btn btn-sm btn-secondary" type="button" (click)="openKavitaSeries()">{{t('kavita-settings')}}</button>
+      </div>
+      @if (saving()) {<div class="alert alert-secondary small py-2">{{t('saving')}}</div>}
+      <div class="row">
+        @for (field of fields; track field.key) {
+          <div class="mb-3" [class.col-md-6]="field.kind !== 'lines'" [class.col-md-12]="field.kind === 'lines'">
+            @if (form.get(field.key); as c) {
+              <app-setting-item [title]="t('field-' + field.key)" [showEdit]="false" [toggleOnViewClick]="false" [control]="c"
+                                [subtitle]="field.kind === 'list' ? t('help-list') : field.kind === 'lines' ? t('help-lines') : ''">
+                <ng-template #view>
+                  @if (field.kind === 'lines') {
+                    <textarea class="form-control" rows="3" [formControlName]="field.key"></textarea>
+                  } @else {
+                    <input class="form-control" type="text" [formControlName]="field.key"
+                           [attr.list]="field.options ? 'series-opts-' + field.key : null"
+                           [placeholder]="varies()[field.key] ? t('varies', {values: varies()[field.key].join(' / ')}) : ''">
+                    @if (field.options) {
+                      <datalist [id]="'series-opts-' + field.key">@for (o of field.options; track o) {<option [value]="o"></option>}</datalist>
+                    }
+                  }
+                </ng-template>
+              </app-setting-item>
+            }
+          </div>
+        }
+        <div class="col-md-6 mb-3">
+          @if (form.get('startYear'); as c) {
+            <app-setting-item [title]="t('field-startYear')" [showEdit]="false" [toggleOnViewClick]="false" [control]="c">
+              <ng-template #view>
+                <input class="form-control" type="text" formControlName="startYear"
+                       [placeholder]="varies()['startYear'] ? t('varies', {values: varies()['startYear'].join(' / ')}) : ''">
+              </ng-template>
+            </app-setting-item>
+          }
+        </div>
+      </div>
+    </ng-template>
+
+    <!-- The books, ticked for what this window does -->
+    <ng-template [appEditTab]="Tabs.Books">
+      <div class="d-flex flex-wrap gap-2 mb-2">
+        <button class="btn btn-sm btn-primary" type="button" (click)="matchTicked()" [disabled]="ticked().length === 0">{{t('match-ticked', {count: ticked().length})}}</button>
+        <button class="btn btn-sm btn-secondary" type="button" (click)="refreshTicked()" [disabled]="ticked().length === 0">{{t('refresh-ticked', {count: ticked().length})}}</button>
+        <button class="btn btn-sm btn-outline-secondary" type="button" (click)="tickAll(true)">{{t('tick-all')}}</button>
+        <button class="btn btn-sm btn-outline-secondary" type="button" (click)="tickAll(false)">{{t('tick-none')}}</button>
+      </div>
+      <div class="small text-muted mb-2">{{t('books-help')}}</div>
+      <ul class="list-group">
+        @for (row of rows(); track row.book.draft.fileId) {
+          <li class="list-group-item d-flex align-items-center gap-2">
+            <input class="form-check-input" type="checkbox" [checked]="row.ticked" (change)="toggle(row)" [attr.aria-label]="t('tick', {name: row.name})">
+            <div class="flex-fill small text-break">
+              @if (row.book.kavitaVolume) {<span class="badge bg-secondary me-1">{{t('volume', {number: row.book.kavitaVolume})}}</span>}
+              {{row.name}}
+              @if (!row.book.hasRecord) {<span class="badge bg-warning text-dark ms-1">{{t('no-record')}}</span>}
+              @if (row.outcome; as o) {<div [class.text-success]="o.ok" [class.text-danger]="!o.ok">{{o.text}}</div>}
+            </div>
+            <button class="btn btn-sm btn-outline-secondary" type="button" (click)="editBook(row)">{{t('edit-book')}}</button>
+          </li>
+        }
+      </ul>
+    </ng-template>
+  </app-edit-modal-shell>
+  </ng-container>
+</ng-container>

@@ -117,6 +117,7 @@ import {LibraryScanSummary} from "../../../_models/activity/library-scan-summary
 import {RelatedSeries} from "../../../_models/series-detail/related-series";
 import {RelationKind} from "../../../_models/series-detail/relation-kind";
 import {EditSeriesModalComponent} from "../../../cards/_modals/edit-series-modal/edit-series-modal.component";
+import {SeriesEditModalComponent} from "../../../organizer/series-edit-modal/series-edit-modal.component";
 import {ReadingHistoryViewerComponent} from "../../../shared/reading-history-viewer/reading-history-viewer.component";
 import {StatisticsService} from "../../../_services/statistics.service";
 import {ReadingHistoryItem} from "../../../_models/stats/reading-history-item";
@@ -872,14 +873,10 @@ class SeriesDetailComponent implements OnInit, AfterViewInit {
   }
 
   openEditSeriesModal() {
-    const modalRef = this.modalService.open(EditSeriesModalComponent);
-    modalRef.setInput('series', this.series());
-    modalRef.closed.subscribe((closeResult: ModalResult<Series>) => {
-      if (closeResult.success) {
-        window.scrollTo(0, 0);
-      }
-      this.loadPageSource.next(false);
-    });
+    // Kavita-mod: the organizer's series editor; Kavita's own series window opens from inside it
+    const organizer = this.modalService.open(SeriesEditModalComponent, {size: 'xl', scrollable: true});
+    organizer.componentInstance.seriesId = this.seriesId();
+    organizer.closed.subscribe(() => this.loadPageSource.next(false));
   }
 
   toggleWantToRead() {
