@@ -11,7 +11,10 @@
     (save)="save()">
 
     <ng-template #title>
-      {{t(isLibraryBook ? 'title-library' : 'title')}} <span class="text-muted small text-break">{{fileLabel}}</span>
+      <!-- One line, so the window's buttons stay on screen; the full path is on the Info tab -->
+      <div class="text-truncate" [title]="fileLabel">
+        {{t(isLibraryBook ? 'title-library' : 'title')}} <span class="text-muted small">{{fileName}}</span>
+      </div>
     </ng-template>
 
     <!-- Details: what goes into the book -->
@@ -22,6 +25,11 @@
           @if (!book.hasRecord) { {{t('library-no-record')}} }
         </div>
       }
+      <div class="d-flex justify-content-end mb-2">
+        <button class="btn btn-sm btn-primary" type="button" (click)="activeId = Tabs.Match">
+          <i class="fa-solid fa-magnifying-glass me-1" aria-hidden="true"></i>{{t('search-providers')}}
+        </button>
+      </div>
       @if (fileDetails(); as fd) {
         <div class="small text-muted mb-2">{{t('file-format', {format: fd.format})}}@if (fd.note) {<span> · {{fd.note}}</span>}</div>
       }
