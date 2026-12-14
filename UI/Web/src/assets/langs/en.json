@@ -1958,6 +1958,28 @@
         "known-library": "Came back to {{library}}; match it to fill in its details",
         "match-came-back": "Its place in the library"
     },
+    "refresh-modal": {
+        "title": "Refresh from providers",
+        "close": "Close",
+        "help": "Asks each book's provider again, by the id its record keeps, and shows what would change. Nothing is written until Save.",
+        "mode-label": "How to use what the providers give",
+        "mode-fill": "Fill gaps: keep what each book has",
+        "mode-replace": "Replace: use everything the provider has",
+        "check": "Check for changes",
+        "checking": "Checking {{done}} of {{count}}…",
+        "check-failed": "The check stopped part way",
+        "book-header": "Book",
+        "provider-header": "Provider",
+        "changes-header": "What would change",
+        "no-changes": "Nothing new",
+        "no-record": "Not matched yet",
+        "changes": "{{count}} changes",
+        "save": "Save {{count}} books",
+        "saved-one": "Saved",
+        "saved": "Saved {{count}} books; Kavita is rescanning",
+        "saved-some": "Saved {{count}} books; {{left}} could not be saved",
+        "save-failed": "Could not save"
+    },
     "import-series-modal": {
         "library-mode-label": "How to use the match",
         "library-mode-replace": "Replace: use everything the provider has",
@@ -2036,6 +2058,8 @@
         "series-only": "{{provider}} knows the series, not its volumes: each file keeps its own volume number and gets the series' details"
     },
     "import-edit-modal": {
+        "refresh": "Refresh from provider",
+        "refresh-help": "Ask the provider this book was matched to again, by its saved id, and fill in what is new",
         "used-fields": "Put {{count}} fields into the form:",
         "used-save": "Save writes them into the file and the database.",
         "nothing-left": "Everything from this match is in the form now.",
@@ -4723,6 +4747,8 @@
         "organizer-details": "Organizer: edit book",
         "organizer-details-tooltip": "Edit this book's details, search providers, and write them into the file",
         "organizer-series": "Organizer: match series again",
+        "organizer-refresh": "Organizer: refresh from providers",
+        "organizer-refresh-tooltip": "Ask each book's provider again by its saved id, and fill in what is new",
         "organizer-series-tooltip": "Pair this series' books with a provider's volumes and write the details into the files",
         "organizer-details-files": "This has {{count}} files; open the chapter of the one to edit",
         "mark-as-read": "Mark as Read",

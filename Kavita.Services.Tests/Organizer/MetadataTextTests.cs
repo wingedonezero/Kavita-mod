@@ -66,3 +66,53 @@ public class BookRecordCleanupTests
         Assert.False(Kavita.Services.Organizer.BookRecordCleanup.Clean(good).Changed);
     }
 }
+
+/// <summary>Kavita-mod: laying a provider's details over a book's, as Refresh and the editor's match do</summary>
+public class RecordMergeTests
+{
+    private static readonly Kavita.Models.Organizer.BookMetadata Now = new()
+    {
+        Title = "Vol. 1", Publisher = "Yen Press", Tags = ["Time-Travel", "Isekai"],
+        Identifiers = new Dictionary<string, string> { ["ranobedb"] = "12350" },
+    };
+
+    private static readonly Kavita.Models.Organizer.BookMetadata Provider = new()
+    {
+        Title = "Death March, Vol. 1", Publisher = "Yen On", Imprint = "Yen On", PageCount = 217,
+        Tags = ["time travel", "Harem"], Identifiers = new Dictionary<string, string> { ["ranobedb"] = "99", ["wikidata"] = "Q1" },
+    };
+
+    [Fact]
+    public void FillGaps_KeepsWhatIsThere_FillsEmptyFields_AddsNewListValues()
+    {
+        var (merged, changes) = Kavita.Services.Organizer.RecordMerge.Merge(Now, Provider, replace: false);
+
+        Assert.Equal("Vol. 1", merged.Title);
+        Assert.Equal("Yen Press", merged.Publisher);
+        Assert.Equal("Yen On", merged.Imprint);
+        Assert.Equal(217, merged.PageCount);
+        Assert.Equal(["Time-Travel", "Isekai", "Harem"], merged.Tags!);
+        Assert.Equal("12350", merged.Identifiers!["ranobedb"]);
+        Assert.Equal("Q1", merged.Identifiers["wikidata"]);
+        Assert.Equal(["identifiers", "imprint", "pageCount", "tags"], changes.Select(c => c.Field).Order().ToArray());
+    }
+
+    [Fact]
+    public void Replace_TakesEveryFieldTheProviderHas_ButListsStillMerge()
+    {
+        var (merged, _) = Kavita.Services.Organizer.RecordMerge.Merge(Now, Provider, replace: true);
+
+        Assert.Equal("Death March, Vol. 1", merged.Title);
+        Assert.Equal("Yen On", merged.Publisher);
+        Assert.Equal(["Time-Travel", "Isekai", "Harem"], merged.Tags!);
+        Assert.Equal("99", merged.Identifiers!["ranobedb"]);
+    }
+
+    [Fact]
+    public void NothingNew_NoChanges()
+    {
+        var (_, changes) = Kavita.Services.Organizer.RecordMerge.Merge(Now, Now, replace: false);
+
+        Assert.Empty(changes);
+    }
+}

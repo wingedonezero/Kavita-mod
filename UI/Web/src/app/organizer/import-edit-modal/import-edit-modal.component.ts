@@ -2,7 +2,8 @@ import {NgTemplateOutlet, SlicePipe} from '@angular/common';
 import {ChangeDetectionStrategy, Component, DestroyRef, inject, Input, OnInit, signal} from '@angular/core';
 import {takeUntilDestroyed} from '@angular/core/rxjs-interop';
 import {FormControl, FormGroup, ReactiveFormsModule} from '@angular/forms';
-import {NgbActiveModal} from '@ng-bootstrap/ng-bootstrap';
+import {NgbActiveModal, NgbModal} from '@ng-bootstrap/ng-bootstrap';
+import {RefreshModalComponent} from '../refresh-modal/refresh-modal.component';
 import {translate, TranslocoDirective} from '@jsverse/transloco';
 import {ToastrService} from '@openng/ngx-toastr';
 import {debounceTime, map, switchMap} from 'rxjs';
@@ -131,6 +132,7 @@ export class ImportEditModalComponent implements OnInit {
   private readonly uploadService = inject(UploadService);
   private readonly coverChooserConfigFactory = inject(CoverChooserConfigFactoryService);
   private readonly actionFactoryService = inject(ActionFactoryService);
+  private readonly ngbModal = inject(NgbModal);
   saving = signal(false);
 
   get isLibraryBook() {
@@ -293,6 +295,15 @@ export class ImportEditModalComponent implements OnInit {
       this.tasks.set(this.actionFactoryService.getActionablesForSettingsPage(
         this.actionFactoryService.getChapterActions(book.seriesId, book.libraryId, type),
         [Action.Edit, Action.OrganizerDetails, Action.IncognitoRead, Action.AddToReadingList]));
+    });
+  }
+
+  /** Asks this book's provider again by its saved id; when that is saved, this editor closes (its details changed) */
+  refresh() {
+    const ref = this.ngbModal.open(RefreshModalComponent, {size: 'xl', scrollable: true});
+    ref.componentInstance.fileIds = [this.fileId!];
+    ref.closed.subscribe(saved => {
+      if (saved === true) this.modal.close(true);
     });
   }
 

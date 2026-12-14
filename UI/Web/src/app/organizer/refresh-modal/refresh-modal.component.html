@@ -1,0 +1,64 @@
+<ng-container *transloco="let t; prefix: 'refresh-modal'">
+  <div class="modal-header">
+    <h4 class="modal-title text-truncate">{{t('title')}} <span class="text-muted small">{{title()}}</span></h4>
+    <button type="button" class="btn-close" [attr.aria-label]="t('close')" (click)="close()"></button>
+  </div>
+
+  <div class="modal-body">
+    <p class="small text-muted">{{t('help')}}</p>
+    <div class="d-flex flex-wrap align-items-center gap-3 mb-3">
+      <div class="btn-group btn-group-sm" role="group" [attr.aria-label]="t('mode-label')">
+        @for (m of ['fill', 'replace']; track m) {
+          <input type="radio" class="btn-check" [id]="'refresh-mode-' + m" [value]="m" [formControl]="$any(mode)">
+          <label class="btn btn-outline-primary" [for]="'refresh-mode-' + m">{{t('mode-' + m)}}</label>
+        }
+      </div>
+      <button type="button" class="btn btn-primary btn-sm" (click)="check()" [disabled]="checking() || saving() || rows().length === 0">
+        @if (checking()) {<span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>}
+        {{checking() ? t('checking', {done: checked(), count: rows().length}) : t('check')}}
+      </button>
+    </div>
+
+    <table class="table table-sm align-middle">
+      <thead><tr><th>{{t('book-header')}}</th><th>{{t('provider-header')}}</th><th>{{t('changes-header')}}</th></tr></thead>
+      <tbody>
+        @for (row of rows(); track row.fileId) {
+          <tr>
+            <td class="small text-break">{{row.name}}</td>
+            <td class="small">{{row.result?.provider ?? ''}}</td>
+            <td class="small">
+              @if (row.saved; as s) {
+                <span [class.text-success]="s.ok" [class.text-danger]="!s.ok">{{s.text}}</span>
+              } @else if (row.result; as r) {
+                @if (r.error) {
+                  <span class="text-warning">{{r.error}}</span>
+                } @else if (r.changes.length === 0) {
+                  <span class="text-muted">{{t('no-changes')}}</span>
+                } @else {
+                  <details>
+                    <summary>{{t('changes', {count: r.changes.length})}}: {{r.changes.map(c => fieldLabel(c.field)).join(', ')}}</summary>
+                    <ul class="mb-0 mt-1">
+                      @for (c of r.changes; track c.field) {
+                        <li><strong>{{fieldLabel(c.field)}}</strong>: @if (c.now) {<span class="text-muted text-decoration-line-through me-1">{{c.now.length > 80 ? c.now.slice(0, 80) + '…' : c.now}}</span>}{{c.incoming.length > 120 ? c.incoming.slice(0, 120) + '…' : c.incoming}}</li>
+                      }
+                    </ul>
+                  </details>
+                }
+              } @else if (!row.hasRecord) {
+                <span class="text-muted">{{t('no-record')}}</span>
+              }
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+
+  <div class="modal-footer">
+    <button type="button" class="btn btn-secondary" (click)="close()">{{t('close')}}</button>
+    <button type="button" class="btn btn-primary" (click)="save()" [disabled]="toSave().length === 0 || saving() || checking()">
+      @if (saving()) {<span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>}
+      {{t('save', {count: toSave().length})}}
+    </button>
+  </div>
+</ng-container>

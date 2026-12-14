@@ -193,6 +193,29 @@ public sealed record LibraryBookDto
 }
 
 /// <summary>
+/// Kavita-mod: what asking a book's provider again would change; nothing is written until it is saved
+/// </summary>
+public sealed record BookRefreshDto
+{
+    public int FileId { get; init; }
+    public string RelativePath { get; init; } = string.Empty;
+    public string? Provider { get; init; }
+    public string? ProviderId { get; init; }
+    public IList<BookRefreshChangeDto> Changes { get; init; } = [];
+    /// <summary>The book's details with the provider's laid over them, ready to save</summary>
+    public ImportDraftDto? Draft { get; init; }
+    /// <summary>Why the book could not be refreshed (not matched yet, provider unreachable, …)</summary>
+    public string? Error { get; init; }
+}
+
+public sealed record BookRefreshChangeDto
+{
+    public required string Field { get; init; }
+    public string Now { get; init; } = string.Empty;
+    public string Incoming { get; init; } = string.Empty;
+}
+
+/// <summary>
 /// Kavita-mod: a series already in a library, with its books, for matching it again as a whole
 /// </summary>
 public sealed record LibrarySeriesDto
