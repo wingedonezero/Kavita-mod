@@ -1,0 +1,18 @@
+
+/* Kavita-mod: the tab list stays in view while a long tab scrolls */
+.edit-tabs-sticky {
+  position: sticky;
+  top: 0;
+  align-self: flex-start;
+}
+
+/* The form takes its own height, so the tab list can stay in view across all of it */
+.scrollable-modal > form {
+  align-self: flex-start;
+}
+
+/* Kavita-mod: a long title can shorten itself to one line */
+.modal-title {
+  min-width: 0;
+  margin-right: 1rem;
+}

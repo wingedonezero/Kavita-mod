@@ -113,6 +113,10 @@ export class ImportEditModalComponent implements OnInit {
     return this.fileId !== null;
   }
 
+  get fileName() {
+    return this.fileLabel.split('/').pop() ?? this.fileLabel;
+  }
+
   get fileLabel() {
     return this.item?.relativePath ?? this.libraryBook()?.draft.relativePath ?? '';
   }

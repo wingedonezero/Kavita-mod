@@ -16,7 +16,7 @@
 
       <form [formGroup]="formGroup()" class="w-100 d-flex" [class.flex-column]="isMobile()">
 
-        <ul ngbNav #nav="ngbNav" [activeId]="activeTabId()" class="nav-pills"
+        <ul ngbNav #nav="ngbNav" [activeId]="activeTabId()" class="nav-pills" [class.edit-tabs-sticky]="!isMobile()"
             [orientation]="isMobile() ? 'horizontal' : 'vertical'" style="min-width: 8.4375rem;">
 
           @for (tab of tabs(); track tab.id()) {
