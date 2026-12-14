@@ -146,6 +146,8 @@ export class ImportEditModalComponent implements OnInit {
   candidates = signal<MetadataCandidate[] | null>(null);
   match = signal<MetadataMatch | null>(null);
   compareRows = signal<CompareRow[]>([]);
+  /** What the last "use" put into the form, and on which tab */
+  usedFields = signal<{field: string, tab: string}[] | null>(null);
   /** Replace what is there, fill only the gaps, or choose field by field */
   matchMode = new FormControl<'replace' | 'fill' | 'pick'>('replace', {nonNullable: true});
   /** Lists (genres, tags, people, links) keep what they have and gain what is new */
@@ -346,6 +348,7 @@ export class ImportEditModalComponent implements OnInit {
     this.organizerService.matchDetails(candidate).subscribe({
       next: match => {
         this.match.set(match);
+        this.usedFields.set(null);
         this.compareRows.set(this.buildCompare(match));
         this.searching.set(false);
       },
@@ -360,13 +363,17 @@ export class ImportEditModalComponent implements OnInit {
     this.compareRows.update(rows => rows.map(r => r === row ? {...r, use: !r.use} : r));
   }
 
-  /** Copies the ticked fields from the match into the form; nothing is saved until Save */
+  /**
+   * Copies the ticked fields from the match into the form, and lists what went where (many fields are on tabs other
+   * than General). Nothing is written to the file until Save.
+   */
   useSelected() {
     const match = this.match();
     if (!match) return;
 
+    const ticked = this.compareRows().filter(r => r.use);
     const patch: Record<string, string> = {};
-    for (const row of this.compareRows().filter(r => r.use)) {
+    for (const row of ticked) {
       patch[row.field] = row.incoming;
       this.sources[row.field] = {source: match.provider, value: row.incoming};
     }
@@ -374,8 +381,17 @@ export class ImportEditModalComponent implements OnInit {
     // Anything the form has no box for comes along whole
     this.extra = {...this.extra, ...this.extraFields(match.metadata)};
     this.providerIds[match.provider] = match.providerId;
-    this.toastr.info(translate('import-edit-modal.match-used'));
-    this.activeId = Tabs.General;
+
+    this.usedFields.set(ticked.map(r => ({field: r.field, tab: this.tabOf(r.field)})));
+    // "Now" shows the form as it is now; what is left are only the fields not taken
+    this.compareRows.set(this.buildCompare(match));
+  }
+
+  /** The tab a field is on, by name */
+  private tabOf(field: string) {
+    const group = FIELD_TABS.find(t => t.fields.some(f => f.key === field));
+    if (field === 'startYear') return translate('tabs.' + Tabs.Folder);
+    return translate('tabs.' + (group?.tab ?? Tabs.General));
   }
 
   /** "Time-Travel", "time travel" and "TIME TRAVEL" are the same word */
@@ -442,6 +458,9 @@ export class ImportEditModalComponent implements OnInit {
   }
 
   save() {
+    // A match still open with fields ticked: Save takes them, as the user expects
+    if (this.match() && this.compareRows().some(r => r.use)) this.useSelected();
+
     if (this.isLibraryBook) {
       this.saving.set(true);
       this.organizerService.saveLibraryBook(this.toDraft()).subscribe({

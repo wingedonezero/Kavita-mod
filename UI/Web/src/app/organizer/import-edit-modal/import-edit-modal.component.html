@@ -255,6 +255,7 @@
             <label class="form-check-label small" for="merge-lists">{{t('merge-lists')}}</label>
           </div>
         </div>
+        @if (compareRows().length > 0) {
         <table class="table table-sm align-middle">
           <thead><tr><th>{{t('use-header')}}</th><th>{{t('field-header')}}</th><th>{{t('now-header')}}</th><th>{{t('incoming-header')}}</th></tr></thead>
           <tbody>
@@ -268,7 +269,22 @@
             }
           </tbody>
         </table>
-        <button class="btn btn-primary" type="button" (click)="useSelected()">{{t('use-selected')}}</button>
+        }
+        @if (usedFields(); as used) {
+          <div class="alert alert-success small py-2">
+            {{t('used-fields', {count: used.length})}}
+            <ul class="mb-1 mt-1">
+              @for (u of used; track u.field) {<li>{{t('field-' + u.field)}} · <strong>{{u.tab}}</strong></li>}
+            </ul>
+            {{t('used-save')}}
+          </div>
+        }
+        @if (compareRows().length === 0) {
+          <p class="text-muted small">{{t('nothing-left')}}</p>
+        } @else {
+          <button class="btn btn-primary" type="button" (click)="useSelected()">{{t('use-selected')}}</button>
+          <div class="small text-muted mt-1">{{t('save-takes-ticked')}}</div>
+        }
       } @else if (candidates(); as list) {
         @if (list.length === 0) {
           <p class="text-muted">{{t('no-results')}}</p>

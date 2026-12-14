@@ -2147,6 +2147,10 @@
         "series-only": "{{provider}} knows the series, not its volumes: each file keeps its own volume number and gets the series' details"
     },
     "import-edit-modal": {
+        "used-fields": "Put {{count}} fields into the form:",
+        "used-save": "Save writes them into the file and the database.",
+        "nothing-left": "Everything from this match is in the form now.",
+        "save-takes-ticked": "Save also takes the ticked fields, so you can go straight to Save.",
         "search-providers": "Search providers",
         "field-number": "Number",
         "field-tags": "Tags",
@@ -2260,7 +2264,7 @@
         "field-header": "Field",
         "now-header": "Now",
         "incoming-header": "From the provider",
-        "use-selected": "Use the ticked fields",
+        "use-selected": "Put the ticked fields into the form",
         "match-used": "Details filled in from the match. Check them, then Save.",
         "field-title": "Title",
         "field-series": "Series",
