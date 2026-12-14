@@ -238,4 +238,89 @@ public class BookFileMoverTests(ITestOutputHelper output) : AbstractDbTest(outpu
         Assert.True(File.Exists(file.FilePath));
         Assert.Equal(file.FilePath, Volume1File(await LoadSeries(context)).FilePath);
     }
+
+    private static async Task MoveAll(BookFileMover mover, Series series, Func<string, string> newRelative)
+    {
+        foreach (var file in series.Volumes.SelectMany(v => v.Chapters).SelectMany(c => c.Files).ToList())
+        {
+            var result = await mover.MoveFileAsync(file.Id, newRelative(file.FilePath));
+            Assert.True(result.Success, result.Error);
+        }
+    }
+
+    private static string Renamed(string path) =>
+        Path.GetFileName(Path.GetDirectoryName(path)) == "Specials"
+            ? $"Sono Bisque Doll/Specials/{Path.GetFileName(path)}"
+            : $"Sono Bisque Doll/{Path.GetFileName(path).Replace("My Dress-Up Darling", "Sono Bisque Doll")}";
+
+    /// <summary>
+    /// A series with no localized name renamed by the organizer: the series mover renames Kavita's series first, so
+    /// the scan keeps it, its chapters and the reading progress
+    /// </summary>
+    [Fact]
+    public async Task SeriesRenamed_WithTheSeriesMover_KeepsSeriesAndProgress()
+    {
+        var (unitOfWork, context, scanner, mover, library) = await Setup();
+        var series = await LoadSeries(context);
+        var file = Volume1File(series);
+        await AddProgress(context, series, file);
+        var (seriesId, chapterId) = (series.Id, file.ChapterId);
+        var fileIds = series.Volumes.SelectMany(v => v.Chapters).SelectMany(c => c.Files).Select(f => f.Id).ToList();
+
+        await MoveAll(mover, series, Renamed);
+        await new SeriesMover(Substitute.For<ILogger<SeriesMover>>(), unitOfWork)
+            .ApplyAsync(fileIds.Select(id => new SeriesMove(id, seriesId, "Sono Bisque Doll", null)).ToList());
+        await scanner.ScanLibrary(library.Id, forceUpdate: true);
+
+        context.ChangeTracker.Clear();
+        var after = await context.Series.Include(s => s.Volumes).ThenInclude(v => v.Chapters).SingleAsync();
+        Assert.Equal(seriesId, after.Id);
+        Assert.Equal("Sono Bisque Doll", after.Name);
+        Assert.Contains(after.Volumes.SelectMany(v => v.Chapters), c => c.Id == chapterId);
+        Assert.Single(await context.AppUserProgresses.Where(p => p.ChapterId == chapterId && p.SeriesId == seriesId).ToListAsync());
+    }
+
+    /// <summary>Control: the same rename without the series mover loses the series and its progress</summary>
+    [Fact]
+    public async Task SeriesRenamed_WithoutTheSeriesMover_LosesProgress()
+    {
+        var (_, context, scanner, mover, library) = await Setup();
+        var series = await LoadSeries(context);
+        await AddProgress(context, series, Volume1File(series));
+        var seriesId = series.Id;
+
+        await MoveAll(mover, series, Renamed);
+        await scanner.ScanLibrary(library.Id, forceUpdate: true);
+
+        context.ChangeTracker.Clear();
+        var after = await context.Series.SingleAsync();
+        Assert.NotEqual(seriesId, after.Id);
+        Assert.Empty(await context.AppUserProgresses.ToListAsync());
+    }
+
+    /// <summary>One book moved to another series keeps its chapter and reading progress there</summary>
+    [Fact]
+    public async Task BookMovedToAnotherSeries_KeepsItsProgress()
+    {
+        var (unitOfWork, context, scanner, mover, library) = await Setup();
+        var series = await LoadSeries(context);
+        var file = Volume1File(series);
+        await AddProgress(context, series, file);
+        var (seriesId, fileId, chapterId) = (series.Id, file.Id, file.ChapterId);
+
+        var moved = await mover.MoveFileAsync(fileId, "Other Series/Other Series v01.cbz");
+        Assert.True(moved.Success, moved.Error);
+        await new SeriesMover(Substitute.For<ILogger<SeriesMover>>(), unitOfWork)
+            .ApplyAsync([new SeriesMove(fileId, seriesId, "Other Series", null)]);
+        await scanner.ScanLibrary(library.Id, forceUpdate: true);
+
+        context.ChangeTracker.Clear();
+        var all = await context.Series.Include(s => s.Volumes).ThenInclude(v => v.Chapters).ThenInclude(c => c.Files).ToListAsync();
+        var other = all.Single(s => s.Name == "Other Series");
+        var original = all.Single(s => s.Id == seriesId);
+        Assert.Contains(other.Volumes.SelectMany(v => v.Chapters), c => c.Id == chapterId);
+        Assert.DoesNotContain(original.Volumes.SelectMany(v => v.Chapters).SelectMany(c => c.Files), f => f.Id == fileId);
+        var progress = Assert.Single(await context.AppUserProgresses.Where(p => p.ChapterId == chapterId).ToListAsync());
+        Assert.Equal(other.Id, progress.SeriesId);
+    }
 }

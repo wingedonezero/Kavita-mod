@@ -1,0 +1,125 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using Kavita.API.Database;
+using Kavita.Common.Extensions;
+using Kavita.Models.Builders;
+using Kavita.Models.Entities;
+using Kavita.Services.Builders;
+using Microsoft.Extensions.Logging;
+
+namespace Kavita.Services.Organizer;
+
+/// <summary>Kavita-mod: a book whose series name changed when its details were saved</summary>
+public sealed record SeriesMove(int FileId, int FromSeriesId, string NewName, string? NewLocalizedName);
+
+/// <summary>
+/// Kavita-mod: when the organizer changes books' series name, Kavita's records are moved to match before the scan, so
+/// the scan keeps the same series, chapters and reading progress instead of starting a new series and deleting the old.
+/// </summary>
+/// <remarks>
+/// Kavita's scanner finds an existing series by its name, localized name or original name. A renamed series is found
+/// only when one of those still matches (e.g. an unchanged Japanese title), so:
+/// <list type="bullet">
+/// <item>Every book of a series given the same new name (and no other series has it): the series itself is renamed.</item>
+/// <item>Otherwise each book's chapter moves to the series with the new name (created when there is none), with its
+/// reading progress, bookmarks, reading-list entries, annotations, ratings and reading history. A volume or series
+/// left empty is removed.</item>
+/// </list>
+/// </remarks>
+public class SeriesMover(ILogger<SeriesMover> logger, IUnitOfWork unitOfWork)
+{
+    public async Task ApplyAsync(IList<SeriesMove> moves, CancellationToken ct = default)
+    {
+        foreach (var group in moves.GroupBy(m => m.FromSeriesId))
+        {
+            var from = await unitOfWork.OrganizerRepository.GetSeriesWithFilesAsync(group.Key, ct);
+            if (from == null) continue;
+
+            var files = from.Volumes.SelectMany(v => v.Chapters).SelectMany(c => c.Files).Select(f => f.Id).ToHashSet();
+            var names = group.Select(m => (Name: m.NewName.Trim(), Localized: m.NewLocalizedName)).Distinct().ToList();
+            if (names.Count == 1 && files.SetEquals(group.Select(m => m.FileId)))
+            {
+                var (name, localized) = names[0];
+                var other = await unitOfWork.OrganizerRepository.FindSeriesByAnyNameAsync(from.LibraryId, from.Format, name, localized, from.Id, ct);
+                if (other == null)
+                {
+                    Rename(from, name, localized);
+                    await unitOfWork.CommitAsync(ct);
+                    logger.LogInformation("[SeriesMover] Renamed series {Id} to {Name}", from.Id, name);
+                    continue;
+                }
+            }
+
+            foreach (var move in group) await MoveBookAsync(from, move, ct);
+
+            // A series with no books left goes; the scan would remove it anyway
+            if (!from.Volumes.SelectMany(v => v.Chapters).Any())
+            {
+                unitOfWork.SeriesRepository.Remove(from);
+                await unitOfWork.CommitAsync(ct);
+            }
+        }
+    }
+
+    private static void Rename(Series series, string name, string? localized)
+    {
+        var oldName = series.Name;
+        series.Name = name;
+        series.NormalizedName = name.ToNormalized();
+        if (string.IsNullOrEmpty(series.SortName) || series.SortName == oldName) series.SortName = name;
+        if (!string.IsNullOrWhiteSpace(localized) && localized != series.LocalizedName)
+        {
+            series.LocalizedName = localized;
+            series.NormalizedLocalizedName = localized.ToNormalized();
+        }
+    }
+
+    private async Task MoveBookAsync(Series from, SeriesMove move, CancellationToken ct)
+    {
+        var volume = from.Volumes.FirstOrDefault(v => v.Chapters.Any(c => c.Files.Any(f => f.Id == move.FileId)));
+        var chapter = volume?.Chapters.First(c => c.Files.Any(f => f.Id == move.FileId));
+        if (volume == null || chapter == null) return;
+
+        // The series it now belongs to: the one Kavita would match by name, or a new one
+        var target = await unitOfWork.OrganizerRepository.FindSeriesByAnyNameAsync(from.LibraryId, from.Format, move.NewName,
+            move.NewLocalizedName, from.Id, ct);
+        if (target == null)
+        {
+            target = new SeriesBuilder(move.NewName.Trim())
+                .WithLocalizedName(string.IsNullOrWhiteSpace(move.NewLocalizedName) ? move.NewName.Trim() : move.NewLocalizedName)
+                .Build();
+            target.LibraryId = from.LibraryId;
+            target.Format = from.Format;
+            unitOfWork.SeriesRepository.Add(target);
+            await unitOfWork.CommitAsync(ct);
+        }
+
+        // Its volume there: the one with the same name, or a new one
+        var targetVolume = target.Volumes.FirstOrDefault(v => v.Name == volume.Name);
+        if (targetVolume == null)
+        {
+            targetVolume = new VolumeBuilder(volume.Name).Build();
+            targetVolume.LookupName = volume.LookupName;
+            target.Volumes.Add(targetVolume);
+            await unitOfWork.CommitAsync(ct);
+        }
+
+        volume.Chapters.Remove(chapter);
+        chapter.Volume = targetVolume;
+        chapter.VolumeId = targetVolume.Id;
+        targetVolume.Chapters.Add(chapter);
+        if (volume.Chapters.Count == 0)
+        {
+            from.Volumes.Remove(volume);
+            unitOfWork.VolumeRepository.Remove(volume);
+        }
+        await unitOfWork.CommitAsync(ct);
+        await unitOfWork.OrganizerRepository.MoveChapterReferencesAsync(chapter.Id, target.Id, targetVolume.Id, ct);
+
+        logger.LogInformation("[SeriesMover] Moved chapter {Chapter} (file {File}) from series {From} to {To}",
+            chapter.Id, move.FileId, from.Id, target.Id);
+    }
+}
