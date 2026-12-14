@@ -79,12 +79,17 @@
                     <a href="javascript:void(0)" (click)="edit(item)" [title]="t('edit')">{{item.relativePath}}</a>
                     @if (item.hasDraft) {<span class="badge bg-success ms-1">{{t('edited')}}</span>}
                   </div>
-                  @if (canApply(item)) {
-                    <button class="btn btn-primary btn-sm mt-1" type="button" (click)="apply(item)" [disabled]="applying() !== null">
-                      @if (applying() === item.relativePath) {<span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>}
-                      <i class="fa-solid fa-file-export me-1" aria-hidden="true"></i>{{t('apply')}}
+                  <div class="d-flex flex-wrap gap-1 mt-1">
+                    <button class="btn btn-secondary btn-sm" type="button" (click)="edit(item)" [title]="t('edit-match-help')">
+                      <i class="fa-solid fa-magnifying-glass me-1" aria-hidden="true"></i>{{t('edit-match')}}
                     </button>
-                  }
+                    @if (canApply(item)) {
+                      <button class="btn btn-primary btn-sm" type="button" (click)="apply(item)" [disabled]="applying() !== null">
+                        @if (applying() === item.relativePath) {<span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>}
+                        <i class="fa-solid fa-file-export me-1" aria-hidden="true"></i>{{t('apply')}}
+                      </button>
+                    }
+                  </div>
                   <div class="small text-muted">
                     <span class="badge me-1" [class.bg-primary]="item.kavitaCanRead" [class.bg-danger]="!item.kavitaCanRead">{{item.extension}}</span>
                     {{item.bytes | bytes}}@if (item.pages) {<span> · {{t('pages', {count: item.pages})}}</span>}
@@ -97,7 +102,7 @@
                 <ng-template let-column="column" ngx-datatable-header-template>{{t('details-header')}}</ng-template>
                 <ng-template let-item="row" ngx-datatable-cell-template>
                   @if (item.kavitaCanRead) {
-                    <div><strong>{{item.series || t('no-series')}}</strong> {{numberLabel(item)}}
+                    <div><a href="javascript:void(0)" class="fw-bold" (click)="edit(item)" [title]="t('edit-match-help')">{{item.series || t('no-series')}}</a> {{numberLabel(item)}}
                       @if (item.isSpecial) {<span class="badge bg-secondary ms-1">{{t('special')}}</span>}
                     </div>
                     @if (item.title && item.title !== item.series) {<div>{{item.title}}</div>}
@@ -165,9 +170,12 @@
                   <a href="javascript:void(0)" (click)="edit(item)">{{item.relativePath}}</a>
                   @if (item.hasDraft) {<span class="badge bg-success ms-1">{{t('edited')}}</span>}
                 </h6>
-                @if (canApply(item)) {
-                  <button class="btn btn-primary btn-sm mb-2" type="button" (click)="apply(item)" [disabled]="applying() !== null">{{t('apply')}}</button>
-                }
+                <div class="d-flex flex-wrap gap-1 mb-2">
+                  <button class="btn btn-secondary btn-sm" type="button" (click)="edit(item)">{{t('edit-match')}}</button>
+                  @if (canApply(item)) {
+                    <button class="btn btn-primary btn-sm" type="button" (click)="apply(item)" [disabled]="applying() !== null">{{t('apply')}}</button>
+                  }
+                </div>
                 <div class="small text-muted mb-2">
                   <span class="badge me-1" [class.bg-primary]="item.kavitaCanRead" [class.bg-danger]="!item.kavitaCanRead">{{item.extension}}</span>
                   {{item.bytes | bytes}}@if (item.fileCrc32) {<span> · CRC32 {{item.fileCrc32}}</span>}
