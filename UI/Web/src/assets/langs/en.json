@@ -2351,7 +2351,7 @@
         "edition-help": "Only for editions other than the original, e.g. Revised Edition",
         "preview-label": "It would be filed as",
         "crc-help": "CRC32 is filled in after the details are written into the file.",
-        "existing-series-folder": "This series is already in the library, so the book joins its existing folder.",
+        "existing-series-folder": "This series is already in the library, so the book joins its existing folder. The folder takes the start year when the series' books agree on one.",
         "target-exists": "Something already exists at that path. Change the details or the library.",
         "file-label": "File",
         "fingerprint-label": "Content fingerprint",

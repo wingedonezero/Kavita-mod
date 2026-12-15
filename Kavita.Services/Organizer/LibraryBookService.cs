@@ -34,7 +34,8 @@ public class LibraryBookService(
     IFolderWatchService libraryWatcher,
     ITaskScheduler taskScheduler,
     IBookRecordIndex? bookRecords = null,
-    SeriesMover? seriesMover = null)
+    SeriesMover? seriesMover = null,
+    SeriesFolderNamer? seriesFolders = null)
     : ILibraryBookService
 {
     public async Task<LibraryBookDto> GetAsync(int fileId, CancellationToken ct = default)
@@ -87,6 +88,11 @@ public class LibraryBookService(
 
         // Books that changed series take their Kavita records along before the scan, so progress is kept
         await MoveSeriesAsync(moves, ct);
+        if (seriesFolders != null)
+        {
+            var renamed = await seriesFolders.FollowStartYearsAsync(results.Select(r => r.Result).ToList(), ct);
+            results = results.Select((r, i) => r with { Result = renamed[i] }).ToList();
+        }
 
         // One scan once every book is written: the library if any book changed series, otherwise each series
         foreach (var library in scans.GroupBy(s => s.LibraryId))
@@ -171,6 +177,11 @@ public class LibraryBookService(
             var kind = draft.Kind ?? ImportService.DefaultKind(library.Type, draft.Metadata);
             var (folder, name, existing) = await importService.BuildTargetAsync(draft with { LibraryId = library.Id }, library, kind,
                 "CRC32", Path.GetExtension(file.FilePath), ct);
+            if (existing && seriesFolders != null &&
+                await seriesFolders.PreviewAsync(Path.Join(folder, name.Folder), file.FilePath, draft.StartYear, ct) is { } renamed)
+            {
+                name = name with { Folder = renamed };
+            }
             var target = Path.Join(folder, name.Folder, name.FileName);
 
             return new ImportNamePreviewDto
@@ -190,6 +201,7 @@ public class LibraryBookService(
     {
         var (result, scan, move) = await SaveOneAsync(draft, ct);
         if (move != null) await MoveSeriesAsync([move], ct);
+        if (seriesFolders != null) result = (await seriesFolders.FollowStartYearsAsync([result], ct))[0];
         if (scan != null) await QueueScanAsync(scan.Value.LibraryId, scan.Value.SeriesId);
 
         return result;

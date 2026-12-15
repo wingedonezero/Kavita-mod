@@ -58,7 +58,7 @@ public class ImportApplyServiceTests(ITestOutputHelper output) : AbstractDbTest(
             Substitute.For<ILogger<ReadingItemService>>());
         _readingItems = new ReadingItemService(_archive, bookService, directoryService,
             Substitute.For<ILogger<ReadingItemService>>(), _records);
-        _import = new ImportService(Substitute.For<ILogger<ImportService>>(), unitOfWork, readingItems, new BookNamer());
+        _import = new ImportService(Substitute.For<ILogger<ImportService>>(), unitOfWork, readingItems, new BookNamer(), SeriesFolders());
 
         Directory.CreateDirectory(Path.Combine(_books, "Comics"));
         await _import.SetBooksFolderAsync(_books);
@@ -69,8 +69,13 @@ public class ImportApplyServiceTests(ITestOutputHelper output) : AbstractDbTest(
 
         return new ImportApplyService(Substitute.For<ILogger<ImportApplyService>>(), unitOfWork, _import,
             new BookMetadataWriter(Substitute.For<ILogger<BookMetadataWriter>>()), new BookNamer(),
-            Substitute.For<IFolderWatchService>(), _scheduler, _records);
+            Substitute.For<IFolderWatchService>(), _scheduler, _records, SeriesFolders());
     }
+
+    private BookFileMover Mover() => new(Substitute.For<ILogger<BookFileMover>>(), _unitOfWork,
+        new DirectoryService(Substitute.For<ILogger<DirectoryService>>(), new FileSystem()), Substitute.For<IFolderWatchService>(), _records);
+
+    private SeriesFolderNamer SeriesFolders() => new(_unitOfWork, new BookNamer(), Mover());
 
     private string Import(string relative) => Path.Combine(_books, "Import", relative);
 
@@ -186,9 +191,7 @@ public class ImportApplyServiceTests(ITestOutputHelper output) : AbstractDbTest(
 
     private LibraryBookService LibraryBooks() => new(Substitute.For<ILogger<LibraryBookService>>(), _unitOfWork, _import,
         new BookMetadataWriter(Substitute.For<ILogger<BookMetadataWriter>>()),
-        new BookFileMover(Substitute.For<ILogger<BookFileMover>>(), _unitOfWork,
-            new DirectoryService(Substitute.For<ILogger<DirectoryService>>(), new FileSystem()), Substitute.For<IFolderWatchService>(), _records),
-        Substitute.For<IFolderWatchService>(), _scheduler, _records);
+        Mover(), Substitute.For<IFolderWatchService>(), _scheduler, _records, seriesFolders: SeriesFolders());
 
     /// <summary>Puts a file into the Comics library as Kavita's scan would, as one chapter of a series</summary>
     private async Task<(Series Series, MangaFile File)> AddToLibrary(string path, string seriesName)
@@ -656,5 +659,141 @@ public class ImportApplyServiceTests(ITestOutputHelper output) : AbstractDbTest(
         Assert.True(result.Success, result.Error);
         Assert.StartsWith(Kavita.Services.Scanner.Parser.NormalizePath(existingFolder) + "/", result.TargetPath);
         Assert.False(Directory.Exists(Path.Combine(_books, "Comics", "Captain China (1950)")));
+    }
+
+    /// <summary>Files a book with or without a start year; returns where it went</summary>
+    private async Task<string> FileBook(ImportApplyService service, string number, string? startYear, string series = "Captain China", string? edition = null)
+    {
+        var name = $"{series} {number} {startYear}.cbz";
+        MakeCbz(name, $"image {series} {number} {startYear}");
+        var draft = await _import.GetDraftAsync(name);
+        await _import.SaveDraftAsync(draft with
+        {
+            Metadata = new BookMetadata { Series = series, Number = number }, LibraryId = _comics.Id, StartYear = startYear, Edition = edition,
+        });
+        var result = await service.ApplyAsync(new ImportApplyRequestDto { RelativePath = name, Confirmed = true });
+        Assert.True(result.Success, result.Error);
+        Assert.Empty(result.Warnings.Where(w => w.Contains("start year")));
+        Assert.True(File.Exists(result.TargetPath));
+        return result.TargetPath!;
+    }
+
+    private string Folder(string path) => Path.GetFileName(Path.GetDirectoryName(path)!);
+    private string[] SeriesFoldersOnDisk() => Directory.GetDirectories(Path.Combine(_books, "Comics")).Select(d => Path.GetFileName(d)!).Order().ToArray();
+
+    private async Task EveryRecordPointsAtItsFile() =>
+        Assert.All(await _context.BookRecord.AsNoTracking().ToListAsync(), r => Assert.True(File.Exists(r.FilePath), r.FilePath));
+
+    [Fact]
+    public async Task SeriesFolder_LibraryBookGetsAStartYear_FolderIsRenamed_EveryBookKeepsItsPlace()
+    {
+        var service = await Setup();
+        var path = await FileBook(service, "1", null);
+        Assert.Equal("Captain China", Folder(path));
+        var (series, file) = await AddToLibrary(path, "Captain China (1950)");
+        // Filed since the last scan: Kavita has no file for it yet, only its record
+        var unscanned = await FileBook(service, "2", null);
+
+        var books = LibraryBooks();
+        var book = await books.GetAsync(file.Id);
+        Assert.Equal("Captain China", (await books.PreviewNameAsync(book.Draft)).Folder);
+        Assert.Equal("Captain China (1950)", (await books.PreviewNameAsync(book.Draft with { StartYear = "1950" })).Folder);
+        Assert.Equal(["Captain China"], SeriesFoldersOnDisk()); // a preview changes nothing
+        var result = await books.SaveAsync(book.Draft with { StartYear = "1950" });
+
+        Assert.True(result.Success, result.Error);
+        Assert.Equal("Captain China (1950)", Folder(result.TargetPath!));
+        Assert.True(File.Exists(result.TargetPath));
+        Assert.Equal(["Captain China (1950)"], SeriesFoldersOnDisk());
+        Assert.True(File.Exists(Path.Combine(_books, "Comics", "Captain China (1950)", Path.GetFileName(unscanned))));
+        await EveryRecordPointsAtItsFile();
+        var after = await _context.MangaFile.AsNoTracking().SingleAsync();
+        Assert.Equal((file.Id, result.TargetPath), (after.Id, after.FilePath));
+        Assert.EndsWith("/Captain China (1950)", (await _context.Series.AsNoTracking().SingleAsync(s => s.Id == series.Id)).FolderPath);
+    }
+
+    [Fact]
+    public async Task SeriesFolder_NextBookFiledWithAStartYear_JoinsTheSeriesAndItsFolderGetsTheYear()
+    {
+        var service = await Setup();
+        await AddToLibrary(await FileBook(service, "1", null), "Captain China");
+
+        var path = await FileBook(service, "2", "1950");
+
+        Assert.Equal("Captain China (1950)", Folder(path));
+        Assert.Equal(["Captain China (1950)"], SeriesFoldersOnDisk());
+        await EveryRecordPointsAtItsFile();
+    }
+
+    [Fact]
+    public async Task SeriesFolder_WrongYearCorrected_FolderFollows_OnlyOnceItsBooksAgree()
+    {
+        var service = await Setup();
+        var first = await FileBook(service, "1", "1905");
+        var (_, file) = await AddToLibrary(first, "Captain China (1905)");
+        var second = await FileBook(service, "2", "1905");
+        var books = LibraryBooks();
+
+        await books.SaveAsync((await books.GetAsync(file.Id)).Draft with { StartYear = "1950" });
+        Assert.Equal(["Captain China (1905)"], SeriesFoldersOnDisk()); // the other book still says 1905
+
+        (await _context.BookRecord.SingleAsync(r => r.FilePath.EndsWith(Path.GetFileName(second)))).StartYear = "1950";
+        await _context.SaveChangesAsync();
+        await books.SaveAsync((await books.GetAsync(file.Id)).Draft);
+        Assert.Equal(["Captain China (1950)"], SeriesFoldersOnDisk());
+        await EveryRecordPointsAtItsFile();
+    }
+
+    [Fact]
+    public async Task SeriesFolder_YearRemoved_OrFolderNamedOtherwise_IsKept()
+    {
+        var service = await Setup();
+        var (_, file) = await AddToLibrary(await FileBook(service, "1", "1950"), "Captain China (1950)");
+        var books = LibraryBooks();
+        await books.SaveAsync((await books.GetAsync(file.Id)).Draft with { StartYear = null });
+        Assert.Equal(["Captain China (1950)"], SeriesFoldersOnDisk());
+
+        Assert.True((await Mover().MoveSeriesFolderAsync(_comics.Series.First().Id, "My own name")).Success);
+        await books.SaveAsync((await books.GetAsync(file.Id)).Draft with { StartYear = "1951" });
+        Assert.Equal(["My own name"], SeriesFoldersOnDisk());
+    }
+
+    /// <summary>Kavita calls a comic series "Captain China (1950)", so its folder is found through the records</summary>
+    [Fact]
+    public async Task ComicSeries_NextIssueWithoutAYear_JoinsTheExistingFolder()
+    {
+        var service = await Setup();
+        await AddToLibrary(await FileBook(service, "1", "1950"), "Captain China (1950)");
+        Assert.Equal("Captain China (1950)", Folder(await FileBook(service, "2", null)));
+        Assert.Equal(["Captain China (1950)"], SeriesFoldersOnDisk());
+    }
+
+    [Fact]
+    public async Task ComicSeries_SameNameFromAnotherYear_StaysApart()
+    {
+        var service = await Setup();
+        await FileBook(service, "1", "1940", "Batman");
+        await FileBook(service, "1", "2016", "Batman");
+        Assert.Equal(["Batman (1940)", "Batman (2016)"], SeriesFoldersOnDisk());
+
+        // Which one is meant cannot be told, so it goes to neither
+        Assert.Equal("Batman", Folder(await FileBook(service, "5", null, "Batman")));
+        Assert.Equal(["Batman", "Batman (1940)", "Batman (2016)"], SeriesFoldersOnDisk());
+    }
+
+    [Fact]
+    public async Task SeriesFolder_AlreadyTaken_SaysSo_AndTheBookIsStillSaved()
+    {
+        var service = await Setup();
+        var (_, file) = await AddToLibrary(await FileBook(service, "1", null), "Captain China");
+        Directory.CreateDirectory(Path.Combine(_books, "Comics", "Captain China (1950)"));
+        var books = LibraryBooks();
+
+        var result = await books.SaveAsync((await books.GetAsync(file.Id)).Draft with { StartYear = "1950" });
+
+        Assert.True(result.Success, result.Error);
+        Assert.Contains(result.Warnings, w => w.Contains("start year") && w.Contains("already exists"));
+        Assert.Equal("Captain China", Folder(result.TargetPath!));
+        await EveryRecordPointsAtItsFile();
     }
 }

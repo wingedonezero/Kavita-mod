@@ -34,12 +34,14 @@ public class ImportApplyService(
     IBookNamer bookNamer,
     IFolderWatchService libraryWatcher,
     ITaskScheduler taskScheduler,
-    IBookRecordIndex? bookRecords = null)
+    IBookRecordIndex? bookRecords = null,
+    SeriesFolderNamer? seriesFolders = null)
     : IImportApplyService
 {
     public async Task<ImportApplyResultDto> ApplyAsync(ImportApplyRequestDto request, CancellationToken ct = default)
     {
         var result = await ApplyOneAsync(request, ct);
+        if (seriesFolders != null) result = (await seriesFolders.FollowStartYearsAsync([result], ct))[0];
         if (result.Success && result.LibraryId != null) await QueueScanAsync(result.LibraryId.Value);
 
         return result;
@@ -55,6 +57,12 @@ public class ImportApplyService(
             var result = await ApplyOneAsync(new ImportApplyRequestDto { RelativePath = path, Confirmed = request.Confirmed }, ct);
             if (result.Success && result.LibraryId != null) libraries.Add(result.LibraryId.Value);
             results.Add(new ImportApplyBatchItemDto { RelativePath = path, Result = result });
+        }
+
+        if (seriesFolders != null)
+        {
+            var renamed = await seriesFolders.FollowStartYearsAsync(results.Select(r => r.Result).ToList(), ct);
+            results = results.Select((r, i) => r with { Result = renamed[i] }).ToList();
         }
 
         // One scan per library once every book is in place, so a scan never sees half a batch

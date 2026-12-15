@@ -124,6 +124,19 @@ public class BookRecordIndex(IServiceScopeFactory scopeFactory, ILogger<BookReco
 /// </summary>
 public static class BookRecordJson
 {
+    /// <summary>The series a record's details name, or null</summary>
+    public static string? SeriesOf(string detailsJson)
+    {
+        try
+        {
+            return JsonSerializer.Deserialize<BookMetadata>(detailsJson, Options)?.Series;
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
+
     public static readonly JsonSerializerOptions Options = new(JsonSerializerDefaults.Web)
     {
         DefaultIgnoreCondition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull,

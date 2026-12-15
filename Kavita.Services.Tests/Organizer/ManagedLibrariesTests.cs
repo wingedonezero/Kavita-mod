@@ -350,7 +350,12 @@ public class ManagedLibrariesTests : AbstractDbTest, IDisposable
         var managed = await Setup();
         PutBook(Manga("Known/Known v01.cbz"));
         await Record(Manga("Known/Known v01.cbz"));
-        var scanner = new ScannerHelper(_unitOfWork, _output).CreateServices(managedLibraries: managed);
+        // The tidy-up is the real one; only its "files are waiting" count is hidden from the scanner, so this test does
+        // not leave a scan scheduled in the job storage all tests share (other tests would see their library as busy)
+        var quiet = Substitute.For<Kavita.API.Services.Organizer.IManagedLibraries>();
+        quiet.TidyAsync(Arg.Any<Library>(), Arg.Any<System.Threading.CancellationToken>())
+            .Returns(async call => (await managed.TidyAsync(call.Arg<Library>()))! with { Waiting = 0 });
+        var scanner = new ScannerHelper(_unitOfWork, _output).CreateServices(managedLibraries: quiet);
         await scanner.ScanLibrary(_library.Id);
 
         PutBook(Manga("Known/Known v02.cbz"));
