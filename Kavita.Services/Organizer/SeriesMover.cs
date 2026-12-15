@@ -39,10 +39,12 @@ public class SeriesMover(ILogger<SeriesMover> logger, IUnitOfWork unitOfWork)
             if (from == null) continue;
 
             var files = from.Volumes.SelectMany(v => v.Chapters).SelectMany(c => c.Files).Select(f => f.Id).ToHashSet();
-            var names = group.Select(m => (Name: m.NewName.Trim(), Localized: m.NewLocalizedName)).Distinct().ToList();
+            // The whole series was renamed when every book has the same new name; their localized names need not agree
+            var names = group.Select(m => m.NewName.Trim()).DistinctBy(n => n.ToNormalized()).ToList();
             if (names.Count == 1 && files.SetEquals(group.Select(m => m.FileId)))
             {
-                var (name, localized) = names[0];
+                var name = names[0];
+                var localized = LocalizedNameFor(from, group.Select(m => m.NewLocalizedName));
                 var other = await unitOfWork.OrganizerRepository.FindSeriesByAnyNameAsync(from.LibraryId, from.Format, name, localized, from.Id, ct);
                 if (other == null)
                 {
@@ -69,6 +71,18 @@ public class SeriesMover(ILogger<SeriesMover> logger, IUnitOfWork unitOfWork)
                 await unitOfWork.OrganizerRepository.DeleteEmptiedAsync(null, from, ct);
             }
         }
+    }
+
+    /// <summary>
+    /// The localized name a renamed series gets when its books may disagree: the one it has if any book still gives
+    /// it, else the one most books give; null when none gives one
+    /// </summary>
+    private static string? LocalizedNameFor(Series series, IEnumerable<string?> given)
+    {
+        var names = given.Where(n => !string.IsNullOrWhiteSpace(n)).Select(n => n!.Trim()).ToList();
+        if (names.Any(n => n.ToNormalized() == series.NormalizedLocalizedName)) return series.LocalizedName;
+
+        return names.GroupBy(n => n.ToNormalized()).OrderByDescending(g => g.Count()).Select(g => g.First()).FirstOrDefault();
     }
 
     private static void Rename(Series series, string name, string? localized)

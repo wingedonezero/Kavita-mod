@@ -2029,7 +2029,7 @@
         "library-mode-fill": "Fill gaps: keep what each book has",
         "merge-lists": "Merge lists: keep what is there and add what is new",
         "title-library": "Match {{name}} again ({{library}})",
-        "library-help": "Pairs this series' {{count}} books with a provider's volumes. Each book keeps the details the provider does not give. Save writes them into the files and renames them where their names change; reading progress is kept.",
+        "library-help": "Pairs {{count}} of this series' {{total}} books with a provider's volumes. Each book keeps the details the provider does not give. Save writes them into the files and renames them where their names change; reading progress is kept.",
         "library-missing": "{{count}} files Kavita lists are not on disk and are left out",
         "library-loading": "Reading the series' books…",
         "library-save": "Save to {{count}} files",
