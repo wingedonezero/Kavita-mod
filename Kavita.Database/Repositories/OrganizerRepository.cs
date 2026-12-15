@@ -267,6 +267,25 @@ public class OrganizerRepository(DataContext context) : IOrganizerRepository
         return linked;
     }
 
+    public async Task<IList<BookRecord>> GetBookRecordsUnderAsync(string folder, CancellationToken ct = default)
+    {
+        // SQLite's LIKE ignores case, so the exact check is done here
+        var records = await context.BookRecord.Where(r => r.FilePath.StartsWith(folder + "/")).ToListAsync(ct);
+        return records.Where(r => r.FilePath.StartsWith(folder + "/", StringComparison.Ordinal)).ToList();
+    }
+
+    public async Task<IList<int>> GetSeriesIdsUnderAsync(string folder, CancellationToken ct = default)
+    {
+        var files = await context.MangaFile.Where(f => f.FilePath.StartsWith(folder + "/"))
+            .Select(f => new { f.FilePath, f.Chapter.Volume.SeriesId }).ToListAsync(ct);
+        return files.Where(f => f.FilePath.StartsWith(folder + "/", StringComparison.Ordinal)).Select(f => f.SeriesId).Distinct().ToList();
+    }
+
+    public async Task<IList<BookRecord>> GetBookRecordsForLibraryAsync(int libraryId, CancellationToken ct = default)
+    {
+        return await context.BookRecord.AsNoTracking().Where(r => r.LibraryId == libraryId).ToListAsync(ct);
+    }
+
     public async Task<IList<string>> GetBookRecordPathsAsync(CancellationToken ct = default)
     {
         return await context.BookRecord.Select(r => r.FilePath).ToListAsync(ct);

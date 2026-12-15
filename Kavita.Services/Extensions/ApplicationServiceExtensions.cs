@@ -82,6 +82,7 @@ public static class ApplicationServiceExtensions
         services.AddScoped<IImportService, ImportService>(); // Kavita-mod
         services.AddScoped<IImportApplyService, ImportApplyService>(); // Kavita-mod
         services.AddScoped<ILibraryBookService, LibraryBookService>(); // Kavita-mod
+        services.AddScoped<SeriesFolderNamer>(); // Kavita-mod
         services.AddScoped<SeriesMover>(); // Kavita-mod
         services.AddScoped<IBookRefreshService, BookRefreshService>(); // Kavita-mod
         services.AddSingleton<IMetadataProvider, Kavita.Services.Organizer.Providers.RanobeDbProvider>(); // Kavita-mod

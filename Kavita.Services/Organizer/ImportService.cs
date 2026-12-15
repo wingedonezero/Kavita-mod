@@ -28,7 +28,8 @@ public class ImportService(
     ILogger<ImportService> logger,
     IUnitOfWork unitOfWork,
     IReadingItemService readingItemService,
-    IBookNamer bookNamer)
+    IBookNamer bookNamer,
+    SeriesFolderNamer? seriesFolders = null)
     : IImportService
 {
     public const string BooksFolderKey = "BooksFolder";
@@ -294,6 +295,11 @@ public class ImportService(
             // A CBR, CB7 or CBT is repacked as CBZ on Apply
             var extension = ArchiveConverter.NeedsConversion(path) ? ".cbz" : Path.GetExtension(path);
             var (folder, name, existing) = await BuildTargetAsync(draft, library, kind, "CRC32", extension, ct);
+            if (existing && seriesFolders != null &&
+                await seriesFolders.PreviewAsync(Path.Join(folder, name.Folder), null, draft.StartYear, ct) is { } renamed)
+            {
+                name = name with { Folder = renamed };
+            }
             var target = Path.Join(folder, name.Folder, name.FileName);
 
             return new ImportNamePreviewDto
@@ -335,7 +341,8 @@ public class ImportService(
         // A series already in this library keeps its folder; only a new series gets a folder from the pattern
         if (kind != BookKind.Single && string.IsNullOrWhiteSpace(draft.Edition) && !string.IsNullOrWhiteSpace(m.Series))
         {
-            var existing = await unitOfWork.OrganizerRepository.GetSeriesFolderAsync(library.Id, m.Series.ToNormalized(), ct);
+            var existing = await unitOfWork.OrganizerRepository.GetSeriesFolderAsync(library.Id, m.Series.ToNormalized(), ct)
+                           ?? await FolderFromRecordsAsync(library.Id, m.Series.ToNormalized(), draft.StartYear, ct);
             var root = Parser.NormalizePath(Path.GetFullPath(libraryFolder)).TrimEnd('/') + "/";
             if (existing != null && Directory.Exists(existing))
             {
@@ -348,6 +355,23 @@ public class ImportService(
         }
 
         return (libraryFolder, name, false);
+    }
+
+    /// <summary>
+    /// The folder of a series Kavita does not know by this name: a comic series, which Kavita calls "Batman (2016)", or
+    /// one filed since the last scan. Series with the same name but another start year are other series.
+    /// </summary>
+    private async Task<string?> FolderFromRecordsAsync(int libraryId, string normalizedSeries, string? startYear, CancellationToken ct)
+    {
+        var year = startYear?.Trim();
+        var folders = (await unitOfWork.OrganizerRepository.GetBookRecordsForLibraryAsync(libraryId, ct))
+            .Where(r => string.IsNullOrWhiteSpace(r.Edition) && r.Kind != (int) BookKind.Single &&
+                        (string.IsNullOrEmpty(year) || string.IsNullOrWhiteSpace(r.StartYear) || r.StartYear.Trim() == year) &&
+                        BookRecordJson.SeriesOf(r.DetailsJson)?.ToNormalized() == normalizedSeries && File.Exists(r.FilePath))
+            .Select(r => Path.GetDirectoryName(r.FilePath)!).Distinct().ToList();
+
+        // More than one: which is meant cannot be told, so the naming pattern decides
+        return folders.Count == 1 ? folders[0] : null;
     }
 
     /// <summary>

@@ -90,6 +90,12 @@ public interface IOrganizerRepository
     /// </summary>
     Task<int> LinkBookRecordsToFilesAsync(CancellationToken ct = default);
 
+    /// <summary>Records of the books anywhere under a folder (normalised, without a trailing slash)</summary>
+    Task<IList<BookRecord>> GetBookRecordsUnderAsync(string folder, CancellationToken ct = default);
+    /// <summary>Series with a file anywhere under a folder</summary>
+    Task<IList<int>> GetSeriesIdsUnderAsync(string folder, CancellationToken ct = default);
+    /// <summary>Records of a library's books, to be read only</summary>
+    Task<IList<BookRecord>> GetBookRecordsForLibraryAsync(int libraryId, CancellationToken ct = default);
     /// <summary>Paths of every book with a record</summary>
     Task<IList<string>> GetBookRecordPathsAsync(CancellationToken ct = default);
     /// <summary>Every series of a library with the paths of its files</summary>

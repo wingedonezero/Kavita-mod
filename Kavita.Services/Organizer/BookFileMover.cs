@@ -121,6 +121,12 @@ public class BookFileMover(
             return MoveResult.Fail("Some of the series' files are outside its folder; move them one at a time instead", current);
         }
 
+        var folder = Parser.NormalizePath(Path.GetFullPath(current)).TrimEnd('/');
+        if ((await unitOfWork.OrganizerRepository.GetSeriesIdsUnderAsync(folder, ct)).Any(id => id != seriesId))
+        {
+            return MoveResult.Fail("Another series has files in this folder", current);
+        }
+
         var (target, problem) = ResolveTarget(root, newRelativeFolder);
         if (problem != null) return MoveResult.Fail(problem, current);
         if (SamePath(current, target)) return new MoveResult { Success = true, OldPath = current, NewPath = current };
@@ -147,6 +153,12 @@ public class BookFileMover(
                 foreach (var (file, path) in newPaths)
                 {
                     await UpdateFileRecord(file, path, ct);
+                }
+                // Books filed since the last scan have a record but no Kavita file yet
+                foreach (var record in (await unitOfWork.OrganizerRepository.GetBookRecordsUnderAsync(folder, ct))
+                         .Where(r => r.FilePath.StartsWith(folder + "/", StringComparison.Ordinal)))
+                {
+                    record.FilePath = Parser.NormalizePath(Path.GetFullPath(target)).TrimEnd('/') + record.FilePath[folder.Length..];
                 }
                 UpdateSeriesFolders(series);
                 await unitOfWork.CommitAsync(ct);
