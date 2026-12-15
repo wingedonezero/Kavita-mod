@@ -680,6 +680,18 @@ export class ActionFactoryService {
             requiredRoles: [Role.Admin],
             children: [],
           },
+          // Kavita-mod
+          {
+            action: Action.MoveToLibrary,
+            title: 'move-to-library',
+            description: 'move-to-library-tooltip',
+
+            callback: this.dummyCallback,
+            shouldRender: this.dummyShouldRender,
+
+            requiredRoles: [Role.Admin],
+            children: [],
+          },
           {
             action: Action.Delete,
             title: 'delete',

@@ -216,9 +216,11 @@ public class BookFileMover(
     /// <summary>
     /// Works out the series' folders the same way the scanner does
     /// </summary>
-    private void UpdateSeriesFolders(Series series)
+    private void UpdateSeriesFolders(Series series) =>
+        UpdateSeriesFolders(series, series.Library.Folders.Select(f => Parser.NormalizePath(f.Path)).ToList(), directoryService);
+
+    internal static void UpdateSeriesFolders(Series series, IList<string> libraryFolders, IDirectoryService directoryService)
     {
-        var libraryFolders = series.Library.Folders.Select(f => Parser.NormalizePath(f.Path)).ToList();
         var files = series.Volumes.SelectMany(v => v.Chapters).SelectMany(c => c.Files)
             .Select(f => Parser.NormalizePath(f.FilePath)).ToList();
 

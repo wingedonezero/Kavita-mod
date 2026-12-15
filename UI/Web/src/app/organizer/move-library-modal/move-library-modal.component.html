@@ -1,0 +1,34 @@
+<ng-container *transloco="let t; prefix: 'move-library-modal'">
+  <div class="modal-header">
+    <h4 class="modal-title">{{t('title')}} <span class="text-muted small">{{series.name}}</span></h4>
+    <button type="button" class="btn-close" [attr.aria-label]="t('cancel')" (click)="modal.dismiss()"></button>
+  </div>
+
+  <div class="modal-body">
+    <p>{{t('help')}}</p>
+    <label class="form-label" for="move-library">{{t('library-label')}}</label>
+    <select id="move-library" class="form-select" [formControl]="library">
+      <option [ngValue]="null" disabled>{{t('choose')}}</option>
+      @for (l of libraries(); track l.id) {<option [ngValue]="l.id">{{l.name}}</option>}
+    </select>
+
+    @if (check(); as c) {
+      @if (c.problem) {
+        <p class="text-warning mt-3 mb-0" role="alert">{{c.problem}}.</p>
+      } @else {
+        <p class="mt-3 mb-0">{{t('new-folder', {count: c.books})}} <code class="text-break">{{c.newFolder}}</code></p>
+        @if (c.loseAccess.length > 0) {
+          <p class="text-warning small mt-2 mb-0">{{t('lose-access', {names: c.loseAccess.join(', ')})}}</p>
+        }
+      }
+    }
+  </div>
+
+  <div class="modal-footer">
+    <button type="button" class="btn btn-secondary" (click)="modal.dismiss()" [disabled]="moving()">{{t('cancel')}}</button>
+    <button type="button" class="btn btn-primary" (click)="move()" [disabled]="!canMove()">
+      @if (moving()) {<span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>}
+      {{t('move')}}
+    </button>
+  </div>
+</ng-container>

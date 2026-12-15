@@ -43,6 +43,7 @@ import {ActionEffect, ActionResult} from "../_models/actionables/action-result";
 import {EditChapterModalComponent} from "../_single-module/edit-chapter-modal/edit-chapter-modal.component";
 import {ImportEditModalComponent} from "../organizer/import-edit-modal/import-edit-modal.component";
 import {SeriesEditModalComponent} from "../organizer/series-edit-modal/series-edit-modal.component";
+import {MoveLibraryModalComponent} from "../organizer/move-library-modal/move-library-modal.component";
 import {EditSeriesModalComponent} from "../cards/_modals/edit-series-modal/edit-series-modal.component";
 import {MangaFile} from "../_models/manga-file";
 import {PageBookmark} from "../_models/readers/page-bookmark";
@@ -63,7 +64,7 @@ import {
 import {SideNavStream} from "../_models/sidenav/sidenav-stream";
 import {NavService} from "./nav.service";
 import {ModalResult} from "../_models/modal/modal-result";
-import {addToModal, editModal} from "../_models/modal/modal-options";
+import {addToModal, confirmModal, editModal} from "../_models/modal/modal-options";
 import {ModalService, TypedModalRef} from "./modal.service";
 import {DashboardService} from "./dashboard.service";
 import {FilterService} from "./filter.service";
@@ -228,6 +229,18 @@ export class ActionService {
           tap(() => this.toastr.success(translate('toasts.series-deleted'))),
           map(() => this.fromAction(action, series, 'remove'))
         );
+
+      case Action.MoveToLibrary: {
+        // Kavita-mod: its page has the library in its address, and a library's own list no longer holds it
+        const ref = this.modalService.open(MoveLibraryModalComponent, confirmModal());
+        ref.componentInstance.series = series;
+        return from(ref.closed).pipe(switchMap(async (libraryId: number) => {
+          const library = `/library/${series.libraryId}`;
+          const url = this.router.url.split(/[?#]/)[0];
+          if (url === `${library}/series/${series.id}`) await this.router.navigate(['library', libraryId, 'series', series.id], {replaceUrl: true});
+          return this.fromAction(action, {...series, libraryId}, url === library ? 'remove' : 'reload');
+        }));
+      }
 
       case Action.Edit: {
         // Kavita-mod: the organizer's series editor for admins (Kavita's own series window opens from inside it)
