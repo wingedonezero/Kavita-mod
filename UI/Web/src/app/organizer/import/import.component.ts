@@ -18,6 +18,7 @@ import {BytesPipe} from '../../_pipes/bytes.pipe';
 import {ImportEditModalComponent} from '../import-edit-modal/import-edit-modal.component';
 import {confirmModal, editModal} from '../../_models/modal/modal-options';
 import {ManagedFoldersModalComponent} from '../managed-folders-modal/managed-folders-modal.component';
+import {NamingModalComponent} from '../naming-modal/naming-modal.component';
 import {ConfirmService} from '../../shared/confirm.service';
 import {translate} from '@jsverse/transloco';
 import {ImportSeriesModalComponent} from '../import-series-modal/import-series-modal.component';
@@ -105,6 +106,10 @@ export class ImportComponent implements OnInit {
 
   openManagedFolders() {
     this.modalService.open(ManagedFoldersModalComponent, confirmModal());
+  }
+
+  openNaming() {
+    this.modalService.open(NamingModalComponent, editModal());
   }
 
   edit(item: ImportItem) {

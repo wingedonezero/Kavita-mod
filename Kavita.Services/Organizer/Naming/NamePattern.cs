@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.Text;
+using System.Text.RegularExpressions;
 using Kavita.Models.Organizer;
 
 namespace Kavita.Services.Organizer.Naming;
@@ -16,15 +17,18 @@ namespace Kavita.Services.Organizer.Naming;
 /// Angle brackets are the optional-part markers because they can never appear in a file name, so a pattern can
 /// still use ( ) and [ ] as plain text.
 /// </remarks>
-public sealed class NamePattern
+public sealed partial class NamePattern
 {
     public static readonly IReadOnlyList<string> Tokens =
     [
-        "Series", "Title", "DistinctTitle", "Volume", "Number", "Year", "StartYear", "Publisher", "Language",
-        "Edition", "Crc32", "Extension",
+        "Series", "Title", "DistinctTitle", "Volume", "Number", "Year", "StartYear", "Publisher", "Writer", "Format",
+        "Language", "Edition", "Crc32", "Extension",
     ];
 
     private readonly List<Part> _parts;
+
+    /// <summary>Whether the pattern uses a token anywhere</summary>
+    public bool Uses(string token) => _parts.SelectMany(p => p is Group g ? g.Parts : [p]).OfType<Token>().Any(t => t.Name == token);
 
     private NamePattern(List<Part> parts)
     {
@@ -128,7 +132,8 @@ public sealed class NamePattern
     /// <summary>
     /// Fills in the pattern. Token values are cleaned so they can never add folders or illegal characters.
     /// </summary>
-    public string Render(NamingInput input)
+    /// <param name="distinctTitle">What {DistinctTitle} gives, from <see cref="DistinctTitle"/></param>
+    public string Render(NamingInput input, string? distinctTitle)
     {
         var text = new StringBuilder();
         foreach (var part in _parts)
@@ -139,14 +144,14 @@ public sealed class NamePattern
                     text.Append(literal.Text);
                     break;
                 case Token token:
-                    text.Append(Value(token, input) ?? string.Empty);
+                    text.Append(Value(token, input, distinctTitle) ?? string.Empty);
                     break;
                 case Group group:
-                    var values = group.Parts.OfType<Token>().Select(t => Value(t, input)).ToList();
+                    var values = group.Parts.OfType<Token>().Select(t => Value(t, input, distinctTitle)).ToList();
                     if (values.Any(string.IsNullOrEmpty)) break;
                     foreach (var groupPart in group.Parts)
                     {
-                        text.Append(groupPart is Literal l ? l.Text : Value((Token) groupPart, input));
+                        text.Append(groupPart is Literal l ? l.Text : Value((Token) groupPart, input, distinctTitle));
                     }
                     break;
             }
@@ -155,18 +160,20 @@ public sealed class NamePattern
         return text.ToString();
     }
 
-    private static string? Value(Token token, NamingInput input)
+    private static string? Value(Token token, NamingInput input, string? distinctTitle)
     {
         var raw = token.Name switch
         {
             "Series" => input.Series,
             "Title" => input.Title,
-            "DistinctTitle" => DistinctTitle(input.Series, input.Title),
+            "DistinctTitle" => distinctTitle,
             "Volume" => input.Volume,
             "Number" => input.Number,
             "Year" => input.Year,
             "StartYear" => input.StartYear,
             "Publisher" => input.Publisher,
+            "Writer" => input.Writer,
+            "Format" => input.Format,
             "Language" => input.Language,
             "Edition" => input.Edition,
             "Crc32" => input.Crc32?.ToUpperInvariant(),
@@ -180,8 +187,13 @@ public sealed class NamePattern
         return NameCleaner.CleanValue(value);
     }
 
+    /// <summary>"Chapter 7", "Vol. 1", "#12", "7"</summary>
+    [GeneratedRegex(@"^\W*(chapter|ch|issue|volume|vol|episode|ep|book|part|no)?\W*\d+([.-]\d+)?\W*$", RegexOptions.IgnoreCase)]
+    private static partial Regex OnlyANumber();
+
     /// <summary>
-    /// The book's title, but only when it says more than the series name (so "Series, Vol. 1" gives nothing)
+    /// The book's title, but only when it says more than the series name (so "Series, Vol. 1" gives nothing) and more
+    /// than a number (nor does "Chapter 7")
     /// </summary>
     public static string? DistinctTitle(string? series, string? title)
     {
@@ -193,7 +205,7 @@ public sealed class NamePattern
         var t = Squash(title);
         var s = Squash(series);
 
-        return t.Length == 0 || t.Contains(s, StringComparison.Ordinal) ? null : title;
+        return t.Length == 0 || t.Contains(s, StringComparison.Ordinal) || OnlyANumber().IsMatch(title) ? null : title;
     }
 
     /// <summary>

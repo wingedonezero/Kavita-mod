@@ -38,6 +38,10 @@ public sealed record NamingInput
     /// <summary>Year the series began, used in series folders and comic names</summary>
     public string? StartYear { get; init; }
     public string? Publisher { get; init; }
+    /// <summary>The first writer</summary>
+    public string? Writer { get; init; }
+    /// <summary>"Digital" or "Print"</summary>
+    public string? Format { get; init; }
     public string? Language { get; init; }
     /// <summary>Edition label, only for editions other than the original, e.g. "Revised Edition"</summary>
     public string? Edition { get; init; }
@@ -68,8 +72,8 @@ public sealed record NamingPatterns
         public const string SeriesFolder = "{Series}< ({StartYear})>< [{Edition}]>";
         public const string SingleFolder = "{Title}< ({Year})>< [{Edition}]>";
         public const string Volume = "{Series} Vol. {Volume:00}< [{Edition}]>< - {DistinctTitle}> -< ({Publisher})>< ({Year})>< ({Crc32})>";
-        public const string Chapter = "{Series}< Vol. {Volume:00}> Ch. {Number:000}< [{Edition}]> -< ({Publisher})>< ({Year})>< ({Crc32})>";
-        public const string Issue = "{Series}< ({StartYear})> #{Number:000}< [{Edition}]> -< ({Publisher})>< ({Year})>< ({Crc32})>";
+        public const string Chapter = "{Series}< Vol. {Volume:00}> Ch. {Number:000}< [{Edition}]>< - {DistinctTitle}> -< ({Publisher})>< ({Year})>< ({Crc32})>";
+        public const string Issue = "{Series}< ({StartYear})> #{Number:000}< [{Edition}]>< - {DistinctTitle}> -< ({Publisher})>< ({Year})>< ({Crc32})>";
         public const string Single = "{Title}< ({Year})>< [{Edition}]> -< ({Publisher})>< ({Crc32})>";
         public const string SeriesBook = Single;
     }

@@ -818,4 +818,124 @@ public class ImportApplyServiceTests(ITestOutputHelper output) : AbstractDbTest(
         await _unitOfWork.CommitAsync();
         Assert.True((await service.ApplyAsync(new ImportApplyRequestDto { RelativePath = "a.cbz" })).Success);
     }
+
+    private NamingService Naming() => new(Substitute.For<ILogger<NamingService>>(), _unitOfWork, new BookNamer(), Mover());
+
+    [Fact]
+    public async Task Naming_SavedPatterns_AreUsedWhenFiling_AndOnlyChangesAreKept()
+    {
+        var service = await Setup();
+        var naming = Naming();
+        var saved = await naming.SaveAsync(new NamingPatterns { Issue = " {Series} No. {Number}< ({Crc32})> " });
+        Assert.Equal("{Series} No. {Number}< ({Crc32})>", saved.Patterns.Issue);
+        Assert.Equal(NamingPatterns.Defaults.Volume, saved.Patterns.Volume);
+        Assert.Equal("Batman No. 1 (5E6F7A8B).cbz", saved.Check.Examples["issue"][0]);
+        Assert.DoesNotContain("volume", await _unitOfWork.OrganizerRepository.GetSettingAsync("NamingPatterns"));
+
+        Assert.StartsWith("Captain China No. 1 (", Path.GetFileName(await FileBook(service, "1", "1950")));
+
+        await naming.SaveAsync(new NamingPatterns());
+        Assert.StartsWith("Captain China (1950) #002", Path.GetFileName(await FileBook(service, "2", "1950")));
+    }
+
+    [Theory]
+    [InlineData("{Series}", "{Number}")] // every issue would get one name
+    [InlineData("{Series}/{Number}", "/")]
+    [InlineData("{Sereis} {Number}", "Unknown")]
+    [InlineData("", "{Number}")]
+    public async Task Naming_ProblemPatterns_AreRefused_WithoutHidingTheOthersExamples(string issue, string expected)
+    {
+        await Setup();
+        var naming = Naming();
+        var check = naming.Check(new NamingPatterns { Issue = issue });
+        Assert.Contains(expected, Assert.Single(check.Problems["issue"]));
+        Assert.False(check.Examples.ContainsKey("issue"));
+        Assert.Equal(6, check.Examples.Count);
+        await Assert.ThrowsAsync<ArgumentException>(() => naming.SaveAsync(new NamingPatterns { Issue = issue }));
+        Assert.Equal(new NamingPatterns(), (await naming.GetAsync()).Patterns);
+    }
+
+    /// <summary>Puts every filed book into Kavita as a scan would, as one series</summary>
+    private async Task<Series> Scanned(string seriesName, params string[] paths)
+    {
+        var volume = new VolumeBuilder("0");
+        foreach (var (path, i) in paths.Select((p, i) => (p, i)))
+        {
+            volume.WithChapter(new ChapterBuilder((i + 1).ToString()).WithFile(
+                new MangaFileBuilder(Kavita.Services.Scanner.Parser.NormalizePath(path), MangaFormat.Archive).Build()).Build());
+        }
+        var series = new SeriesBuilder(seriesName).WithVolume(volume.Build()).Build();
+        series.LowestFolderPath = series.FolderPath = Kavita.Services.Scanner.Parser.NormalizePath(Path.GetDirectoryName(paths[0])!);
+        series.LibraryId = _comics.Id;
+        _context.Series.Add(series);
+        await _context.SaveChangesAsync();
+        await _unitOfWork.OrganizerRepository.LinkBookRecordsToFilesAsync();
+        return series;
+    }
+
+    [Fact]
+    public async Task Renames_AreListedFirst_ThenDone_WithTheSameFilesAndRecords()
+    {
+        var service = await Setup();
+        var first = await FileBook(service, "1", "1950");
+        var second = await FileBook(service, "2", "1950");
+        var series = await Scanned("Captain China (1950)", first, second);
+        var ids = await _context.MangaFile.AsNoTracking().Select(f => f.Id).Order().ToListAsync();
+        var naming = Naming();
+        Assert.Empty(await naming.PreviewRenamesAsync()); // names already follow the patterns
+
+        await naming.SaveAsync(new NamingPatterns { SeriesFolder = "{Series}< [{StartYear}]>", Issue = "{Series} {Number:000}< ({Crc32})>" });
+        var plan = Assert.Single(await naming.PreviewRenamesAsync());
+        Assert.Equal(("Captain China (1950)", "Captain China [1950]"), (plan.Folder, plan.NewFolder));
+        Assert.Equal(2, plan.Files.Count);
+        Assert.StartsWith("Captain China 001 (", plan.Files[0].NewName);
+        Assert.Empty(plan.Problems);
+        Assert.True(File.Exists(first)); // only listed
+
+        var result = await naming.RenameSeriesAsync(series.Id);
+
+        Assert.Equal(3, result.Renamed);
+        Assert.Empty(result.Problems);
+        Assert.Equal(["Captain China [1950]"], SeriesFoldersOnDisk());
+        Assert.Equal(plan.Files.Select(f => f.NewName).Order(),
+            Directory.GetFiles(Path.Combine(_books, "Comics", "Captain China [1950]")).Select(f => Path.GetFileName(f)!).Order());
+        await EveryRecordPointsAtItsFile();
+        var files = await _context.MangaFile.AsNoTracking().ToListAsync();
+        Assert.Equal(ids, files.Select(f => f.Id).Order());
+        Assert.All(files, f => Assert.True(File.Exists(f.FilePath)));
+        Assert.Empty(await naming.PreviewRenamesAsync());
+    }
+
+    [Fact]
+    public async Task Renames_TwoBooksWithOneName_NeitherIsTouched()
+    {
+        var service = await Setup();
+        var first = await FileBook(service, "1", "1950");
+        var second = await FileBook(service, "2", "1950");
+        var series = await Scanned("Captain China (1950)", first, second);
+        foreach (var record in _context.BookRecord) record.DetailsJson = record.DetailsJson.Replace("\"number\":\"2\"", "\"number\":\"1\"");
+        await _context.SaveChangesAsync();
+        var naming = Naming();
+        await naming.SaveAsync(new NamingPatterns { Issue = "{Series} {Number:000}" });
+
+        var plan = Assert.Single(await naming.PreviewRenamesAsync());
+        Assert.Empty(plan.Files);
+        Assert.Contains("would both be called Captain China 001.cbz", Assert.Single(plan.Problems));
+        await naming.RenameSeriesAsync(series.Id);
+        Assert.True(File.Exists(first) && File.Exists(second));
+    }
+
+    [Fact]
+    public async Task Renames_BooksThatDisagreeOnTheStartYear_KeepTheirFolder()
+    {
+        var service = await Setup();
+        var first = await FileBook(service, "1", "1950");
+        var second = await FileBook(service, "2", "1950");
+        await Scanned("Captain China (1950)", first, second);
+        (await _context.BookRecord.FirstAsync()).StartYear = "1951";
+        await _context.SaveChangesAsync();
+        var naming = Naming();
+        await naming.SaveAsync(new NamingPatterns { SeriesFolder = "{Series}< [{StartYear}]>" });
+        Assert.All(await naming.PreviewRenamesAsync(), p => Assert.Null(p.NewFolder));
+    }
 }

@@ -159,6 +159,51 @@ public class BookNamerTests
         Assert.EndsWith(".epub", name.FileName);
     }
 
+    /// <summary>The title gives way first, then the series name; what tells books apart never does</summary>
+    [Fact]
+    public void LongNames_KeepNumberPublisherYearAndChecksum()
+    {
+        var series = string.Join(' ', Enumerable.Repeat("Reincarnated", 12));
+        var name = _namer.Build(DeathMarch with { Series = series, Title = "The Long Road Back to the Royal Capital and Beyond", Volume = "3" });
+        Assert.StartsWith(series + " Vol. 03 - The Long ", name.FileName);
+        Assert.EndsWith(" - (Yen Press) (2017) (A1B2C3D4).epub", name.FileName);
+        Assert.True(Encoding.UTF8.GetByteCount(name.FileName) <= NameCleaner.MaxComponentBytes);
+
+        var longer = _namer.Build(DeathMarch with { Series = series + " " + series, Title = "The Long Road", Volume = "3" });
+        Assert.EndsWith(" Vol. 03 - (Yen Press) (2017) (A1B2C3D4).epub", longer.FileName);
+        Assert.EndsWith("Reincarnated (2013)", longer.Folder);
+
+        // A title left out because it repeats the series does not come back when names are shortened
+        var repeated = _namer.Build(DeathMarch with { Series = series + " " + series, Title = series + " " + series + ", Vol. 3" });
+        Assert.Contains("Reincarnated Vol. 01 - (Yen Press)", repeated.FileName);
+
+        var single = _namer.Build(new NamingInput { Kind = BookKind.Single, Title = series + " " + series, Year = "2019", Publisher = "P", Crc32 = "0C1D2E3F", Extension = "pdf" });
+        Assert.EndsWith("Reincarnated (2019) - (P) (0C1D2E3F).pdf", single.FileName);
+    }
+
+    [Theory]
+    [InlineData("I Am Gotham", "Batman (2016) #001 - I Am Gotham - (DC Comics)")]
+    [InlineData("Batman #1", "Batman (2016) #001 - (DC Comics)")]
+    [InlineData("Issue 1", "Batman (2016) #001 - (DC Comics)")]
+    [InlineData("#1", "Batman (2016) #001 - (DC Comics)")]
+    [InlineData("Part One", "Batman (2016) #001 - Part One - (DC Comics)")]
+    public void IssueTitle_OnlyWhenItSaysSomething(string title, string expected)
+    {
+        Assert.StartsWith(expected, _namer.Build(new NamingInput
+        {
+            Kind = BookKind.Issue, Series = "Batman", Title = title, Number = "1", StartYear = "2016", Publisher = "DC Comics", Extension = "cbz",
+        }).FileName);
+    }
+
+    [Fact]
+    public void WriterAndFormat_CanBeUsed()
+    {
+        var patterns = new NamingPatterns { Single = "{Title}< by {Writer}>< [{Format}]>" };
+        var book = new NamingInput { Kind = BookKind.Single, Title = "Emma", Writer = "Jane Austen", Format = "Digital", Extension = "epub" };
+        Assert.Equal("Emma by Jane Austen [Digital].epub", _namer.Build(book, patterns).FileName);
+        Assert.Equal("Emma.epub", _namer.Build(book with { Writer = null, Format = null }, patterns).FileName);
+    }
+
     [Fact]
     public void MissingRequiredDetails_Throw()
     {
@@ -209,6 +254,14 @@ public class BookNamerTests
         {
             new NamingInput { Kind = BookKind.Issue, Series = "Captain China", Number = "1", Year = "1950", StartYear = "1950", Publisher = "Avon", Crc32 = "A1B2C3D4", Extension = "cbz" },
             LibraryType.ComicVine, "Captain China", Parser.LooseLeafVolume, "1"
+        },
+        {
+            new NamingInput { Kind = BookKind.Issue, Series = "Batman", Title = "I Am Gotham", Number = "12", Year = "2016", StartYear = "2016", Publisher = "DC Comics", Crc32 = "A1B2C3D4", Extension = "cbz" },
+            LibraryType.ComicVine, "Batman", Parser.LooseLeafVolume, "12"
+        },
+        {
+            new NamingInput { Kind = BookKind.Chapter, Series = "Solo Leveling", Title = "The Weakest Hunter", Number = "12", Year = "2018", Publisher = "D&C Media", Crc32 = "A1B2C3D4", Extension = "cbz" },
+            LibraryType.Manhwa, "Solo Leveling", Parser.LooseLeafVolume, "12"
         },
         {
             new NamingInput { Kind = BookKind.Single, Title = "Single Book Title", Year = "2019", Publisher = "Publisher", Crc32 = "0C1D2E3F", Extension = "epub" },

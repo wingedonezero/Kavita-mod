@@ -10,6 +10,7 @@ using Kavita.API.Database;
 using Kavita.API.Services.Organizer;
 using Kavita.Common.Extensions;
 using Kavita.Models.Organizer;
+using Kavita.Services.Organizer.Naming;
 using Parser = Kavita.Services.Scanner.Parser;
 
 namespace Kavita.Services.Organizer;
@@ -81,17 +82,18 @@ public partial class SeriesFolderNamer(IUnitOfWork unitOfWork, IBookNamer bookNa
             .FirstOrDefault(r => folder.StartsWith(r, StringComparison.Ordinal));
         if (root == null) return null;
 
+        var patterns = await NamingService.LoadAsync(unitOfWork, ct);
         var current = folder[root.Length..];
-        var wanted = FolderFor(names[0]!, years[0]);
+        var wanted = FolderFor(names[0]!, years[0], patterns);
         if (current == wanted) return null;
 
         // Only a folder the app named: what the pattern gives without a year, or with the one it has now. Any other name is kept
-        var appNames = FourDigits().Matches(current).Select(m => FolderFor(names[0]!, m.Value)).Append(FolderFor(names[0]!, null));
+        var appNames = FourDigits().Matches(current).Select(m => FolderFor(names[0]!, m.Value, patterns)).Append(FolderFor(names[0]!, null, patterns));
         return appNames.Contains(current) ? (seriesIds[0], wanted) : null;
     }
 
-    private string FolderFor(string series, string? startYear) =>
-        bookNamer.Build(new NamingInput { Kind = BookKind.Volume, Series = series, Volume = "1", StartYear = startYear }).Folder;
+    private string FolderFor(string series, string? startYear, NamingPatterns patterns) =>
+        bookNamer.Build(new NamingInput { Kind = BookKind.Volume, Series = series, Volume = "1", StartYear = startYear }, patterns).Folder;
 
     [GeneratedRegex(@"\d{4}")]
     private static partial Regex FourDigits();

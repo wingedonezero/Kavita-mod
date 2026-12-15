@@ -22,6 +22,47 @@ export interface NewLibraryFolder {
   problem: string | null;
 }
 
+/** One naming pattern per kind of book, and for the two kinds of folder */
+export interface NamingPatterns {
+  seriesFolder: string;
+  volume: string;
+  chapter: string;
+  issue: string;
+  seriesBook: string;
+  singleFolder: string;
+  single: string;
+}
+
+export interface NamingCheck {
+  /** By pattern; only those with problems */
+  problems: Partial<Record<keyof NamingPatterns, string[]>>;
+  /** By pattern; only those without */
+  examples: Partial<Record<keyof NamingPatterns, string[]>>;
+}
+
+export interface NamingSettings {
+  patterns: NamingPatterns;
+  defaults: NamingPatterns;
+  tokens: string[];
+  check: NamingCheck;
+}
+
+/** What following the patterns would change for a series already in a library */
+export interface SeriesRename {
+  seriesId: number;
+  seriesName: string;
+  libraryName: string;
+  folder: string;
+  newFolder: string | null;
+  files: {fileId: number, name: string, newName: string}[];
+  problems: string[];
+}
+
+export interface SeriesRenameResult {
+  renamed: number;
+  problems: string[];
+}
+
 /** What moving a series to another library would do, or did */
 export interface LibraryMove {
   problem: string | null;

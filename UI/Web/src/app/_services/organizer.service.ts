@@ -3,7 +3,8 @@ import {inject, Injectable} from '@angular/core';
 import {environment} from '../../environments/environment';
 import {
   BookRefresh, ImportApplyBatchItem, ImportApplyResult, ImportDraft, ImportListing, LibraryBook, LibrarySeries, ImportNamePreview, MetadataCandidate, MetadataMatch,
-  LibraryMove, ManagedFolders, NewLibraryFolder, MetadataProvider, MetadataSeries, OrganizerSettings
+  LibraryMove, ManagedFolders, NamingCheck, NamingPatterns, NamingSettings, NewLibraryFolder, SeriesRename,
+  SeriesRenameResult, MetadataProvider, MetadataSeries, OrganizerSettings
 } from '../_models/organizer/import';
 
 /**
@@ -31,6 +32,26 @@ export class OrganizerService {
   /** Null when no Books folder is set */
   getLibraryFolder(name: string) {
     return this.http.get<NewLibraryFolder | null>(this.baseUrl + 'organizer/library-folder', {params: {name}});
+  }
+
+  getNaming() {
+    return this.http.get<NamingSettings>(this.baseUrl + 'organizer/naming');
+  }
+
+  checkNaming(patterns: NamingPatterns) {
+    return this.http.post<NamingCheck>(this.baseUrl + 'organizer/naming/check', patterns);
+  }
+
+  saveNaming(patterns: NamingPatterns) {
+    return this.http.post<NamingSettings>(this.baseUrl + 'organizer/naming', patterns);
+  }
+
+  previewRenames() {
+    return this.http.get<SeriesRename[]>(this.baseUrl + 'organizer/naming/renames');
+  }
+
+  renameSeries(seriesId: number) {
+    return this.http.post<SeriesRenameResult>(this.baseUrl + 'organizer/naming/rename-series', {}, {params: {seriesId}});
   }
 
   previewMoveSeries(seriesId: number, libraryId: number) {

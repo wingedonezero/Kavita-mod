@@ -13,7 +13,8 @@ namespace Kavita.Server.Controllers;
 [Authorize(Policy = PolicyGroups.AdminPolicy)]
 public class OrganizerController(IImportService importService, IImportApplyService importApplyService,
     IMetadataMatchService metadataMatchService, ILibraryBookService libraryBookService, IBookRefreshService bookRefreshService,
-    IManagedLibraries managedLibraries, ISeriesLibraryMover seriesLibraryMover)
+    IManagedLibraries managedLibraries, ISeriesLibraryMover seriesLibraryMover,
+    INamingService namingService)
     : BaseApiController
 {
     /// <summary>
@@ -230,6 +231,58 @@ public class OrganizerController(IImportService importService, IImportApplyServi
         {
             return BadRequest(ex.Message);
         }
+    }
+
+    /// <summary>
+    /// The naming patterns, with examples
+    /// </summary>
+    [HttpGet("naming")]
+    public async Task<ActionResult<NamingSettingsDto>> GetNaming()
+    {
+        return Ok(await namingService.GetAsync(HttpContext.RequestAborted));
+    }
+
+    /// <summary>
+    /// Problems and examples of patterns being typed; saves nothing
+    /// </summary>
+    [HttpPost("naming/check")]
+    public ActionResult<NamingCheckDto> CheckNaming(NamingPatterns patterns)
+    {
+        return Ok(namingService.Check(patterns));
+    }
+
+    /// <summary>
+    /// Saves the naming patterns; books already filed keep their names
+    /// </summary>
+    [HttpPost("naming")]
+    public async Task<ActionResult<NamingSettingsDto>> SaveNaming(NamingPatterns patterns)
+    {
+        try
+        {
+            return Ok(await namingService.SaveAsync(patterns, HttpContext.RequestAborted));
+        }
+        catch (System.ArgumentException ex)
+        {
+            return BadRequest(ex.Message);
+        }
+    }
+
+    /// <summary>
+    /// Every series whose files or folder would be named differently now; changes nothing
+    /// </summary>
+    [HttpGet("naming/renames")]
+    public async Task<ActionResult<System.Collections.Generic.IList<SeriesRenameDto>>> PreviewRenames()
+    {
+        return Ok(await namingService.PreviewRenamesAsync(HttpContext.RequestAborted));
+    }
+
+    /// <summary>
+    /// Renames one series' files and folder to follow the patterns
+    /// </summary>
+    [HttpPost("naming/rename-series")]
+    public async Task<ActionResult<SeriesRenameResultDto>> RenameSeries([FromQuery] int seriesId)
+    {
+        return Ok(await namingService.RenameSeriesAsync(seriesId, HttpContext.RequestAborted));
     }
 
     /// <summary>
