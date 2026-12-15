@@ -281,6 +281,37 @@ public class BookFileMoverTests(ITestOutputHelper output) : AbstractDbTest(outpu
         Assert.Single(await context.AppUserProgresses.Where(p => p.ChapterId == chapterId && p.SeriesId == seriesId).ToListAsync());
     }
 
+    /// <summary>
+    /// The same rename when the books disagree on the localized name: still the same series, so what is set on the
+    /// series itself (its own cover, its locks) stays
+    /// </summary>
+    [Fact]
+    public async Task SeriesRenamed_BooksWithDifferentLocalizedNames_IsStillTheSameSeries()
+    {
+        var (unitOfWork, context, scanner, mover, library) = await Setup();
+        var series = await LoadSeries(context);
+        var file = Volume1File(series);
+        await AddProgress(context, series, file);
+        series.CoverImage = "my-own-cover.png";
+        series.CoverImageLocked = true;
+        await context.SaveChangesAsync();
+        var (seriesId, chapterId) = (series.Id, file.ChapterId);
+        var fileIds = series.Volumes.SelectMany(v => v.Chapters).SelectMany(c => c.Files).Select(f => f.Id).ToList();
+
+        await MoveAll(mover, series, Renamed);
+        await new SeriesMover(Substitute.For<ILogger<SeriesMover>>(), unitOfWork)
+            .ApplyAsync(fileIds.Select((id, i) => new SeriesMove(id, seriesId, "Sono Bisque Doll", i == 0 ? null : "Localized " + i)).ToList());
+        await scanner.ScanLibrary(library.Id, forceUpdate: true);
+
+        context.ChangeTracker.Clear();
+        var after = await context.Series.SingleAsync();
+        Assert.Equal(seriesId, after.Id);
+        Assert.Equal("Sono Bisque Doll", after.Name);
+        Assert.True(after.CoverImageLocked);
+        Assert.Equal("my-own-cover.png", after.CoverImage);
+        Assert.Single(await context.AppUserProgresses.Where(p => p.ChapterId == chapterId && p.SeriesId == seriesId).ToListAsync());
+    }
+
     /// <summary>Control: the same rename without the series mover loses the series and its progress</summary>
     [Fact]
     public async Task SeriesRenamed_WithoutTheSeriesMover_LosesProgress()

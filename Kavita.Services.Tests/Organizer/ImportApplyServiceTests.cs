@@ -6,6 +6,8 @@ using System.IO.Compression;
 using Kavita.API.Database;
 using Kavita.API.Services;
 using Kavita.API.Services.Scanner;
+using Kavita.Database;
+using Microsoft.EntityFrameworkCore;
 using Kavita.Database.Tests;
 using Kavita.Models.Builders;
 using Kavita.Models.Entities;
@@ -41,10 +43,13 @@ public class ImportApplyServiceTests(ITestOutputHelper output) : AbstractDbTest(
         if (Directory.Exists(_books)) Directory.Delete(_books, true);
     }
 
+    private DataContext _context = null!;
+
     private async Task<ImportApplyService> Setup()
     {
-        var (unitOfWork, _, _) = await CreateDatabase();
+        var (unitOfWork, context, _) = await CreateDatabase();
         _unitOfWork = unitOfWork;
+        _context = context;
         var directoryService = new DirectoryService(Substitute.For<ILogger<DirectoryService>>(), new FileSystem());
         _archive = new ArchiveService(Substitute.For<ILogger<ArchiveService>>(), directoryService, Substitute.For<IMediaErrorService>());
         var bookService = new BookService(Substitute.For<ILogger<BookService>>(), directoryService,
@@ -385,6 +390,59 @@ public class ImportApplyServiceTests(ITestOutputHelper output) : AbstractDbTest(
         Assert.Equal(["Arthur Rackham"], after.Illustrators!);
         Assert.Equal("1912-10-01", after.ReleaseDate);
         Assert.Equal(["Aesop"], after.Writers!);
+    }
+
+    /// <summary>Makes the database itself refuse the record of any book filed with this number</summary>
+    private Task RefuseRecordOf(string number) => _context.Database.ExecuteSqlRawAsync(
+        "CREATE TRIGGER refuse BEFORE INSERT ON BookRecord WHEN NEW.FilePath LIKE '%#" + number + "%' BEGIN SELECT RAISE(ABORT, 'refused'); END");
+
+    [Fact]
+    public async Task Apply_RecordCannotBeSaved_PutsTheFileBack_AndTheNextBookIsUnaffected()
+    {
+        var service = await Setup();
+        MakeCbz("a.cbz");
+        MakeCbz("b.cbz", "image two");
+        await SaveDraft("a.cbz");
+        await SaveDraft("b.cbz", new BookMetadata { Series = "Captain China", Number = "2", Publisher = "Avon", ReleaseDate = "1950" });
+        await RefuseRecordOf("001");
+
+        var results = await service.ApplyManyAsync(new ImportApplyBatchRequestDto { RelativePaths = ["a.cbz", "b.cbz"] });
+
+        Assert.False(results[0].Result.Success);
+        Assert.Contains("put back in Import", results[0].Result.Error);
+        Assert.True(File.Exists(Import("a.cbz")));
+        Assert.NotNull(await _unitOfWork.OrganizerRepository.GetImportDraftAsync("a.cbz"));
+        // The refused record is not tried again with the next book's
+        Assert.True(results[1].Result.Success, results[1].Result.Error);
+        var filed = Assert.Single(Directory.GetFiles(Path.Combine(_books, "Comics"), "*", SearchOption.AllDirectories));
+        Assert.Equal(Parser.NormalizePath(results[1].Result.TargetPath!), Parser.NormalizePath(filed));
+        Assert.Equal(Parser.NormalizePath(filed), (await _context.BookRecord.AsNoTracking().SingleAsync()).FilePath);
+    }
+
+    [Fact]
+    public async Task Apply_RecordCannotBeSaved_ARepackedArchiveKeepsItsOriginal()
+    {
+        var service = await Setup();
+        MakeCbz("a.cbz");
+        using (var tar = new System.Formats.Tar.TarWriter(File.Create(Import("c.cbt"))))
+        {
+            var page = Path.Combine(_books, "001.jpg");
+            File.WriteAllText(page, "image three");
+            tar.WriteEntry(page, "001.jpg");
+            File.Delete(page);
+        }
+        File.Delete(Import("a.cbz"));
+        var before = File.ReadAllBytes(Import("c.cbt"));
+        await SaveDraft("c.cbt");
+        await RefuseRecordOf("001");
+
+        var result = await service.ApplyAsync(new ImportApplyRequestDto { RelativePath = "c.cbt" });
+
+        Assert.False(result.Success);
+        Assert.Contains("put back in Import", result.Error);
+        Assert.Equal(before, File.ReadAllBytes(Import("c.cbt")));
+        Assert.Equal([Import("c.cbt")], Directory.GetFiles(Path.Combine(_books, "Import")));
+        Assert.Empty(Directory.GetFiles(Path.Combine(_books, "Comics"), "*", SearchOption.AllDirectories));
     }
 
     [Fact]
