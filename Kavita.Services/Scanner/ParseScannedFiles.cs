@@ -33,6 +33,8 @@ public partial class ParseScannedFiles
     private readonly IDirectoryService _directoryService;
     private readonly IReadingItemService _readingItemService;
     private readonly IEventHub _eventHub;
+    /// <summary>Kavita-mod: in a managed library, whether a file came through Import; null when every file may be read</summary>
+    private readonly Func<string, bool>? _mayRead;
 
     /// <summary>
     /// File id to the write time from the listing, for unchanged files that have none stored yet
@@ -133,9 +135,11 @@ public partial class ParseScannedFiles
     /// <param name="directoryService">Directory Service</param>
     /// <param name="readingItemService">ReadingItemService Service for extracting information on a number of formats</param>
     /// <param name="eventHub">For firing off SignalR events</param>
+    /// <param name="mayRead">Kavita-mod: files to read; all of them when null</param>
     public ParseScannedFiles(ILogger logger, IDirectoryService directoryService,
-        IReadingItemService readingItemService, IEventHub eventHub)
+        IReadingItemService readingItemService, IEventHub eventHub, Func<string, bool>? mayRead = null)
     {
+        _mayRead = mayRead;
         _logger = logger;
         _directoryService = directoryService;
         _readingItemService = readingItemService;
@@ -367,9 +371,11 @@ public partial class ParseScannedFiles
     /// <summary>
     /// Files the parsers would turn into series files. Anything else would make the folder look changed on every scan
     /// </summary>
-    private static List<FileStamp> LibraryFiles(IEnumerable<FileStamp> files, LibraryType type)
+    /// <remarks>Kavita-mod: without the files a managed library does not know. Every listing of a folder's files goes
+    /// through here, so such a file is neither read nor counted as a change.</remarks>
+    private List<FileStamp> LibraryFiles(IEnumerable<FileStamp> files, LibraryType type)
     {
-        return files.Where(f => !Parser.IsSkippedCoverImage(Path.GetFileName(f.Path), type)).ToList();
+        return files.Where(f => !Parser.IsSkippedCoverImage(Path.GetFileName(f.Path), type) && (_mayRead == null || _mayRead(f.Path))).ToList();
     }
 
     /// <summary>

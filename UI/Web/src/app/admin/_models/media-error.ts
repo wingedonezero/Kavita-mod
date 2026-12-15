@@ -46,6 +46,7 @@ export enum MediaErrorReason {
   // Kavita-mod: the organizer's reasons
   ChecksumFailed = 100,
   FingerprintFailed = 101,
+  OutOfPlace = 102,
 }
 
 export const allMediaErrorReasons = allEnums(MediaErrorReason);

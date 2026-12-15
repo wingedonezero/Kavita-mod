@@ -42,6 +42,11 @@ public enum MediaErrorReason
     /// </summary>
     [Description("Fingerprint Failed")]
     FingerprintFailed = 101,
+    /// <summary>
+    /// Kavita-mod: a file that does not belong in a managed library folder could not be moved to Import or removed
+    /// </summary>
+    [Description("Out Of Place")]
+    OutOfPlace = 102,
 }
 
 public static class MediaErrorReasons

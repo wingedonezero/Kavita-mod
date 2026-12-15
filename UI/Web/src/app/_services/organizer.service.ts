@@ -3,7 +3,7 @@ import {inject, Injectable} from '@angular/core';
 import {environment} from '../../environments/environment';
 import {
   BookRefresh, ImportApplyBatchItem, ImportApplyResult, ImportDraft, ImportListing, LibraryBook, LibrarySeries, ImportNamePreview, MetadataCandidate, MetadataMatch,
-  MetadataProvider, MetadataSeries, OrganizerSettings
+  ManagedFolders, MetadataProvider, MetadataSeries, OrganizerSettings
 } from '../_models/organizer/import';
 
 /**
@@ -22,6 +22,14 @@ export class OrganizerService {
 
   setBooksFolder(booksFolder: string) {
     return this.http.post<OrganizerSettings>(this.baseUrl + 'organizer/settings', {booksFolder});
+  }
+
+  getManagedFolders() {
+    return this.http.get<ManagedFolders>(this.baseUrl + 'organizer/managed-folders');
+  }
+
+  setDeleteList(entries: string[]) {
+    return this.http.post<ManagedFolders>(this.baseUrl + 'organizer/managed-folders/delete-list', entries);
   }
 
   getImport() {

@@ -47,6 +47,7 @@ public sealed class DataContext : IdentityDbContext<AppUser, AppRole, int,
     public DbSet<MangaFile> MangaFile { get; set; } = null!;
     public DbSet<MangaFileChecksum> MangaFileChecksum { get; set; } = null!; // Kavita-mod
     public DbSet<OrganizerSetting> OrganizerSetting { get; set; } = null!; // Kavita-mod
+    public DbSet<OrganizerLogEntry> OrganizerLog { get; set; } = null!; // Kavita-mod
     public DbSet<ImportDraft> ImportDraft { get; set; } = null!; // Kavita-mod
     public DbSet<BookRecord> BookRecord { get; set; } = null!; // Kavita-mod
     public DbSet<AppUserProgress> AppUserProgresses { get; set; } = null!;

@@ -128,7 +128,8 @@ public class ScannerHelper
 
     /// <param name="wrapScanReader">Replaces the reader used while walking and parsing, ProcessSeries keeps the real one</param>
     public ScannerService CreateServices(DirectoryService? ds = null, IFileSystem? fs = null,
-        Func<IReadingItemService, IReadingItemService>? wrapScanReader = null, IEventHub? eventHub = null)
+        Func<IReadingItemService, IReadingItemService>? wrapScanReader = null, IEventHub? eventHub = null,
+        Kavita.API.Services.Organizer.IManagedLibraries? managedLibraries = null)
     {
         fs ??= new FileSystem();
         ds ??= new DirectoryService(Substitute.For<ILogger<DirectoryService>>(), fs);
@@ -164,7 +165,7 @@ public class ScannerHelper
         var scanner = new ScannerService(_unitOfWork, Substitute.For<ILogger<ScannerService>>(),
             Substitute.For<IMetadataService>(),
             Substitute.For<ICacheService>(), eventHub, ds,
-            wrapScanReader?.Invoke(readingItemService) ?? readingItemService, scopeFactory, CreateMapper());
+            wrapScanReader?.Invoke(readingItemService) ?? readingItemService, scopeFactory, CreateMapper(), managedLibraries);
         return scanner;
     }
 

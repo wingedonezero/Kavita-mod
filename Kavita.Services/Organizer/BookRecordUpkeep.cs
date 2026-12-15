@@ -50,6 +50,8 @@ public class BookRecordUpkeep(ILogger<BookRecordUpkeep> logger, IUnitOfWork unit
         if (unitOfWork.HasChanges()) await unitOfWork.CommitAsync(ct);
         if (removed > 0) records.Invalidate();
 
+        await repository.DeleteLogBeforeAsync(now.AddYears(-1), ct);
+
         return removed;
     }
 

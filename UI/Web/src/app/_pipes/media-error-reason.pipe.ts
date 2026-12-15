@@ -41,6 +41,8 @@ export class MediaErrorReasonPipe implements PipeTransform {
         return this.t('checksum-failed');
       case MediaErrorReason.FingerprintFailed:
         return this.t('fingerprint-failed');
+      case MediaErrorReason.OutOfPlace:
+        return this.t('out-of-place');
     }
   }
 

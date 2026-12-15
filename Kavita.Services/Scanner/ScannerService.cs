@@ -46,7 +46,8 @@ public class ScannerService(
     IDirectoryService directoryService,
     IReadingItemService readingItemService,
     IServiceScopeFactory scopeFactory,
-    IMapper mapper)
+    IMapper mapper,
+    IManagedLibraries? managedLibraries = null) // Kavita-mod
     : IScannerService
 {
     private const int Timeout = 60 * 60 * 60; // 2.5 days
@@ -282,7 +283,7 @@ public class ScannerService(
         logger.LogInformation("Beginning file scan on {SeriesName}", series.Name);
         var scanStarted = DateTime.Now;
         var scanStartedUtc = DateTime.UtcNow;
-        var (scanElapsedTime, parsedSeries, savedIssues, unreadableFolders, _, readFolders) = await ScanFiles(library, folderPaths,
+        var (scanElapsedTime, parsedSeries, savedIssues, unreadableFolders, _, readFolders, _) = await ScanFiles(library, folderPaths,
             false, bypassFolderOptimizationChecks, series.Id);
 
         if (unreadableFolders.Count > 0)
@@ -529,6 +530,7 @@ public class ScannerService(
         var unreadableFolders = new List<string>();
         var missingRoots = new List<string>();
         var anyEmpty = false;
+        var allEmpty = folders.Count > 0; // Kavita-mod
         foreach (var folder in folders)
         {
             if (!directoryService.Exists(folder))
@@ -539,7 +541,9 @@ public class ScannerService(
 
             try
             {
-                anyEmpty |= directoryService.IsDirectoryEmpty(folder);
+                var isEmpty = directoryService.IsDirectoryEmpty(folder);
+                anyEmpty |= isEmpty;
+                allEmpty &= isEmpty;
             }
             catch (Exception ex) when (ex is UnauthorizedAccessException or IOException)
             {
@@ -558,6 +562,16 @@ public class ScannerService(
         }
 
         // For Docker instances check if any of the folder roots are not available (ie disconnected volumes, etc) and fail if any of them are
+        // Kavita-mod: a library whose folders are all there and empty, and which has no series, has nothing to lose, so
+        // it is no reason to warn of a lost drive. It ends as v0.9.2's own "scanned, and empty" outcome. (Decided here
+        // so the folders are not listed a second time.)
+        if (anyEmpty && allEmpty && missingRoots.Count == 0 &&
+            (await unitOfWork.OrganizerRepository.GetSeriesFilePathsAsync(libraryId)).Count == 0)
+        {
+            logger.LogInformation("[ScannerService] {LibraryName} is empty; nothing to scan", libraryName);
+            return MountCheck.Abort(ScanOutcome.CompletedEmpty);
+        }
+
         if (anyEmpty)
         {
             // That way logging and UI informing is all in one place with full context
@@ -710,7 +724,7 @@ public class ScannerService(
         logger.LogDebug("[ScannerService] Library {LibraryName} Step 1: Scan & Parse Files", library.Name);
         var scanStarted = DateTime.Now;
         var scanStartedUtc = DateTime.UtcNow;
-        var (scanElapsedTime, parsedSeries, savedIssues, unreadableFolders, scanRun, readFolders) = await ScanFiles(library, libraryFolderPaths,
+        var (scanElapsedTime, parsedSeries, savedIssues, unreadableFolders, scanRun, readFolders, movedOut) = await ScanFiles(library, libraryFolderPaths,
             shouldUseLibraryScan, forceUpdate);
 
         // We need to remove any keys where there is no actual parser info
@@ -733,7 +747,7 @@ public class ScannerService(
             if (missingRoots.Count == 0)
             {
                 logger.LogDebug("[ScannerService] Library {LibraryName} Step 5: Remove Deleted Series", library.Name);
-                tally.SeriesRemoved += await RemoveSeriesNotFound(parsedSeries, library);
+                tally.SeriesRemoved += await RemoveSeriesNotFound(parsedSeries, library, movedOut);
             }
 
             if (!await unitOfWork.LibraryRepository.HasAnySeriesAsync(library.Id))
@@ -807,7 +821,7 @@ public class ScannerService(
     }
 
     /// <returns>How many series were removed</returns>
-    private async Task<int> RemoveSeriesNotFound(Dictionary<ParsedSeries, IList<ParserInfo>> parsedSeries, Library library)
+    private async Task<int> RemoveSeriesNotFound(Dictionary<ParsedSeries, IList<ParserInfo>> parsedSeries, Library library, bool movedOut)
     {
         try
         {
@@ -815,7 +829,14 @@ public class ScannerService(
 
             IList<Series> removedSeries = [];
             var parserInfos = parsedSeries.Keys.ToList();
-            if (parserInfos.Count == 0)
+            if (parserInfos.Count == 0 && movedOut)
+            {
+                // Kavita-mod: the last books were moved to Import by this very scan, so the drive is there
+                removedSeries = await RemoveSeriesWithoutFiles(library.Id);
+                logger.LogDebug("[ScannerService] Found {Count} series to remove: {SeriesList}",
+                    removedSeries.Count, string.Join(", ", removedSeries.Select(s => s.Name)));
+            }
+            else if (parserInfos.Count == 0)
             {
                 logger.LogWarning("[ScannerService] This scan found no files on disk. Series will not be deleted as a precaution, if this is intentional delete them via the UI.");
             }
@@ -849,6 +870,18 @@ public class ScannerService(
                 MessageFactory.SeriesRemovalFailedEvent(library.Id, library.Name));
             return 0;
         }
+    }
+
+    /// <summary>
+    /// Kavita-mod: when a scan sees no series at all, Kavita removes none, as the drive may be gone. When the last
+    /// books were moved to Import by this very scan, the drive is there, and the series with no file left are removed.
+    /// </summary>
+    private async Task<IList<Series>> RemoveSeriesWithoutFiles(int libraryId)
+    {
+        var gone = (await unitOfWork.OrganizerRepository.GetSeriesFilePathsAsync(libraryId))
+            .Where(s => !s.Files.Any(directoryService.FileSystem.File.Exists)).Select(s => s.Series).ToList();
+        unitOfWork.SeriesRepository.Remove(gone);
+        return gone;
     }
 
     private async Task<ScanTally> ProcessParsedSeries(bool forceUpdate, Dictionary<ParsedSeries, IList<ParserInfo>> parsedSeries, Library library,
@@ -1076,7 +1109,16 @@ public class ScannerService(
     private async Task<ScanFilesResult> ScanFiles(Library library, IList<string> dirs, bool isLibraryScan, bool forceChecks = false,
         int? seriesId = null)
     {
-        var scanner = new ParseScannedFiles(logger, directoryService, readingItemService, eventHub);
+        // Kavita-mod: a managed library is tidied first, and only books that came through Import are read
+        var managed = managedLibraries == null ? null : await managedLibraries.TidyAsync(library);
+        if (managed is { Waiting: > 0 })
+        {
+            var waitingLibraryId = library.Id;
+            ScanJobQueue.Schedule<IScannerService>(s => s.ScanLibrary(waitingLibraryId, false, true), TimeSpan.FromMinutes(3));
+        }
+
+        var scanner = new ParseScannedFiles(logger, directoryService, readingItemService, eventHub,
+            managed == null ? null : path => managed.KnownPaths.Contains(Parser.NormalizePath(path)));
         var scanWatch = Stopwatch.StartNew();
         var stepWatch = Stopwatch.StartNew();
 
@@ -1130,7 +1172,8 @@ public class ScannerService(
             ParseMs = parseMs
         };
 
-        return new ScanFilesResult(scanElapsedTime, parsedSeries, savedIssues, scanner.UnreadableFolders, scanRun, scanner.ReadFolders);
+        return new ScanFilesResult(scanElapsedTime, parsedSeries, savedIssues, scanner.UnreadableFolders, scanRun, scanner.ReadFolders,
+            managed is { MovedOut: true });
     }
 
     /// <summary>
@@ -1270,7 +1313,8 @@ public class ScannerService(
     /// <param name="ScanRun">Counts and step times; its time and duration are set when the library scan saves</param>
     /// <param name="ReadFolders">Folders listed because they changed, which the folder watcher is audited against</param>
     private sealed record ScanFilesResult(long ElapsedMs, Dictionary<ParsedSeries, IList<ParserInfo>> ParsedSeries, SavedScanIssues SavedIssues,
-        IReadOnlyList<string> UnreadableFolders, LibraryScanInfo.ScanRun ScanRun, IReadOnlySet<string> ReadFolders);
+        IReadOnlyList<string> UnreadableFolders, LibraryScanInfo.ScanRun ScanRun, IReadOnlySet<string> ReadFolders,
+        bool MovedOut = false); // Kavita-mod: MovedOut, whether a managed library's unknown files were moved to Import just now
 
     private sealed record SavedScanIssues(int NewCount, IList<string> Paths, IReadOnlyDictionary<string, IList<string>> FilesByFolder);
 

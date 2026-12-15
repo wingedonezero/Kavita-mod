@@ -16,7 +16,8 @@ import {ResponsiveTableComponent} from '../../shared/_components/responsive-tabl
 import {LoadingComponent} from '../../shared/loading/loading.component';
 import {BytesPipe} from '../../_pipes/bytes.pipe';
 import {ImportEditModalComponent} from '../import-edit-modal/import-edit-modal.component';
-import {editModal} from '../../_models/modal/modal-options';
+import {confirmModal, editModal} from '../../_models/modal/modal-options';
+import {ManagedFoldersModalComponent} from '../managed-folders-modal/managed-folders-modal.component';
 import {ConfirmService} from '../../shared/confirm.service';
 import {translate} from '@jsverse/transloco';
 import {ImportSeriesModalComponent} from '../import-series-modal/import-series-modal.component';
@@ -92,13 +93,18 @@ export class ImportComponent implements OnInit {
     const modalRef = this.modalService.open(DirectoryPickerModalComponent);
     modalRef.setInput('startingFolder', this.listing()?.booksFolder || '');
     modalRef.setInput('helpUrl', '');
-    modalRef.closed.subscribe((result: DirectoryPickerResult) => {
+    modalRef.closed.subscribe(async (result: DirectoryPickerResult) => {
       if (!result.success || result.folderPath === '') return;
+      if (!await this.confirmService.confirm(translate('import-page.confirm-books-folder', {folder: result.folderPath}))) return;
       this.organizerService.setBooksFolder(result.folderPath).subscribe({
         next: () => this.load(),
         error: err => this.toastr.error(typeof err.error === 'string' ? err.error : 'Could not set the Books folder')
       });
     });
+  }
+
+  openManagedFolders() {
+    this.modalService.open(ManagedFoldersModalComponent, confirmModal());
   }
 
   edit(item: ImportItem) {

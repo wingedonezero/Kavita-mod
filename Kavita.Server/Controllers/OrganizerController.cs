@@ -12,7 +12,8 @@ namespace Kavita.Server.Controllers;
 /// </summary>
 [Authorize(Policy = PolicyGroups.AdminPolicy)]
 public class OrganizerController(IImportService importService, IImportApplyService importApplyService,
-    IMetadataMatchService metadataMatchService, ILibraryBookService libraryBookService, IBookRefreshService bookRefreshService)
+    IMetadataMatchService metadataMatchService, ILibraryBookService libraryBookService, IBookRefreshService bookRefreshService,
+    IManagedLibraries managedLibraries)
     : BaseApiController
 {
     /// <summary>
@@ -224,6 +225,31 @@ public class OrganizerController(IImportService importService, IImportApplyServi
         try
         {
             return Ok(await importService.SetBooksFolderAsync(dto.BooksFolder ?? string.Empty, HttpContext.RequestAborted));
+        }
+        catch (System.ArgumentException ex)
+        {
+            return BadRequest(ex.Message);
+        }
+    }
+
+    /// <summary>
+    /// Which libraries are managed, what is deleted on sight, and what was done lately
+    /// </summary>
+    [HttpGet("managed-folders")]
+    public async Task<ActionResult<ManagedFoldersDto>> GetManagedFolders()
+    {
+        return Ok(await managedLibraries.GetAsync(HttpContext.RequestAborted));
+    }
+
+    /// <summary>
+    /// Sets the extra file names and extensions that are deleted when found in a managed library
+    /// </summary>
+    [HttpPost("managed-folders/delete-list")]
+    public async Task<ActionResult<ManagedFoldersDto>> SetDeleteList(System.Collections.Generic.List<string> entries)
+    {
+        try
+        {
+            return Ok(await managedLibraries.SetDeleteListAsync(entries, HttpContext.RequestAborted));
         }
         catch (System.ArgumentException ex)
         {

@@ -2031,6 +2031,8 @@
         "no-books-folder": "Choose your Books folder: the main folder that holds Import and one folder per library.",
         "choose-books-folder": "Choose Books folder",
         "change-books-folder": "Change Books folder",
+        "managed-folders": "Library folders",
+        "confirm-books-folder": "Use {{folder}}? The library folders inside it become managed: any book in them that did not come through Import is moved to Import at the next scan.",
         "refresh": "Refresh",
         "empty": "Nothing is waiting in the Import folder.",
         "file-header": "File",
@@ -2112,6 +2114,32 @@
         "no-record": "Not matched yet",
         "edit-book": "Edit"
     },
+    "managed-folders-modal": {
+        "title": "Library folders",
+        "close": "Close",
+        "help": "These libraries only hold books that came through Import. Each scan first moves anything else it finds to Import/From libraries, and deletes junk and empty folders.",
+        "managed": "Managed:",
+        "not-managed": "Not managed (outside the Books folder, or an image library):",
+        "none": "None yet",
+        "delete-title": "Also delete",
+        "delete-help": "Files deleted when found in a managed library, one per line: an extension (.nfo) or a file name (cover.jpg). Empty files, .DS_Store, Thumbs.db and desktop.ini are always deleted. Book and archive types are refused; those always go to Import.",
+        "save": "Save list",
+        "saved": "List saved",
+        "log-title": "What was done",
+        "log-empty": "Nothing has been moved or deleted yet.",
+        "when-header": "When",
+        "what-header": "What",
+        "file-header": "File",
+        "action-moved": "Moved to Import",
+        "action-deleted": "Deleted",
+        "reason-unknown-book": "Book that did not come through Import",
+        "reason-unknown-file": "Not a book",
+        "reason-junk": "System leftover",
+        "reason-empty-file": "Empty file",
+        "reason-your-list": "On your delete list",
+        "reason-empty-folder": "Empty folder"
+    },
+
     "refresh-modal": {
         "title": "Refresh from providers",
         "close": "Close",
@@ -5709,7 +5737,8 @@
         "ambiguous-series": "Matches more than one series, edit its LocalizedSeries tag",
         "kepub-conversion-failed": "Could not be converted to kepub, Kobo devices get the plain epub instead",
         "checksum-failed": "Could not read the file to checksum it",
-        "fingerprint-failed": "Could not work out the content fingerprint"
+        "fingerprint-failed": "Could not work out the content fingerprint",
+        "out-of-place": "This does not belong in the library folder, but could not be moved or removed"
     },
 
     "validation": {

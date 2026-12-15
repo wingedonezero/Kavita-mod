@@ -314,6 +314,11 @@ public static class ReviewedTextFields
         "BookRecord.FileDetailsJson",
         "BookRecord.FileFormat",
         "BookRecord.FileDetailsCrc32",
+        "OrganizerLogEntry.LibraryName",
+        "OrganizerLogEntry.Action",
+        "OrganizerLogEntry.Reason",
+        "OrganizerLogEntry.Path",
+        "OrganizerLogEntry.NewPath",
         #endregion
     ];
 }

@@ -90,6 +90,16 @@ public interface IOrganizerRepository
     /// </summary>
     Task<int> LinkBookRecordsToFilesAsync(CancellationToken ct = default);
 
+    /// <summary>Paths of every book with a record</summary>
+    Task<IList<string>> GetBookRecordPathsAsync(CancellationToken ct = default);
+    /// <summary>Every series of a library with the paths of its files</summary>
+    Task<IList<(Series Series, IList<string> Files)>> GetSeriesFilePathsAsync(int libraryId, CancellationToken ct = default);
+    void AddLogEntry(OrganizerLogEntry entry);
+    /// <summary>The latest entries, newest first</summary>
+    Task<IList<OrganizerLogEntryDto>> GetLogAsync(int count, CancellationToken ct = default);
+    Task DeleteLogBeforeAsync(System.DateTime utc, CancellationToken ct = default);
+    Task<IList<Library>> GetLibrariesWithFoldersAsync(CancellationToken ct = default);
+
     /// <summary>
     /// A library with its folders
     /// </summary>

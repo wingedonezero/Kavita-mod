@@ -5,6 +5,23 @@ export interface OrganizerSettings {
   importFolder: string | null;
 }
 
+/** One thing the organizer did to a library folder by itself */
+export interface OrganizerLogEntry {
+  atUtc: string;
+  libraryName: string;
+  action: 'moved' | 'deleted';
+  reason: 'unknown-book' | 'unknown-file' | 'junk' | 'empty-file' | 'your-list' | 'empty-folder';
+  path: string;
+  newPath: string | null;
+}
+
+export interface ManagedFolders {
+  managed: string[];
+  notManaged: string[];
+  deleteList: string[];
+  log: OrganizerLogEntry[];
+}
+
 export interface ImportLibraryMatch {
   /** identical-file, same-content or series-name */
   kind: 'identical-file' | 'same-content' | 'series-name';
