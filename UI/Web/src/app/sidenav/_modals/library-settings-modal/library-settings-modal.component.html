@@ -38,6 +38,15 @@
             <div class="text-muted mt-2">
               {{formGroup.type().value() | libraryTypeSubtitle}}
             </div>
+            <!-- Kavita-mod: a new library's own folder in the Books folder -->
+            @if (usesOwnFolder() && formGroup.name().value().trim()) {
+              @if (ownFolder()!.problem; as problem) {
+                <p class="text-warning mb-0">{{problem}}</p>
+              } @else {
+                <p class="mb-0">{{t('own-folder')}} <code>{{ownFolder()!.path}}</code></p>
+                @if (ownFolder()!.hasFiles) {<p class="text-warning small mb-0">{{t('own-folder-has-files')}}</p>}
+              }
+            }
             <!-- Kavita-mod: the notes that a library type has no Kavita+ metadata or scrobbling are removed -->
           </div>
 
@@ -74,6 +83,10 @@
           <!-- Outside the @if so it exists before the check returns: a live region created with its text is not announced -->
           <div class="visually-hidden" aria-live="polite">{{folderWarningsAnnouncement()}}</div>
 
+          <!-- Kavita-mod -->
+          @if (usesOwnFolder()) {
+            <p>{{t('own-folder')}} <code>{{ownFolder()!.path}}</code>. {{t('own-folder-other')}}</p>
+          }
           @if (folders.length === 0) {
             <div class="d-flex flex-column align-items-start gap-2 mb-3">
               <p class="mb-0">{{t('no-folder-label')}}</p>
@@ -313,7 +326,12 @@
     <button type="button" class="btn btn-secondary" (click)="close()">{{t('cancel')}}</button>
 
     @if (isAddLibrary() && setupStep() !== StepID.Advanced) {
-      <button type="button" class="btn btn-primary" (click)="nextStep()" [disabled]="isNextDisabled() || formGroup().invalid()">{{t('next')}}</button>
+      <!-- Kavita-mod: with its own folder in the Books folder, a new library can be created in one step -->
+      <button type="button" class="btn" [class.btn-primary]="!usesOwnFolder()" [class.btn-secondary]="usesOwnFolder()"
+              (click)="nextStep()" [disabled]="isNextDisabled() || formGroup().invalid()">{{t('next')}}</button>
+      @if (usesOwnFolder()) {
+        <button type="button" class="btn btn-primary" [disabled]="isDisabled()" (click)="save()">{{t('create')}}</button>
+      }
     } @else {
       <button type="button" class="btn btn-primary" [disabled]="isDisabled()" (click)="save()">{{t('save')}}</button>
     }

@@ -46,7 +46,8 @@ public class LibraryController(
     IUnitOfWork unitOfWork,
     IEventHub eventHub,
     IFolderWatchService folderWatchService,
-    ILocalizationService localizationService)
+    ILocalizationService localizationService,
+    Kavita.API.Services.Organizer.IManagedLibraries managedLibraries) // Kavita-mod
     : BaseApiController
 {
 
@@ -67,6 +68,17 @@ public class LibraryController(
 
         ValidateMetadataProvider(dto.Type, dto.MetadataProvider);
 
+        // Kavita-mod: without a chosen folder, the library gets its own inside the Books folder
+        var folders = dto.Folders.ToList();
+        if (folders.Count == 0)
+        {
+            var folder = await managedLibraries.FolderForNewAsync(dto.Name, ct);
+            if (folder == null) return BadRequest("Choose a folder, or set the Books folder on the Import page first");
+            if (folder.Problem != null) return BadRequest(folder.Problem);
+            System.IO.Directory.CreateDirectory(folder.Path);
+            folders.Add(folder.Path);
+        }
+
         var library = new LibraryBuilder(dto.Name, dto.Type)
             .WithFolderWatchMode(dto.FolderWatchMode ?? FolderWatchMode.Automatic)
             .WithIncludeInDashboard(dto.IncludeInDashboard)
@@ -77,7 +89,7 @@ public class LibraryController(
             .WithEnableMetadata(true) // Kavita-mod: details are always read
             .WithMetadataProvider(dto.MetadataProvider)
             .Build();
-        library.SyncFolders(dto.Folders);
+        library.SyncFolders(folders);
 
         library.LibraryFileTypes = dto.FileGroupTypes
             .Select(t => new LibraryFileTypeGroup() {FileTypeGroup = t, LibraryId = library.Id})

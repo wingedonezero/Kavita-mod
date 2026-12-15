@@ -252,6 +252,59 @@ public class ManagedLibrariesTests : AbstractDbTest, IDisposable
         Assert.Empty((await managed.GetAsync()).DeleteList);
     }
 
+    [Fact]
+    public async Task NewLibrary_GetsItsOwnFolderInTheBooksFolder()
+    {
+        var managed = await Setup();
+        var folder = await managed.FolderForNewAsync("Manhwa");
+        Assert.Equal(Parser.NormalizePath(Path.Combine(_books, "Manhwa")), folder!.Path);
+        Assert.Null(folder.Problem);
+        Assert.False(folder.HasFiles);
+        Assert.False(Directory.Exists(folder.Path)); // asking makes nothing
+
+        Put(Path.Combine(_books, "Manhwa", "Stranger.cbz"));
+        Assert.True((await managed.FolderForNewAsync("Manhwa"))!.HasFiles);
+        Assert.EndsWith("/What-If", (await managed.FolderForNewAsync("What/If"))!.Path); // always one folder, inside Books
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("  ")]
+    [InlineData("..")]
+    [InlineData("import")]
+    [InlineData("Manga")] // the other library's folder
+    public async Task NewLibrary_NamesThatCannotBeUsed(string name)
+    {
+        var managed = await Setup();
+        Assert.NotNull((await managed.FolderForNewAsync(name))!.Problem);
+    }
+
+    [Fact]
+    public async Task NewLibrary_WithoutABooksFolder_HasNone()
+    {
+        var managed = await Setup();
+        await _context.OrganizerSetting.ExecuteDeleteAsync();
+        Assert.Null(await managed.FolderForNewAsync("Manhwa"));
+    }
+
+    [Fact]
+    public async Task Scan_OfAManhwaLibrary_WorksLikeManga()
+    {
+        var managed = await Setup("Manhwa", LibraryType.Manhwa);
+        foreach (var number in new[] { "001", "002" })
+        {
+            var path = Path.Combine(_books, "Manhwa", "Solo Leveling", $"Solo Leveling Ch. {number}.cbz");
+            PutBook(path);
+            await Record(path);
+        }
+
+        await new ScannerHelper(_unitOfWork, _output).CreateServices(managedLibraries: managed).ScanLibrary(_library.Id);
+
+        var series = await _context.Series.Include(s => s.Volumes).ThenInclude(v => v.Chapters).SingleAsync(s => s.LibraryId == _library.Id);
+        Assert.Equal("Solo Leveling", series.Name);
+        Assert.Equal(["1", "2"], series.Volumes.SelectMany(v => v.Chapters).Select(c => c.Range).Order());
+    }
+
     /// <summary>The whole way through Kavita's own scanner</summary>
     [Fact]
     public async Task Scan_TakesInOnlyKnownBooks_AndDropsASeriesWhoseBooksWereMovedOut()

@@ -174,6 +174,8 @@ export class SideNavComponent {
       case LibraryType.Comic:
       case LibraryType.ComicVine:
       case LibraryType.Manga:
+      case LibraryType.Manhwa:
+      case LibraryType.Manhua:
         return 'fa-book-open';
       case LibraryType.Images:
         return 'fa-images';

@@ -70,6 +70,7 @@ public partial class MangaBakaProvider : IMetadataProvider, ISeriesMetadataProvi
             ProviderUrl = s.Str("canonical_url"),
             BookCount = int.TryParse(s.Str("final_volume"), out var volumes) ? volumes : 0,
             OriginalLanguage = s.Str("original_language"),
+            SeriesType = SeriesType(s),
             OriginalTitleLatin = s.Str("romanized_title"),
             Note = Note(s),
             PerVolume = true,
@@ -97,6 +98,7 @@ public partial class MangaBakaProvider : IMetadataProvider, ISeriesMetadataProvi
             ProviderUrl = series.Str("canonical_url"),
             BookCount = int.TryParse(series.Str("final_volume"), out var count) ? count : volumes.Count,
             OriginalLanguage = series.Str("original_language"),
+            SeriesType = SeriesType(series),
             OriginalTitleLatin = series.Str("romanized_title"),
             Note = Note(series),
             // Volumes listed in this language: pair files with them; otherwise series details only, like AniList
@@ -193,13 +195,6 @@ public partial class MangaBakaProvider : IMetadataProvider, ISeriesMetadataProvi
         var title = Straight(series.Str("title"));
         var otherNames = series.Prop("secondary_titles").Arr(lang).Select(t => Straight(t.Str("title")))
             .OfType<string>().Where(n => !string.Equals(n, title, StringComparison.OrdinalIgnoreCase)).Distinct().ToList();
-        var seriesType = series.Str("type") switch
-        {
-            "manga" or "manhwa" or "manhua" or "oel" => series.Str("type"),
-            "novel" => "light-novel",
-            _ => null,
-        };
-
         return new MetadataMatchDto
         {
             Provider = Info.Id,
@@ -240,7 +235,7 @@ public partial class MangaBakaProvider : IMetadataProvider, ISeriesMetadataProvi
                 OriginalPublisher = series.Arr("publishers").Where(p => p.Str("type") == "Original").Select(p => p.Str("name")).FirstOrDefault(),
                 PageCount = work?.Int("pages"),
                 Rating = series.Num("rating") is { } rating ? Math.Round(rating, 1) : null,
-                SeriesType = seriesType,
+                SeriesType = SeriesType(series),
                 // The English edition says how it reads; otherwise Japanese manga is right to left
                 ReadingDirection = collection.Str("reading") switch
                 {
@@ -312,6 +307,13 @@ public partial class MangaBakaProvider : IMetadataProvider, ISeriesMetadataProvi
         "hiatus" => "hiatus",
         "cancelled" => "cancelled",
         "upcoming" => "upcoming",
+        _ => null,
+    };
+
+    private static string? SeriesType(JsonElement series) => series.Str("type") switch
+    {
+        "manga" or "manhwa" or "manhua" or "oel" => series.Str("type"),
+        "novel" => "light-novel",
         _ => null,
     };
 

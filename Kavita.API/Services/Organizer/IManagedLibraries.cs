@@ -18,6 +18,12 @@ public interface IManagedLibraries
     /// <returns>The only files the scan may read, or null when the library is not managed (outside the Books folder)</returns>
     Task<ManagedScan?> TidyAsync(Library library, CancellationToken ct = default);
 
+    /// <summary>
+    /// The folder a new library of this name gets inside the Books folder
+    /// </summary>
+    /// <returns>Null when no Books folder is set</returns>
+    Task<NewLibraryFolderDto?> FolderForNewAsync(string? name, CancellationToken ct = default);
+
     Task<ManagedFoldersDto> GetAsync(CancellationToken ct = default);
 
     /// <summary>Sets the extra file names and extensions deleted on sight</summary>

@@ -796,4 +796,26 @@ public class ImportApplyServiceTests(ITestOutputHelper output) : AbstractDbTest(
         Assert.Equal("Captain China", Folder(result.TargetPath!));
         await EveryRecordPointsAtItsFile();
     }
+
+    /// <summary>A book filed where Kavita would never read it would be in the library and not show up</summary>
+    [Fact]
+    public async Task Apply_LibraryDoesNotReadThisKindOfFile_StaysInImport()
+    {
+        var service = await Setup();
+        _comics.LibraryFileTypes = [new LibraryFileTypeGroup { FileTypeGroup = FileTypeGroup.Epub }];
+        _unitOfWork.LibraryRepository.Update(_comics);
+        await _unitOfWork.CommitAsync();
+        MakeCbz("a.cbz");
+        await SaveDraft("a.cbz");
+
+        var result = await service.ApplyAsync(new ImportApplyRequestDto { RelativePath = "a.cbz", Confirmed = true });
+
+        Assert.False(result.Success);
+        Assert.Contains("Comics is not set to read CBZ files", result.Error);
+        Assert.True(File.Exists(Import("a.cbz")));
+
+        _comics.LibraryFileTypes.Add(new LibraryFileTypeGroup { FileTypeGroup = FileTypeGroup.Archive });
+        await _unitOfWork.CommitAsync();
+        Assert.True((await service.ApplyAsync(new ImportApplyRequestDto { RelativePath = "a.cbz" })).Success);
+    }
 }

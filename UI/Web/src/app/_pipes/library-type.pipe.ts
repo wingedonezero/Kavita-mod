@@ -24,6 +24,10 @@ export class LibraryTypePipe implements PipeTransform {
         return this.translocoService.translate('library-type-pipe.image');
       case LibraryType.Manga:
         return this.translocoService.translate('library-type-pipe.manga');
+      case LibraryType.Manhwa:
+        return this.translocoService.translate('library-type-pipe.manhwa');
+      case LibraryType.Manhua:
+        return this.translocoService.translate('library-type-pipe.manhua');
       case LibraryType.LightNovel:
         return this.translocoService.translate('library-type-pipe.lightNovel');
       default:

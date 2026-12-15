@@ -19,4 +19,9 @@ public sealed record ManagedFoldersDto
     public IList<OrganizerLogEntryDto> Log { get; init; } = [];
 }
 
+/// <param name="Path">The folder, made with the library</param>
+/// <param name="HasFiles">Whether the folder is already there with something in it</param>
+/// <param name="Problem">Why the name cannot be used, or null</param>
+public sealed record NewLibraryFolderDto(string Path, bool HasFiles, string? Problem);
+
 public sealed record OrganizerLogEntryDto(DateTime AtUtc, string LibraryName, string Action, string Reason, string Path, string? NewPath);

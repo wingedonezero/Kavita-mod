@@ -13,7 +13,8 @@ import {
   MetadataProvider,
   MetadataSeries
 } from '../../_models/organizer/import';
-import {Library, LibraryType} from '../../_models/library/library';
+import {Library} from '../../_models/library/library';
+import {suggestLibrary} from '../library-suggestion';
 
 /** How files are paired with the series' books */
 export type PairBy = 'name' | 'order' | 'inside';
@@ -185,7 +186,9 @@ export class ImportSeriesModalComponent implements OnInit {
     this.libraryService.getLibraries().pipe(takeUntilDestroyed(this.destroyRef)).subscribe(libraries => {
       this.libraries.set(libraries);
       if (!this.isLibrary && this.shared.value.libraryId == null) {
-        this.shared.patchValue({libraryId: libraries.find(l => l.type === LibraryType.LightNovel)?.id ?? null});
+        // EPUBs are most likely light novels; what comic archives are is known once a series is chosen
+        const epubs = this.items.every(i => i.format === 'epub');
+        this.shared.patchValue({libraryId: suggestLibrary(libraries, this.chosen()?.seriesType ?? (epubs ? 'light-novel' : null))});
       }
     });
     this.rows.set(this.sortedItems().map(item => ({item, bookId: null})));
@@ -239,6 +242,11 @@ export class ImportSeriesModalComponent implements OnInit {
       writers: (series.authors ?? '').split(',').map(a => a.trim()).filter(a => !!a).join('\n'),
       startYear: series.startYear ? String(series.startYear) : '',
     });
+    // The library follows what the provider says the series is, until one is chosen by hand
+    if (!this.isLibrary && this.shared.controls.libraryId.pristine) {
+      const suggested = suggestLibrary(this.libraries(), series.seriesType);
+      if (suggested !== null) this.shared.patchValue({libraryId: suggested});
+    }
     this.pair();
   }
 

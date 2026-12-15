@@ -274,6 +274,8 @@ class SeriesDetailComponent implements OnInit, AfterViewInit {
           chapterLocaleKey = 'common.book-num-shorthand';
           break;
         case LibraryType.Manga:
+        case LibraryType.Manhwa:
+        case LibraryType.Manhua:
         case LibraryType.Images:
           chapterLocaleKey = 'common.chapter-num-shorthand';
           break;

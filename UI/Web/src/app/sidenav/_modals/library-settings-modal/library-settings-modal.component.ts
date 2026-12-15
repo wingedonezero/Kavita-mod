@@ -93,6 +93,10 @@ import {
 import {TranslocoInjectComponent} from "../../../shared/_components/transloco-inject/transloco-inject.component";
 import {TranslocoSlotDirective} from "../../../_directives/transloco-slot.directive";
 
+import {OrganizerService} from "../../../_services/organizer.service";
+import {NewLibraryFolder} from "../../../_models/organizer/import";
+import {BASE_LIBRARIES} from "../../../organizer/library-suggestion";
+
 /**
  * Steps of the add flow. Cover Image is only offered when editing
  */
@@ -182,6 +186,11 @@ export class LibrarySettingsModalComponent implements OnInit {
    * Edit mode only: the setting to open on with focus, so a "found no series" message can land the admin on the fix
    */
   readonly initialSetting = input<LibrarySetting>();
+  /** Kavita-mod: a new library starts with this type and its usual name */
+  readonly presetType = input<LibraryType | null>(null);
+  private readonly organizerService = inject(OrganizerService);
+  /** Kavita-mod: the folder a new library gets inside the Books folder, unless another is chosen; null without a Books folder */
+  ownFolder = signal<NewLibraryFolder | null>(null);
 
   active = Tabs.General;
   chooserConfig = signal<CoverImageChooserConfig>({});
@@ -232,10 +241,14 @@ export class LibrarySettingsModalComponent implements OnInit {
   });
 
   isDisabled = computed(() => {
-    const hasFolder = this.formGroup.folders().value().length > 0;
+    // Kavita-mod: a new library may get its own folder in the Books folder
+    const hasFolder = this.formGroup.folders().value().length > 0 || (this.usesOwnFolder() && !this.ownFolder()!.problem);
     const hasFileType = this.formGroup.fileGroupTypes().value().length > 0;
     return this.formGroup().invalid() || !hasFolder || !hasFileType;
   });
+
+  /** Kavita-mod: whether the new library will get its own folder in the Books folder */
+  usesOwnFolder = computed(() => this.isAddLibrary() && this.ownFolder() !== null && this.formGroup.folders().value().length === 0);
 
   libraryNames = signal<string[]>([]);
   scrobbleEnabledLibraries = signal<LibraryType[]>([]);
@@ -333,6 +346,12 @@ export class LibrarySettingsModalComponent implements OnInit {
           const savedChoice = saved !== undefined && scrobbleTypes.includes(saved.type) ? saved.allowScrobbling : true;
           this.formGroup.allowScrobbling().value.set(savedChoice);
         }
+
+        // Kavita-mod: a new library takes its type's usual name, and reads every book format in the Books folder
+        if (this.isAddLibrary()) {
+          this.fillInUsualName(libraryType);
+          this.readEveryBookFormat();
+        }
       })
     ).subscribe();
 
@@ -365,6 +384,24 @@ export class LibrarySettingsModalComponent implements OnInit {
         tap(status => this.watchStatus.set(status)),
         finalize(() => this.isWatchStatusLoading.set(false))
       ).subscribe();
+    } else {
+      // Kavita-mod: a new library's own folder follows its name
+      toObservable(this.formGroup.name().value, {injector: this.injector}).pipe(
+        debounceTime(150),
+        switchMap(name => this.organizerService.getLibraryFolder(name)),
+        takeUntilDestroyed(this.destroyRef)
+      ).subscribe(folder => {
+        const first = this.ownFolder() === null;
+        this.ownFolder.set(folder);
+        if (first) this.readEveryBookFormat();
+      });
+
+      // Kavita-mod: opened for one type (from the organizer's library suggestions)
+      const preset = this.presetType();
+      if (preset !== null) {
+        this.formGroup.type().value.set(preset);
+        this.fillInUsualName(preset);
+      }
     }
 
     this.chooserConfig.set(this.coverChooserConfigFactory.forLibrary(this.library()));
@@ -398,6 +435,8 @@ export class LibrarySettingsModalComponent implements OnInit {
   private getLibraryFileTypes(libType: LibraryType) {
     switch (libType) {
       case LibraryType.Manga:
+      case LibraryType.Manhwa:
+      case LibraryType.Manhua:
         return [FileTypeGroup.Archive, FileTypeGroup.Images];
       case LibraryType.Comic:
       case LibraryType.ComicVine:
@@ -443,6 +482,23 @@ export class LibrarySettingsModalComponent implements OnInit {
       removePrefixForSortName: library.removePrefixForSortName,
       type: library.type,
     });
+  }
+
+  /** Kavita-mod: the type's usual name, unless another has been typed */
+  private fillInUsualName(type: LibraryType) {
+    const name = this.formGroup.name().value;
+    if (name().trim() !== '' && !BASE_LIBRARIES.some(b => b.name === name())) return;
+    name.set(BASE_LIBRARIES.find(b => b.type === type)?.name ?? '');
+  }
+
+  /**
+   * Kavita-mod: a library in the Books folder only holds what was filed there, so it reads every book format;
+   * otherwise a book could be filed and never show up. Loose pictures only suit an image library.
+   */
+  private readEveryBookFormat() {
+    if (this.ownFolder() === null) return;
+    const images = this.formModel().type === LibraryType.Images;
+    this.formGroup.fileGroupTypes().value.set(allFileTypeGroup.filter(group => (group === FileTypeGroup.Images) === images));
   }
 
   updateLanguage(languages: Array<Language>) {
@@ -608,7 +664,7 @@ export class LibrarySettingsModalComponent implements OnInit {
       case StepID.General:
         return this.formGroup().invalid() || this.formGroup.fileGroupTypes().value().length === 0;
       case StepID.Folder:
-        return this.formGroup.folders().value().length === 0;
+        return this.formGroup.folders().value().length === 0 && !this.usesOwnFolder(); // Kavita-mod
       case StepID.Advanced:
         return false;
     }

@@ -16,7 +16,7 @@ public static class PlusMediaFormatExtensions
         // TODO: Amelia, let's rework this with v3/scrobbling
         return libraryType switch
         {
-            LibraryType.Manga => seriesFormat is MangaFormat.Epub ? PlusMediaFormat.LightNovel : PlusMediaFormat.Manga,
+            LibraryType.Manga or LibraryType.Manhwa or LibraryType.Manhua => seriesFormat is MangaFormat.Epub ? PlusMediaFormat.LightNovel : PlusMediaFormat.Manga,
             LibraryType.Comic => PlusMediaFormat.Comic,
             LibraryType.LightNovel => PlusMediaFormat.LightNovel,
             LibraryType.Book => PlusMediaFormat.Book,
@@ -30,9 +30,9 @@ public static class PlusMediaFormatExtensions
     {
         return plusMediaFormat switch
         {
-            PlusMediaFormat.Manga => [LibraryType.Manga, LibraryType.Image],
+            PlusMediaFormat.Manga => [LibraryType.Manga, LibraryType.Manhwa, LibraryType.Manhua, LibraryType.Image],
             PlusMediaFormat.Comic => [LibraryType.Comic, LibraryType.ComicVine],
-            PlusMediaFormat.LightNovel => [LibraryType.LightNovel, LibraryType.Book, LibraryType.Manga],
+            PlusMediaFormat.LightNovel => [LibraryType.LightNovel, LibraryType.Book, LibraryType.Manga, LibraryType.Manhwa, LibraryType.Manhua],
             PlusMediaFormat.Book => [LibraryType.LightNovel, LibraryType.Book],
             _ => throw new ArgumentOutOfRangeException(nameof(plusMediaFormat), plusMediaFormat, null)
         };

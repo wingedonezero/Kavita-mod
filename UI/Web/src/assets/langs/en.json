@@ -864,7 +864,9 @@
         "manga": "Manga",
         "comicVine": "Comic",
         "image": "Image",
-        "lightNovel": "Light Novel"
+        "lightNovel": "Light Novel",
+        "manhwa": "Manhwa",
+        "manhua": "Manhua"
     },
 
     "library-type-subtitle-pipe": {
@@ -873,7 +875,9 @@
         "manga": "Japanese comics with volume grouping support. Also handles some loose image configurations.",
         "comicVine": "Strict comic implementation based on Comic Vine metadata with integration for specialized tooling.",
         "image": "Loose image files with limited support. Must largely follow wiki documentation.",
-        "lightNovel": "Book library with special handling optimized for light novels"
+        "lightNovel": "Book library with special handling optimized for light novels",
+        "manhwa": "Korean comics. Works like Manga; long-strip pages switch to webtoon reading by themselves.",
+        "manhua": "Chinese comics. Works like Manga; long-strip pages switch to webtoon reading by themselves."
     },
 
     "folder-watch-mode-pipe": {
@@ -2118,6 +2122,8 @@
         "title": "Library folders",
         "close": "Close",
         "help": "These libraries only hold books that came through Import. Each scan first moves anything else it finds to Import/From libraries, and deletes junk and empty folders.",
+        "missing": "Not set up yet:",
+        "add": "Add {{name}}",
         "managed": "Managed:",
         "not-managed": "Not managed (outside the Books folder, or an image library):",
         "none": "None yet",
@@ -2479,6 +2485,10 @@
     },
 
     "library-settings-modal": {
+        "create": "Create",
+        "own-folder": "Its folder:",
+        "own-folder-other": "Choose another below only if you want it elsewhere; a library outside the Books folder is not managed.",
+        "own-folder-has-files": "This folder is already there. Books in it that did not come through Import will be moved to Import.",
         "close": "{{common.close}}",
         "edit-title": "Edit {{name}}",
         "add-title": "Add Library",

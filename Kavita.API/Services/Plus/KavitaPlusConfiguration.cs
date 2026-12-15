@@ -20,6 +20,14 @@ public static class KavitaPlusConfiguration
                 {
                     MetadataProvider.Mangabaka
                 },
+                [LibraryType.Manhwa] = new HashSet<MetadataProvider>
+                {
+                    MetadataProvider.Mangabaka
+                },
+                [LibraryType.Manhua] = new HashSet<MetadataProvider>
+                {
+                    MetadataProvider.Mangabaka
+                },
                 [LibraryType.Comic] = new HashSet<MetadataProvider>
                 {
                     MetadataProvider.ComicBookRoundup,
@@ -72,6 +80,18 @@ public static class KavitaPlusConfiguration
                     ScrobbleProvider.Hardcover
                 },
                 [LibraryType.Manga] = new HashSet<ScrobbleProvider>
+                {
+                    ScrobbleProvider.AniList,
+                    ScrobbleProvider.MangaBaka,
+                    ScrobbleProvider.Mal
+                },
+                [LibraryType.Manhwa] = new HashSet<ScrobbleProvider>
+                {
+                    ScrobbleProvider.AniList,
+                    ScrobbleProvider.MangaBaka,
+                    ScrobbleProvider.Mal
+                },
+                [LibraryType.Manhua] = new HashSet<ScrobbleProvider>
                 {
                     ScrobbleProvider.AniList,
                     ScrobbleProvider.MangaBaka,

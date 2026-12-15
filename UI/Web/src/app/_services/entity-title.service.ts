@@ -65,6 +65,8 @@ export class EntityTitleService {
         return this.translocoService.translate('entity-title.issue-title' + pluralKeyPart);
       case LibraryType.Images:
       case LibraryType.Manga:
+      case LibraryType.Manhwa:
+      case LibraryType.Manhua:
         return this.translocoService.translate('entity-title.chapter-title' + pluralKeyPart);
     }
   }
@@ -113,6 +115,8 @@ export class EntityTitleService {
 
     switch (libraryType) {
       case LibraryType.Manga:
+      case LibraryType.Manhwa:
+      case LibraryType.Manhua:
         return this.calculateMangaRenderText(titleName, prioritizeTitleName, fallbackToVolume, isChapter, number, volumeTitle, includeChapter, includeVolume);
       case LibraryType.Comic:
       case LibraryType.ComicVine:
