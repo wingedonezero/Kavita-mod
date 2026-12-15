@@ -12,6 +12,7 @@ using Kavita.Common.Extensions;
 using Kavita.Models.Entities;
 using Kavita.Models.Entities.Enums;
 using Kavita.Models.Organizer;
+using Kavita.Services.Organizer.Metadata;
 using Microsoft.Extensions.Logging;
 using Parser = Kavita.Services.Scanner.Parser;
 
@@ -166,7 +167,14 @@ public class LibraryBookService(
         };
     }
 
-    public async Task<ImportNamePreviewDto> PreviewNameAsync(ImportDraftDto draft, CancellationToken ct = default)
+    public async Task<ImportNamePreviewDto> PreviewNameAsync(ImportDraftDto draft, CancellationToken ct = default) =>
+        await NamePreviewAsync(draft, ct) with
+        {
+            SeriesSort = SortNames.For(draft.Metadata.Series, draft.Metadata.Language),
+            TitleSort = SortNames.For(draft.Metadata.Title, draft.Metadata.Language),
+        };
+
+    private async Task<ImportNamePreviewDto> NamePreviewAsync(ImportDraftDto draft, CancellationToken ct)
     {
         if (draft.FileId == null) return new ImportNamePreviewDto { Error = "No book chosen" };
 

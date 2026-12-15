@@ -1273,6 +1273,6 @@ public class ScannerServiceTests: AbstractDbTest
         Assert.Single(postLib.Series);
 
         Assert.Equal("The Avengers", postLib.Series.First().Name);
-        Assert.Equal("Avengers", postLib.Series.First().SortName);
+        Assert.Equal("Avengers, The", postLib.Series.First().SortName);
     }
 }

@@ -159,7 +159,8 @@ public class ProcessSeries(
             }
 
             var removePrefix = library.RemovePrefixForSortName;
-            var sortName = removePrefix ? BookSortTitlePrefixHelper.GetSortTitle(series.Name) : series.Name;
+            // Kavita-mod: by the articles of the book's own language
+            var sortName = (removePrefix ? Organizer.Metadata.SortNames.For(series.Name, firstParsedInfo.ComicInfo?.LanguageISO) : null) ?? series.Name;
 
             if (string.IsNullOrEmpty(series.SortName))
             {
@@ -169,7 +170,8 @@ public class ProcessSeries(
             if (!series.SortNameLocked)
             {
                 series.SortName = sortName;
-                if (!string.IsNullOrEmpty(firstParsedInfo.SeriesSort))
+                // Kavita-mod: for an EPUB or PDF without one, Kavita gives the series name itself, which says nothing
+                if (!string.IsNullOrEmpty(firstParsedInfo.SeriesSort) && firstParsedInfo.SeriesSort.Trim() != firstParsedInfo.Series.Trim())
                 {
                     series.SortName = firstParsedInfo.SeriesSort;
                 }

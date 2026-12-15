@@ -139,7 +139,7 @@ export class LibrarySettingsModalComponent implements OnInit {
     allowMetadataMatching: new FormControl<boolean>(false, { nonNullable: true, validators: [] }), // Kavita-mod: Kavita+ matching off
     collapseSeriesRelationships: new FormControl<boolean>(false, { nonNullable: true, validators: [] }),
     enableMetadata: new FormControl<boolean>(true, { nonNullable: true, validators: [] }), // required validator doesn't check value, just if true
-    removePrefixForSortName: new FormControl<boolean>(false, { nonNullable: true, validators: [] }),
+    removePrefixForSortName: new FormControl<boolean>(true, /* Kavita-mod: was off */ { nonNullable: true, validators: [] }),
     inheritWebLinksFromFirstChapter: new FormControl<boolean>(false, { nonNullable: true, validators: []}),
     defaultLanguage: new FormControl<string>('', {nonNullable: true, validators: []}),
     metadataProvider: new FormControl<MetadataProvider>(MetadataProvider.Mangabaka, {nonNullable: true, validators: []}),

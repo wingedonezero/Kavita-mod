@@ -14,6 +14,7 @@ using Kavita.Common.Extensions;
 using Kavita.Models.Entities;
 using Kavita.Models.Entities.Enums;
 using Kavita.Models.Organizer;
+using Kavita.Services.Organizer.Metadata;
 using Kavita.Services.Organizer.Naming;
 using Kavita.Models.Parser;
 using Kavita.Services.Extensions;
@@ -282,7 +283,14 @@ public class ImportService(
         return toSave;
     }
 
-    public async Task<ImportNamePreviewDto> PreviewNameAsync(ImportDraftDto draft, CancellationToken ct = default)
+    public async Task<ImportNamePreviewDto> PreviewNameAsync(ImportDraftDto draft, CancellationToken ct = default) =>
+        await NamePreviewAsync(draft, ct) with
+        {
+            SeriesSort = SortNames.For(draft.Metadata.Series, draft.Metadata.Language),
+            TitleSort = SortNames.For(draft.Metadata.Title, draft.Metadata.Language),
+        };
+
+    private async Task<ImportNamePreviewDto> NamePreviewAsync(ImportDraftDto draft, CancellationToken ct)
     {
         var (_, path) = await ResolveImportFileAsync(draft.RelativePath, ct);
         if (draft.LibraryId == null) return new ImportNamePreviewDto { Error = "Choose a library" };

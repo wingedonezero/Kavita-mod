@@ -305,6 +305,26 @@ public class ManagedLibrariesTests : AbstractDbTest, IDisposable
         Assert.Equal(["1", "2"], series.Volumes.SelectMany(v => v.Chapters).Select(c => c.Range).Order());
     }
 
+    [Theory]
+    [InlineData(true, null, "Witcher, The")]
+    [InlineData(true, "The Witcher", "Witcher, The")] // what Kavita gives for an EPUB without a sort name
+    [InlineData(true, "Geralt 1", "Geralt 1")]
+    [InlineData(false, null, "The Witcher")]
+    public async Task Scan_SortsWithoutTheArticle_UnlessTyped_OrTheLibrarySaysNot(bool skipArticles, string? typed, string expected)
+    {
+        await Setup();
+        _library.RemovePrefixForSortName = skipArticles;
+        await _context.SaveChangesAsync();
+        PutBook(Manga("The Witcher/The Witcher v01.cbz"));
+        using (var zip = ZipFile.Open(Manga("The Witcher/The Witcher v01.cbz"), ZipArchiveMode.Update))
+        {
+            using var info = new StreamWriter(zip.CreateEntry("ComicInfo.xml").Open());
+            info.Write($"<ComicInfo><Series>The Witcher</Series>{(typed == null ? "" : $"<SeriesSort>{typed}</SeriesSort>")}<Volume>1</Volume></ComicInfo>");
+        }
+        await new ScannerHelper(_unitOfWork, _output).CreateServices().ScanLibrary(_library.Id);
+        Assert.Equal(expected, (await _context.Series.SingleAsync(s => s.LibraryId == _library.Id)).SortName);
+    }
+
     /// <summary>The whole way through Kavita's own scanner</summary>
     [Fact]
     public async Task Scan_TakesInOnlyKnownBooks_AndDropsASeriesWhoseBooksWereMovedOut()
