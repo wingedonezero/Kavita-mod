@@ -307,6 +307,21 @@ public class OrganizerRepository(DataContext context) : IOrganizerRepository
             .Select(u => u.UserName!).OrderBy(n => n).ToListAsync(ct);
     }
 
+    public async Task<IList<FiledBook>> GetFiledBooksAsync(int? seriesId, CancellationToken ct = default)
+    {
+        var rows = await context.BookRecord.AsNoTracking()
+            .Where(r => r.MangaFile != null && (seriesId == null || r.MangaFile.Chapter.Volume.SeriesId == seriesId))
+            .Select(r => new
+            {
+                Record = r, FileId = r.MangaFile!.Id, r.MangaFile.Chapter.Volume.SeriesId, SeriesName = r.MangaFile.Chapter.Volume.Series.Name,
+                r.MangaFile.Chapter.Volume.Series.LibraryId,
+            }).ToListAsync(ct);
+        var libraries = (await GetLibrariesWithFoldersAsync(ct)).ToDictionary(l => l.Id);
+
+        return rows.Select(r => new FiledBook(r.Record, r.FileId, r.SeriesId, r.SeriesName, libraries[r.LibraryId].Name, libraries[r.LibraryId].Type,
+            libraries[r.LibraryId].Folders.Select(f => f.Path).ToList())).ToList();
+    }
+
     public async Task<IList<BookRecord>> GetBookRecordsForLibraryAsync(int libraryId, CancellationToken ct = default)
     {
         return await context.BookRecord.AsNoTracking().Where(r => r.LibraryId == libraryId).ToListAsync(ct);

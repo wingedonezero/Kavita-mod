@@ -101,6 +101,8 @@ public interface IOrganizerRepository
     Task MoveSeriesToLibraryAsync(Series series, int libraryId, CancellationToken ct = default);
     /// <summary>Names of the users with access to one library but not the other</summary>
     Task<IList<string>> GetUsersWithoutAccessAsync(int libraryId, int otherLibraryId, CancellationToken ct = default);
+    /// <summary>Books with a record that Kavita has scanned in, of one series or all; to be read only</summary>
+    Task<IList<FiledBook>> GetFiledBooksAsync(int? seriesId, CancellationToken ct = default);
     /// <summary>Records of a library's books, to be read only</summary>
     Task<IList<BookRecord>> GetBookRecordsForLibraryAsync(int libraryId, CancellationToken ct = default);
     /// <summary>Paths of every book with a record</summary>

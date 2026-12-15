@@ -1,0 +1,98 @@
+<ng-container *transloco="let t; prefix: 'naming-modal'">
+  <div class="modal-header">
+    <h4 class="modal-title">{{t('title')}}</h4>
+    <button type="button" class="btn-close" [attr.aria-label]="t('close')" (click)="modal.close()"></button>
+  </div>
+
+  <div class="modal-body">
+    <p>{{t('help')}}</p>
+    <details class="mb-4">
+      <summary>{{t('parts-title')}}</summary>
+      <p class="small text-muted mt-2 mb-1">{{t('parts-help')}}</p>
+      <dl class="row small mb-0">
+        @for (token of settings()?.tokens ?? []; track token) {
+          <dt class="col-sm-3"><code>{{'{' + token + '}'}}</code></dt><dd class="col-sm-9 mb-1">{{t('token-' + token)}}</dd>
+        }
+      </dl>
+    </details>
+
+    <form [formGroup]="form">
+      @for (key of keys; track key) {
+        <div class="mb-4">
+          <div class="d-flex align-items-center">
+            <label class="form-label me-auto mb-1" [for]="'naming-' + key">{{t('pattern-' + key)}}</label>
+            @if (settings() && !isDefault(key)) {
+              <button type="button" class="btn btn-link btn-sm p-0" (click)="reset(key)">{{t('reset')}}</button>
+            }
+          </div>
+          <input [id]="'naming-' + key" class="form-control font-monospace" type="text" [formControlName]="key" spellcheck="false" autocomplete="off"
+                 [class.is-invalid]="check()?.problems?.[key]" [attr.aria-describedby]="'naming-result-' + key">
+          <div [id]="'naming-result-' + key" class="small mt-1">
+            @for (problem of check()?.problems?.[key] ?? []; track problem) {
+              <div class="text-danger">{{problem}}</div>
+            }
+            @for (example of check()?.examples?.[key] ?? []; track $index) {
+              <div class="text-muted text-break">{{example}}</div>
+            }
+          </div>
+        </div>
+      }
+    </form>
+
+    <h5>{{t('rename-title')}}</h5>
+    <p class="small text-muted">{{t('rename-help')}}</p>
+    <button type="button" class="btn btn-secondary btn-sm" (click)="look()" [disabled]="changed() || looking() || done() !== null">
+      @if (looking()) {<span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>}
+      {{t('look')}}
+    </button>
+    @if (changed()) {<span class="small text-muted ms-2">{{t('save-first')}}</span>}
+
+    @for (problem of renameProblems(); track $index) {
+      <div class="small text-warning mt-2">{{problem}}</div>
+    }
+
+    @if (renames(); as list) {
+      @if (list.length === 0) {
+        <p class="mt-3 mb-0">{{t('nothing-to-rename')}}</p>
+      } @else {
+        @for (r of list; track r.seriesId) {
+          <div class="mt-3">
+            <div class="form-check">
+              <input class="form-check-input" type="checkbox" [id]="'rename-' + r.seriesId" [checked]="ticked().has(r.seriesId)" (change)="toggle(r)"
+                     [disabled]="changes(r) === 0 || done() !== null">
+              <label class="form-check-label" [for]="'rename-' + r.seriesId"><strong>{{r.seriesName}}</strong><span class="text-muted small ms-2">{{r.libraryName}}</span></label>
+            </div>
+            <div class="small text-break ms-4">
+              @if (r.newFolder !== null) {
+                <div><i class="fa-regular fa-folder me-1" aria-hidden="true"></i><span class="text-muted">{{r.folder}}</span>
+                  <i class="fa-solid fa-arrow-right mx-1" [attr.aria-label]="t('becomes')"></i>{{r.newFolder}}</div>
+              }
+              @if (r.files.length > 0) {
+                <details [open]="r.files.length < 4">
+                  <summary>{{t('files', {count: r.files.length})}}</summary>
+                  @for (f of r.files; track f.fileId) {
+                    <div class="mb-1"><span class="text-muted">{{f.name}}</span><br>
+                      <i class="fa-solid fa-arrow-right me-1" [attr.aria-label]="t('becomes')"></i>{{f.newName}}</div>
+                  }
+                </details>
+              }
+              @for (problem of r.problems; track problem) {<div class="text-warning">{{problem}}</div>}
+            </div>
+          </div>
+        }
+        <button type="button" class="btn btn-primary btn-sm mt-3" (click)="rename()" [disabled]="ticked().size === 0 || done() !== null || changed()">
+          @if (done() !== null) {<span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>}
+          {{done() === null ? t('rename', {count: ticked().size}) : t('renaming', {done: done(), count: ticked().size})}}
+        </button>
+      }
+    }
+  </div>
+
+  <div class="modal-footer">
+    <button type="button" class="btn btn-secondary" (click)="modal.close()">{{t('close')}}</button>
+    <button type="button" class="btn btn-primary" (click)="save()" [disabled]="!canSave()">
+      @if (saving()) {<span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>}
+      {{t('save')}}
+    </button>
+  </div>
+</ng-container>

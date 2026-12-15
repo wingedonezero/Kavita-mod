@@ -25,6 +25,9 @@
           <button class="btn btn-secondary btn-sm" type="button" (click)="openManagedFolders()">
             <i class="fa-solid fa-broom me-1" aria-hidden="true"></i>{{t('managed-folders')}}
           </button>
+          <button class="btn btn-secondary btn-sm" type="button" (click)="openNaming()">
+            <i class="fa-solid fa-signature me-1" aria-hidden="true"></i>{{t('naming')}}
+          </button>
           <button class="btn btn-primary btn-sm" type="button" (click)="load()" [disabled]="loading()">
             <i class="fa-solid fa-rotate me-1" aria-hidden="true"></i>{{t('refresh')}}
           </button>

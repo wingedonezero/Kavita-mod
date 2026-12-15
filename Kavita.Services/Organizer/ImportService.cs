@@ -14,6 +14,7 @@ using Kavita.Common.Extensions;
 using Kavita.Models.Entities;
 using Kavita.Models.Entities.Enums;
 using Kavita.Models.Organizer;
+using Kavita.Services.Organizer.Naming;
 using Kavita.Models.Parser;
 using Kavita.Services.Extensions;
 using Microsoft.Extensions.Logging;
@@ -330,22 +331,8 @@ public class ImportService(
         var libraryFolder = library.Folders.Select(f => f.Path).FirstOrDefault()
                             ?? throw new ArgumentException("The library has no folder");
         var m = draft.Metadata;
-        var date = m.ReleaseDate?.Trim();
-        var name = bookNamer.Build(new NamingInput
-        {
-            Kind = kind,
-            Series = m.Series,
-            Title = m.Title,
-            Volume = m.Volume,
-            Number = m.Number,
-            Year = string.IsNullOrEmpty(date) ? null : date[..Math.Min(4, date.Length)],
-            StartYear = draft.StartYear,
-            Publisher = m.Publisher,
-            Language = m.Language,
-            Edition = draft.Edition,
-            Crc32 = crc32,
-            Extension = extension,
-        });
+        var name = bookNamer.Build(NamingService.InputFor(m, kind, draft.StartYear, draft.Edition, crc32, extension),
+            await NamingService.LoadAsync(unitOfWork, ct));
 
         // A series already in this library keeps its folder; only a new series gets a folder from the pattern
         if (kind != BookKind.Single && string.IsNullOrWhiteSpace(draft.Edition) && !string.IsNullOrWhiteSpace(m.Series))
