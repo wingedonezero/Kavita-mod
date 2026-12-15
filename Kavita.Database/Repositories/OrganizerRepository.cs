@@ -130,6 +130,16 @@ public class OrganizerRepository(DataContext context) : IOrganizerRepository
         return rows.Select(r => (r.FilePath, r.DetailsJson)).ToList();
     }
 
+    public async Task<IList<BookRecord>> GetAllBookRecordsAsync(CancellationToken ct = default)
+    {
+        return await context.BookRecord.ToListAsync(ct);
+    }
+
+    public async Task<IList<string>> GetLibraryFolderPathsAsync(CancellationToken ct = default)
+    {
+        return await context.Library.SelectMany(l => l.Folders).Select(f => f.Path).ToListAsync(ct);
+    }
+
     public void AddBookRecord(BookRecord record)
     {
         context.BookRecord.Add(record);

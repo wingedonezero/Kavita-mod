@@ -35,6 +35,8 @@ public class BookRecord
     public required string DetailsJson { get; set; }
     /// <summary>Where each field came from, as JSON: field name → source (e.g. "ranobedb", "manual", "file")</summary>
     public string? SourcesJson { get; set; }
+    /// <summary>When the file was first found gone; null while it is there</summary>
+    public DateTime? MissingSinceUtc { get; set; }
     public DateTime CreatedUtc { get; set; }
     public DateTime UpdatedUtc { get; set; }
 }

@@ -9,6 +9,7 @@ using Hangfire;
 using Kavita.API.Database;
 using Kavita.API.Repositories;
 using Kavita.API.Services;
+using Kavita.API.Services.Organizer;
 using Kavita.API.Services.SignalR;
 using Kavita.Common.Helpers;
 using Kavita.Models.DTOs.Filtering.v2;
@@ -39,7 +40,8 @@ public class CleanupService(
     IDirectoryService directoryService,
     IImagePipeline imagePipeline,
     IImageFileService imageFileService,
-    IBackupService backupService)
+    IBackupService backupService,
+    IBookRecordUpkeep? bookRecords = null) // Kavita-mod
     : ICleanupService
 {
     private const int ImageBatchSize = 500;
@@ -69,6 +71,7 @@ public class CleanupService(
             (CleanupDebugExports, "Cleaning old debug exports"),
             (ConsolidateProgress, "Consolidating Progress Events"),
             (CleanupDbEntries, "Cleaning abandoned database rows"),
+            (CleanupBookRecords, "Cleaning records of books long gone"), // Kavita-mod
             (CleanupLogs, "Cleaning old logs"),
             (EnsureChapterProgressIsCapped, "Cleaning progress events that exceed 100%"),
             // Last, so the image rows of anything removed above are already unreferenced
@@ -102,6 +105,24 @@ public class CleanupService(
         await unitOfWork.TagRepository.RemoveAllTagNoLongerAssociated(ct);
         await unitOfWork.CollectionTagRepository.RemoveCollectionsWithoutSeries(ct);
         await unitOfWork.ReadingListRepository.RemoveReadingListsWithoutSeries(ct);
+    }
+
+    /// <summary>
+    /// Kavita-mod: a problem here must not stop the rest of the clean-up
+    /// </summary>
+    private async Task CleanupBookRecords(CancellationToken ct)
+    {
+        if (bookRecords == null) return;
+
+        try
+        {
+            await bookRecords.RemoveLongGoneAsync(ct);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            unitOfWork.OrganizerRepository.DiscardUnsavedChanges();
+            logger.LogError(ex, "Records of books long gone could not be cleaned");
+        }
     }
 
     private static Task QueueImageCleanup(CancellationToken ct)

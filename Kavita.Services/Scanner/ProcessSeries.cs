@@ -162,6 +162,7 @@ public class ProcessSeries(
             var fileInfos = parsedInfos.Where(info => !info.IsPlaceholder).ToList();
             var kept = KeptFiles.From(parsedInfos);
 
+            var bookIds = Organizer.SeriesIds.Of(series); // Kavita-mod
             chapterChanges = await ProcessParserInfos(new ProcessParserInfosArgs
             {
                 Settings = settings,
@@ -172,6 +173,7 @@ public class ProcessSeries(
                 MissingRoots = args.MissingRoots,
                 ForceUpdate = args.ForceUpdate,
             });
+            Organizer.SeriesIds.Fill(series, bookIds); // Kavita-mod: the series takes the ids its books agree on
             var chaptersMs = stepWatch.ElapsedMilliseconds;
 
             var missingRootFiles = series.Volumes

@@ -182,6 +182,9 @@ namespace Kavita.Database.Migrations
                     b.Property<int?>("MangaFileId")
                         .HasColumnType("INTEGER");
 
+                    b.Property<DateTime?>("MissingSinceUtc")
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("SourcesJson")
                         .HasColumnType("TEXT");
 

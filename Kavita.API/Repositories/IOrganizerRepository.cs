@@ -48,6 +48,10 @@ public interface IOrganizerRepository
     Task<IList<BookRecord>> GetBookRecordsByFingerprintAsync(string contentFingerprint, CancellationToken ct = default);
     /// <summary>Every record's path and details, for the scanner's lookup</summary>
     Task<IList<(string FilePath, string DetailsJson)>> GetAllBookRecordDetailsAsync(CancellationToken ct = default);
+    /// <summary>Every record, to be changed</summary>
+    Task<IList<BookRecord>> GetAllBookRecordsAsync(CancellationToken ct = default);
+    /// <summary>The folders of every library</summary>
+    Task<IList<string>> GetLibraryFolderPathsAsync(CancellationToken ct = default);
     void AddBookRecord(BookRecord record);
 
     /// <summary>Forgets every change not yet saved, so a failed save is not tried again by the next one</summary>
