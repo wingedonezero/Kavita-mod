@@ -80,6 +80,7 @@ public partial class RanobeDbProvider : IMetadataProvider, ISeriesMetadataProvid
                 ProviderUrl = $"https://ranobedb.org/series/{s.Int("id")}",
                 BookCount = s.Int("c_num_books") ?? 0,
                 OriginalLanguage = s.Str("olang"),
+                SeriesType = "light-novel",
             })
             .ToList();
     }
@@ -107,6 +108,7 @@ public partial class RanobeDbProvider : IMetadataProvider, ISeriesMetadataProvid
             ProviderUrl = $"https://ranobedb.org/series/{id}",
             BookCount = books.Count,
             OriginalLanguage = series.Str("olang"),
+            SeriesType = "light-novel",
             OriginalTitleLatin = series.Str("romaji_orig") ?? series.Str("romaji"),
             Books = books.Select(book =>
             {

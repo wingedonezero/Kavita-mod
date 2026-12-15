@@ -10,10 +10,13 @@ export enum LibraryType {
     /**
      * Comic (Legacy)
      */
-    ComicVine = 5
+    ComicVine = 5,
+    /** Kavita-mod: Korean and Chinese comics, handled like Manga */
+    Manhwa = 100,
+    Manhua = 101
 }
 
-export const allLibraryTypes = [LibraryType.Manga, LibraryType.ComicVine, LibraryType.Comic, LibraryType.Book, LibraryType.LightNovel, LibraryType.Images];
+export const allLibraryTypes = [LibraryType.Manga, LibraryType.Manhwa, LibraryType.Manhua, LibraryType.ComicVine, LibraryType.Comic, LibraryType.Book, LibraryType.LightNovel, LibraryType.Images];
 
 export interface LiteLibrary {
   id: number;

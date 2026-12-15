@@ -35,4 +35,14 @@ public enum LibraryType
     /// </summary>
     [Description("Comic")]
     ComicVine = 5,
+    /// <summary>
+    /// Kavita-mod: Korean comics. Handled like Manga. Numbered well away from Kavita's own types, which may grow
+    /// </summary>
+    [Description("Manhwa")]
+    Manhwa = 100,
+    /// <summary>
+    /// Kavita-mod: Chinese comics. Handled like Manga
+    /// </summary>
+    [Description("Manhua")]
+    Manhua = 101,
 }

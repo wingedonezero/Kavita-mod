@@ -97,6 +97,8 @@ interface CompareRow {
   use: boolean;
 }
 
+import {suggestLibrary} from '../library-suggestion';
+
 /**
  * Kavita-mod: edit the details of a file waiting in Import, choose its library and see the name it would get.
  * Saves a draft only; nothing is written to the file until Apply.
@@ -339,7 +341,10 @@ export class ImportEditModalComponent implements OnInit {
 
   ngOnInit() {
     this.libraryService.getLibraries().pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe(libraries => this.libraries.set(libraries));
+      .subscribe(libraries => {
+        this.libraries.set(libraries);
+        this.suggestLibrary();
+      });
     this.organizerService.getProviders().pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(providers => this.providers.set(providers));
 
@@ -386,6 +391,7 @@ export class ImportEditModalComponent implements OnInit {
       this.isbnControl.setValue(m.isbn ?? '');
       if (this.isLibraryBook) this.editForm.controls.libraryId.disable({emitEvent: false});
       this.loading.set(false);
+      this.suggestLibrary();
       this.refreshPreview();
     }});
 
@@ -478,6 +484,15 @@ export class ImportEditModalComponent implements OnInit {
    * Copies the ticked fields from the match into the form, and lists what went where (many fields are on tabs other
    * than General). Nothing is written to the file until Save.
    */
+  /** A book from Import with no library yet gets the one that fits what the provider says it is; it can be changed */
+  private suggestLibrary() {
+    const library = this.editForm.controls.libraryId;
+    if (this.isLibraryBook || this.loading() || library.value != null) return;
+    const type = String((this.editForm.getRawValue() as Record<string, unknown>)['seriesType'] ?? '');
+    const suggested = suggestLibrary(this.libraries(), type);
+    if (suggested !== null) library.setValue(suggested);
+  }
+
   useSelected() {
     const match = this.match();
     if (!match) return;
@@ -492,6 +507,8 @@ export class ImportEditModalComponent implements OnInit {
     // Anything the form has no box for comes along whole
     this.extra = {...this.extra, ...this.extraFields(match.metadata)};
     this.providerIds[match.provider] = match.providerId;
+
+    this.suggestLibrary();
 
     this.usedFields.set(ticked.map(r => ({field: r.field, tab: this.tabOf(r.field)})));
     // "Now" shows the form as it is now; what is left are only the fields not taken

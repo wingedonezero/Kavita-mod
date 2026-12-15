@@ -15,6 +15,13 @@ export interface OrganizerLogEntry {
   newPath: string | null;
 }
 
+/** The folder a new library gets inside the Books folder */
+export interface NewLibraryFolder {
+  path: string;
+  hasFiles: boolean;
+  problem: string | null;
+}
+
 export interface ManagedFolders {
   managed: string[];
   notManaged: string[];
@@ -274,6 +281,7 @@ export interface MetadataSeries {
   bookCount: number;
   originalLanguage: string | null;
   originalTitleLatin: string | null;
+  seriesType: string | null;
   /** e.g. "Manhwa · Completed · 9 volumes" */
   note: string | null;
   /** True when the provider lists each volume (RanobeDB); false when it knows only the series (AniList) */

@@ -231,6 +231,31 @@ public class ManagedLibraries(ILogger<ManagedLibraries> logger, IUnitOfWork unit
         });
     }
 
+    public async Task<NewLibraryFolderDto?> FolderForNewAsync(string? name, CancellationToken ct = default)
+    {
+        var books = await BooksFolderAsync(ct);
+        if (books == null) return null;
+
+        var folder = NameCleaner.CleanComponent(name ?? string.Empty);
+        var path = Parser.NormalizePath(Path.Join(books, folder)).TrimEnd('/');
+        if (folder.Length == 0) return new NewLibraryFolderDto(path, false, "Give the library a name");
+        if (folder.Equals(ImportService.ImportFolderName, StringComparison.OrdinalIgnoreCase))
+        {
+            return new NewLibraryFolderDto(path, false, $"{folder} is the folder new books wait in; choose another name");
+        }
+
+        // Nor one that holds, or is inside, the folder of another library
+        var other = (await unitOfWork.OrganizerRepository.GetLibrariesWithFoldersAsync(ct)).FirstOrDefault(l => l.Folders.Any(f =>
+        {
+            var used = Parser.NormalizePath(Path.GetFullPath(f.Path)).TrimEnd('/');
+            return used == path || used.StartsWith(path + "/", StringComparison.Ordinal) ||
+                   (used != Parser.NormalizePath(books) && path.StartsWith(used + "/", StringComparison.Ordinal));
+        }));
+
+        return new NewLibraryFolderDto(path, Directory.Exists(path) && Directory.EnumerateFileSystemEntries(path).Any(),
+            other == null ? null : $"The library {other.Name} already uses {path}");
+    }
+
     private async Task<IList<string>> DeleteListAsync(CancellationToken ct) =>
         (await unitOfWork.OrganizerRepository.GetSettingAsync(DeleteListKey, ct) ?? string.Empty)
         .Split('\n', StringSplitOptions.RemoveEmptyEntries).ToList();

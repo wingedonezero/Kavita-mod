@@ -12,6 +12,17 @@
         <div class="mb-1"><strong>{{t('not-managed')}}</strong> {{f.notManaged.join(', ')}}</div>
       }
 
+      @if (missing().length > 0) {
+        <div class="d-flex flex-wrap align-items-center gap-2 mt-3">
+          <strong>{{t('missing')}}</strong>
+          @for (library of missing(); track library.type) {
+            <button type="button" class="btn btn-secondary btn-sm" (click)="add(library.type)" [attr.aria-label]="t('add', {name: library.name})">
+              <i class="fa-solid fa-plus me-1" aria-hidden="true"></i>{{library.name}}
+            </button>
+          }
+        </div>
+      }
+
       <h5 class="mt-4">{{t('delete-title')}}</h5>
       <p class="small text-muted" id="delete-list-help">{{t('delete-help')}}</p>
       <textarea class="form-control font-monospace" rows="4" [formControl]="deleteList"

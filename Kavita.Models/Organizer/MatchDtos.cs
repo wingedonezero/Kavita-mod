@@ -81,6 +81,8 @@ public sealed record MetadataSeriesDto
     public string? OriginalLanguage { get; init; }
     /// <summary>The original title in Latin letters, which titles of books not out in the asked language often start with</summary>
     public string? OriginalTitleLatin { get; init; }
+    /// <summary>manga, manhwa, manhua, light-novel or oel, as in BookMetadata; suggests the library</summary>
+    public string? SeriesType { get; init; }
     /// <summary>A short description to tell similar results apart, e.g. "Manhwa · Korea · Finished · 9 volumes"</summary>
     public string? Note { get; init; }
     /// <summary>

@@ -68,7 +68,7 @@ public partial class EntityNamingService : IEntityNamingService
             LibraryType.Book => string.Format(bookLabel, title).Trim(),
             LibraryType.LightNovel => string.Format(bookLabel, range).Trim(),
             LibraryType.Comic or LibraryType.ComicVine => string.Format(issueLabel, hashMark, range).Trim(),
-            LibraryType.Manga or LibraryType.Image => string.Format(chapterLabel, range).Trim(),
+            LibraryType.Manga or LibraryType.Manhwa or LibraryType.Manhua or LibraryType.Image => string.Format(chapterLabel, range).Trim(),
             _ => string.Format(chapterLabel, range).Trim()
         };
 

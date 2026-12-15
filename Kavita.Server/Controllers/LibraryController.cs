@@ -48,7 +48,8 @@ public class LibraryController(
     IEventHub eventHub,
     ILibraryWatcher libraryWatcher,
     IEasyCachingProviderFactory cachingProviderFactory,
-    ILocalizationService localizationService)
+    ILocalizationService localizationService,
+    Kavita.API.Services.Organizer.IManagedLibraries managedLibraries) // Kavita-mod
     : BaseApiController
 {
     private readonly IEasyCachingProvider _libraryCacheProvider = cachingProviderFactory.GetCachingProvider(EasyCacheProfiles.Library);
@@ -71,8 +72,19 @@ public class LibraryController(
 
         ValidateMetadataProvider(dto.Type, dto.MetadataProvider);
 
+        // Kavita-mod: without a chosen folder, the library gets its own inside the Books folder
+        var folders = dto.Folders.ToList();
+        if (folders.Count == 0)
+        {
+            var folder = await managedLibraries.FolderForNewAsync(dto.Name, ct);
+            if (folder == null) return BadRequest("Choose a folder, or set the Books folder on the Import page first");
+            if (folder.Problem != null) return BadRequest(folder.Problem);
+            System.IO.Directory.CreateDirectory(folder.Path);
+            folders.Add(folder.Path);
+        }
+
         var library = new LibraryBuilder(dto.Name, dto.Type)
-            .WithFolders(dto.Folders.Select(x => new FolderPath {Path = x}).Distinct().ToList())
+            .WithFolders(folders.Select(x => new FolderPath {Path = x}).Distinct().ToList())
             .WithFolderWatching(dto.FolderWatching)
             .WithIncludeInDashboard(dto.IncludeInDashboard)
             .WithManageCollections(dto.ManageCollections)

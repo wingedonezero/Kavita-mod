@@ -242,6 +242,15 @@ public class OrganizerController(IImportService importService, IImportApplyServi
     }
 
     /// <summary>
+    /// The folder a new library of this name gets inside the Books folder; nothing when no Books folder is set
+    /// </summary>
+    [HttpGet("library-folder")]
+    public async Task<ActionResult<NewLibraryFolderDto?>> GetLibraryFolder([FromQuery] string? name)
+    {
+        return Ok(await managedLibraries.FolderForNewAsync(name, HttpContext.RequestAborted));
+    }
+
+    /// <summary>
     /// Sets the extra file names and extensions that are deleted when found in a managed library
     /// </summary>
     [HttpPost("managed-folders/delete-list")]

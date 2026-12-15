@@ -45,6 +45,15 @@
                 {{LibraryTypeValue | libraryTypeSubtitle}}
               </div>
             </div>
+            <!-- Kavita-mod: a new library's own folder in the Books folder -->
+            @if (usesOwnFolder() && libraryForm.get('name')!.value.trim()) {
+              @if (ownFolder()!.problem; as problem) {
+                <p class="text-warning mb-0">{{problem}}</p>
+              } @else {
+                <p class="mb-0">{{t('own-folder')}} <code>{{ownFolder()!.path}}</code></p>
+                @if (ownFolder()!.hasFiles) {<p class="text-warning small mb-0">{{t('own-folder-has-files')}}</p>}
+              }
+            }
             @if (!isAddLibrary()) {
               <div>
                 {{t('last-scanned-label')}}
@@ -63,6 +72,9 @@
               <p class="alert alert-warning">{{t('files-at-root-warning')}}</p>
             }
 
+            @if (usesOwnFolder()) {
+              <p>{{t('own-folder')}} <code>{{ownFolder()!.path}}</code>. {{t('own-folder-other')}}</p>
+            }
             <p>{{t('folder-description')}}</p>
             <ul class="list-group list-group-flush" style="width: 100%">
               @for(folder of selectedFolders; track folder) {
@@ -256,13 +268,19 @@
     </div>
   </form>
   <div class="modal-footer">
+    @if (!isAddLibrary()) {
     <button type="button" class="btn btn-light" (click)="forceScan()" [placement]="'above'"
             [ngbTooltip]="t('force-scan-tooltip')">{{t('force-scan')}}</button>
+    }
     <button type="button" class="btn btn-light" (click)="reset()">{{t('reset')}}</button>
     <button type="button" class="btn btn-secondary" (click)="close()">{{t('cancel')}}</button>
 
     @if (isAddLibrary() && setupStep !== 3) {
-      <button type="button" class="btn btn-primary" (click)="nextStep()" [disabled]="isNextDisabled() || libraryForm.invalid">{{t('next')}}</button>
+      <button type="button" class="btn" [class.btn-primary]="!usesOwnFolder()" [class.btn-secondary]="usesOwnFolder()"
+              (click)="nextStep()" [disabled]="isNextDisabled() || libraryForm.invalid">{{t('next')}}</button>
+      @if (usesOwnFolder()) {
+        <button type="button" class="btn btn-primary" [disabled]="isDisabled()" (click)="save()">{{t('create')}}</button>
+      }
     } @else {
       <button type="button" class="btn btn-primary" [disabled]="isDisabled()" (click)="save()">{{t('save')}}</button>
     }

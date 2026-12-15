@@ -1,4 +1,4 @@
-import {ChangeDetectionStrategy, Component, DestroyRef, inject, OnInit, signal} from '@angular/core';
+import {ChangeDetectionStrategy, Component, computed, DestroyRef, inject, OnInit, signal} from '@angular/core';
 import {takeUntilDestroyed} from '@angular/core/rxjs-interop';
 import {DatePipe} from '@angular/common';
 import {FormControl, ReactiveFormsModule} from '@angular/forms';
@@ -8,6 +8,12 @@ import {ToastrService} from '@openng/ngx-toastr';
 import {OrganizerService} from '../../_services/organizer.service';
 import {ManagedFolders} from '../../_models/organizer/import';
 import {UtcToLocalDatePipe} from '../../_pipes/utc-to-locale-date.pipe';
+import {LibraryService} from '../../_services/library.service';
+import {ModalService} from '../../_services/modal.service';
+import {editModal} from '../../_models/modal/modal-options';
+import {Library, LibraryType} from '../../_models/library/library';
+import {LibrarySettingsModalComponent} from '../../sidenav/_modals/library-settings-modal/library-settings-modal.component';
+import {BASE_LIBRARIES} from '../library-suggestion';
 
 /**
  * Kavita-mod: which libraries are managed, the files deleted on sight, and what was moved or deleted lately
@@ -24,12 +30,38 @@ export class ManagedFoldersModalComponent implements OnInit {
   private readonly toastr = inject(ToastrService);
   private readonly destroyRef = inject(DestroyRef);
 
+  private readonly libraryService = inject(LibraryService);
+  private readonly modalService = inject(ModalService);
+
   folders = signal<ManagedFolders | null>(null);
+  libraries = signal<Library[] | null>(null);
+  /** The usual libraries there is none of yet; either comic type will do for comics */
+  missing = computed(() => {
+    const have = this.libraries()?.map(l => l.type);
+    if (!have) return [];
+    return BASE_LIBRARIES.filter(b => !have.includes(b.type) && !(b.type === LibraryType.ComicVine && have.includes(LibraryType.Comic)));
+  });
   /** One entry per line */
   deleteList = new FormControl('', {nonNullable: true});
 
   ngOnInit() {
     this.organizerService.getManagedFolders().pipe(takeUntilDestroyed(this.destroyRef)).subscribe(f => this.show(f));
+    this.loadLibraries();
+  }
+
+  private loadLibraries() {
+    this.libraryService.getLibraries().pipe(takeUntilDestroyed(this.destroyRef)).subscribe(l => this.libraries.set(l));
+  }
+
+  /** Opens Kavita's own window for a new library, filled in */
+  add(type: LibraryType) {
+    const ref = this.modalService.open(LibrarySettingsModalComponent, editModal());
+    ref.componentInstance.library = undefined;
+    ref.componentInstance.presetType = type;
+    ref.closed.subscribe(() => {
+      this.loadLibraries();
+      this.organizerService.getManagedFolders().subscribe(f => this.folders.set(f));
+    });
   }
 
   save() {

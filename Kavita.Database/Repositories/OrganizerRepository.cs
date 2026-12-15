@@ -325,6 +325,8 @@ public class OrganizerRepository(DataContext context) : IOrganizerRepository
     {
         return await context.Library
             .Include(l => l.Folders)
+            .Include(l => l.LibraryFileTypes)
+            .AsSplitQuery()
             .AsNoTracking()
             .FirstOrDefaultAsync(l => l.Id == libraryId, ct);
     }

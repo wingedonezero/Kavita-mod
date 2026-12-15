@@ -13,6 +13,10 @@ export class LibraryTypeSubtitlePipe implements PipeTransform {
     switch (value) {
       case LibraryType.Manga:
         return translate('library-type-subtitle-pipe.manga');
+      case LibraryType.Manhwa:
+        return translate('library-type-subtitle-pipe.manhwa');
+      case LibraryType.Manhua:
+        return translate('library-type-subtitle-pipe.manhua');
       case LibraryType.Comic:
         return translate('library-type-subtitle-pipe.comic');
       case LibraryType.Book:

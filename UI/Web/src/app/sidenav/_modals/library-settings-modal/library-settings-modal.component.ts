@@ -22,7 +22,7 @@ import {
   NgbTooltip
 } from '@ng-bootstrap/ng-bootstrap';
 import {ToastrService} from '@openng/ngx-toastr';
-import {debounceTime, distinctUntilChanged, switchMap, tap} from 'rxjs';
+import {filter, startWith, debounceTime, distinctUntilChanged, switchMap, tap} from 'rxjs';
 import {takeUntilDestroyed, toSignal} from "@angular/core/rxjs-interop";
 import {NgTemplateOutlet} from "@angular/common";
 import {SentenceCasePipe} from "../../../_pipes/sentence-case.pipe";
@@ -70,6 +70,10 @@ import {TypeaheadSettingsFactoryService} from "../../../typeahead-settings-facto
 import {FormFieldDirective} from "../../../_directives/form-field.directive";
 import {ValidationErrorsComponent} from "../../../shared/_components/validation-errors/validation-errors.component";
 
+import {OrganizerService} from "../../../_services/organizer.service";
+import {NewLibraryFolder} from "../../../_models/organizer/import";
+import {BASE_LIBRARIES} from "../../../organizer/library-suggestion";
+
 enum StepID {
   General = 0,
   Folder = 1,
@@ -110,6 +114,11 @@ export class LibrarySettingsModalComponent implements OnInit {
   protected readonly libraryTypePipe = new LibraryTypePipe();
 
   @Input({required: true}) library!: Library | undefined;
+  /** Kavita-mod: a new library starts with this type and its usual name */
+  @Input() presetType: LibraryType | null = null;
+  private readonly organizerService = inject(OrganizerService);
+  /** Kavita-mod: the folder a new library gets inside the Books folder, unless another is chosen; null without a Books folder */
+  ownFolder = signal<NewLibraryFolder | null>(null);
 
   active = Tabs.General;
   chooserConfig = signal<CoverImageChooserConfig>({});
@@ -209,6 +218,7 @@ export class LibrarySettingsModalComponent implements OnInit {
     this.libraryForm.get('name')?.valueChanges.pipe(
       debounceTime(100),
       distinctUntilChanged(),
+      filter(name => name.trim() !== ''), // Kavita-mod: the server refuses an empty name, which ended this check
       switchMap(name => this.libraryService.libraryNameExists(name)),
       tap(exists => {
         const isExistingName = this.libraryForm.get('name')?.value === this.library?.name;
@@ -223,6 +233,20 @@ export class LibrarySettingsModalComponent implements OnInit {
       ).subscribe();
 
 
+    // Kavita-mod: a new library's own folder follows its name
+    if (this.library === undefined) {
+      this.libraryForm.get('name')!.valueChanges.pipe(
+        startWith(''),
+        debounceTime(150),
+        switchMap(name => this.organizerService.getLibraryFolder(name)),
+        takeUntilDestroyed(this.destroyRef)
+      ).subscribe(folder => {
+        const first = this.ownFolder() === null;
+        this.ownFolder.set(folder);
+        if (first) this.readEveryBookFormat();
+      });
+    }
+
     this.languageSettings.set(this.typeaheadSettingFactoryService.forLanguage({id: 'language', currentSelectedLanguage: this.library?.defaultLanguage,
       overrides: {
         showLocked: false
@@ -236,6 +260,8 @@ export class LibrarySettingsModalComponent implements OnInit {
         const libType = parseInt(type + '', 10) as LibraryType;
         switch (libType) {
           case LibraryType.Manga:
+          case LibraryType.Manhwa:
+          case LibraryType.Manhua:
             this.libraryForm.get(FileTypeGroup.Archive + '')?.setValue(true);
             this.libraryForm.get(FileTypeGroup.Images + '')?.setValue(true);
             this.libraryForm.get(FileTypeGroup.Pdf + '')?.setValue(false);
@@ -277,6 +303,10 @@ export class LibrarySettingsModalComponent implements OnInit {
         }
 
         this.libraryForm.get('allowMetadataMatching')?.setValue(false); // Kavita-mod
+        if (this.isAddLibrary()) {
+          this.fillInUsualName(libType);
+          this.readEveryBookFormat();
+        }
 
         this.cdRef.markForCheck();
       }),
@@ -322,6 +352,7 @@ export class LibrarySettingsModalComponent implements OnInit {
       for(let fileTypeGroup of allFileTypeGroup) {
         this.libraryForm.addControl(fileTypeGroup + '', new FormControl(true, []));
       }
+      if (this.presetType !== null) this.libraryForm.get('type')?.setValue(this.presetType);
     }
 
     if (this.excludePatterns.length === 0) {
@@ -329,6 +360,29 @@ export class LibrarySettingsModalComponent implements OnInit {
     }
 
     this.cdRef.markForCheck();
+  }
+
+  /** Kavita-mod: the type's usual name, unless another has been typed */
+  private fillInUsualName(type: LibraryType) {
+    const name = this.libraryForm.get('name')!;
+    if (name.value.trim() !== '' && !BASE_LIBRARIES.some(b => b.name === name.value)) return;
+    name.setValue(BASE_LIBRARIES.find(b => b.type === type)?.name ?? '');
+  }
+
+  /**
+   * Kavita-mod: a library in the Books folder only holds what was filed there, so it reads every book format;
+   * otherwise a book could be filed and never show up. Loose pictures only suit an image library.
+   */
+  private readEveryBookFormat() {
+    if (this.ownFolder() === null) return;
+    const images = this.LibraryTypeValue === LibraryType.Images;
+    for (const group of allFileTypeGroup) this.libraryForm.get(group + '')?.setValue((group === FileTypeGroup.Images) === images);
+    this.cdRef.markForCheck();
+  }
+
+  /** Kavita-mod: whether the new library will get its own folder in the Books folder */
+  usesOwnFolder() {
+    return this.isAddLibrary() && this.ownFolder() !== null && this.selectedFolders.length === 0;
   }
 
   updateLanguage(languages: Array<Language>) {
@@ -348,7 +402,8 @@ export class LibrarySettingsModalComponent implements OnInit {
       }
     }
 
-    return !(this.libraryForm.valid && this.selectedFolders.length > 0 && selectedFileTypes.length > 0);
+    const hasFolder = this.selectedFolders.length > 0 || (this.usesOwnFolder() && !this.ownFolder()!.problem);
+    return !(this.libraryForm.valid && hasFolder && selectedFileTypes.length > 0);
   }
 
   reset() {
@@ -457,7 +512,7 @@ export class LibrarySettingsModalComponent implements OnInit {
       case StepID.General:
         return this.libraryForm.get('name')?.invalid || this.libraryForm.get('type')?.invalid;
       case StepID.Folder:
-        return this.selectedFolders.length === 0;
+        return this.selectedFolders.length === 0 && !this.usesOwnFolder();
       case StepID.Cover:
         return false; // Covers are optional
       case StepID.Advanced:

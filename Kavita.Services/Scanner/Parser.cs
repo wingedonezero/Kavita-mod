@@ -877,7 +877,7 @@ public static partial class Parser
     {
         return type switch
         {
-            LibraryType.Manga => ParseMangaSeries(filename),
+            LibraryType.Manga or LibraryType.Manhwa or LibraryType.Manhua => ParseMangaSeries(filename),
             LibraryType.Comic => ParseComicSeries(filename),
             LibraryType.Book => ParseMangaSeries(filename),
             LibraryType.Image => ParseMangaSeries(filename),
@@ -891,7 +891,7 @@ public static partial class Parser
     {
         return type switch
         {
-            LibraryType.Manga => ParseMangaVolume(filename),
+            LibraryType.Manga or LibraryType.Manhwa or LibraryType.Manhua => ParseMangaVolume(filename),
             LibraryType.Comic => ParseComicVolume(filename),
             LibraryType.Book => ParseMangaVolume(filename),
             LibraryType.Image => ParseMangaVolume(filename),
@@ -905,7 +905,7 @@ public static partial class Parser
     {
         return type switch
         {
-            LibraryType.Manga => ParseMangaChapter(filename),
+            LibraryType.Manga or LibraryType.Manhwa or LibraryType.Manhua => ParseMangaChapter(filename),
             LibraryType.Comic => ParseComicChapter(filename),
             LibraryType.Book => ParseMangaChapter(filename),
             LibraryType.Image => ParseMangaChapter(filename),

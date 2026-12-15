@@ -15,6 +15,7 @@ using Kavita.Models.Entities;
 using Kavita.Models.Entities.Enums;
 using Kavita.Models.Organizer;
 using Kavita.Models.Parser;
+using Kavita.Services.Extensions;
 using Microsoft.Extensions.Logging;
 using Parser = Kavita.Services.Scanner.Parser;
 
@@ -294,6 +295,14 @@ public class ImportService(
             var kind = draft.Kind ?? DefaultKind(library.Type, draft.Metadata);
             // A CBR, CB7 or CBT is repacked as CBZ on Apply
             var extension = ArchiveConverter.NeedsConversion(path) ? ".cbz" : Path.GetExtension(path);
+            if (!CanRead(library, extension))
+            {
+                return new ImportNamePreviewDto
+                {
+                    LibraryFolder = Parser.NormalizePath(libraryFolder),
+                    Error = $"{library.Name} is not set to read {extension.TrimStart('.').ToUpperInvariant()} files, so the book would not show up there",
+                };
+            }
             var (folder, name, existing) = await BuildTargetAsync(draft, library, kind, "CRC32", extension, ct);
             if (existing && seriesFolders != null &&
                 await seriesFolders.PreviewAsync(Path.Join(folder, name.Folder), null, draft.StartYear, ct) is { } renamed)
@@ -356,6 +365,11 @@ public class ImportService(
 
         return (libraryFolder, name, false);
     }
+
+    /// <summary>Whether a scan of the library takes in files of this kind</summary>
+    private static bool CanRead(Library library, string extension) => library.LibraryFileTypes.Count == 0 || library.LibraryFileTypes
+        .Any(t => System.Text.RegularExpressions.Regex.IsMatch(extension, t.FileTypeGroup.GetRegex(),
+            System.Text.RegularExpressions.RegexOptions.IgnoreCase, TimeSpan.FromSeconds(1)));
 
     /// <summary>
     /// The folder of a series Kavita does not know by this name: a comic series, which Kavita calls "Batman (2016)", or

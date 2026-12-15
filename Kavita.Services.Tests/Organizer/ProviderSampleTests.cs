@@ -89,7 +89,8 @@ public class ProviderSampleTests
         http.ForCallsTo("*/series/3938").RespondWith(Sample("mangabaka-series-3938.json"));
         var provider = new MangaBakaProvider();
         // The series is read first, as the series window does, so the provider knows which series the work is in
-        await provider.GetSeriesAsync(new MetadataDetailsRequestDto { Provider = "mangabaka", ProviderId = "3938" });
+        var series = await provider.GetSeriesAsync(new MetadataDetailsRequestDto { Provider = "mangabaka", ProviderId = "3938" });
+        Assert.Equal("manhwa", series!.SeriesType); // suggests the Manhwa library
 
         var match = await provider.GetDetailsAsync(new MetadataDetailsRequestDto
         {
