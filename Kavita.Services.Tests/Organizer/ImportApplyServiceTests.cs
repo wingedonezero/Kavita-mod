@@ -938,4 +938,23 @@ public class ImportApplyServiceTests(ITestOutputHelper output) : AbstractDbTest(
         await naming.SaveAsync(new NamingPatterns { SeriesFolder = "{Series}< [{StartYear}]>" });
         Assert.All(await naming.PreviewRenamesAsync(), p => Assert.Null(p.NewFolder));
     }
+
+    /// <summary>The file holds the sort name; the record and the editor do not, so a later rename leaves nothing stale</summary>
+    [Fact]
+    public async Task SortName_IsWrittenIntoTheFile_AndFollowsARename()
+    {
+        var service = await Setup();
+        var path = await FileBook(service, "1", "1994", "The Witcher");
+        Assert.Equal("Witcher, The", _archive.GetComicInfo(path)!.SeriesSort);
+        Assert.Null(Kavita.Services.Organizer.Metadata.BookMetadataReader.Read(path).Current!.SeriesSort);
+        var (_, file) = await AddToLibrary(path, "The Witcher");
+        var books = LibraryBooks();
+        var draft = (await books.GetAsync(file.Id)).Draft;
+        Assert.Null(draft.Metadata.SeriesSort);
+        Assert.Equal("Witcher, The", (await books.PreviewNameAsync(draft)).SeriesSort);
+
+        var renamed = await books.SaveAsync(draft with { Metadata = draft.Metadata with { Series = "Geralt" } });
+        Assert.True(renamed.Success, renamed.Error);
+        Assert.True(string.IsNullOrEmpty(_archive.GetComicInfo(renamed.TargetPath!)!.SeriesSort));
+    }
 }

@@ -52,6 +52,22 @@ public static class BookMetadataReader
     /// </summary>
     public static FileDetailsDto Read(string path)
     {
+        var read = ReadAll(path);
+        if (read.Current is not { } m) return read;
+
+        // A sort name that only moves the article is worked out from the name; kept as a value it would outlive a rename
+        return read with
+        {
+            Current = m with
+            {
+                TitleSort = m.TitleSort == SortNames.For(m.Title, m.Language) ? null : m.TitleSort,
+                SeriesSort = m.SeriesSort == SortNames.For(m.Series, m.Language) ? null : m.SeriesSort,
+            },
+        };
+    }
+
+    private static FileDetailsDto ReadAll(string path)
+    {
         var extension = Path.GetExtension(path).ToLowerInvariant();
         if (ArchiveConverter.NeedsConversion(path))
         {

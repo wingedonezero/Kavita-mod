@@ -8,6 +8,7 @@ using Kavita.API.Database;
 using Kavita.Models.Entities;
 using Kavita.Models.Entities.Enums;
 using Kavita.Models.Organizer;
+using Kavita.Services.Organizer.Metadata;
 using Parser = Kavita.Services.Scanner.Parser;
 
 namespace Kavita.Services.Organizer;
@@ -143,7 +144,9 @@ public static class BookFiling
     public static BookMetadata ForWriting(BookMetadata m) => m with
     {
         Title = m.Title ?? string.Empty,
+        TitleSort = Blank(m.TitleSort) ?? SortNames.For(m.Title, m.Language) ?? string.Empty,
         Series = m.Series ?? string.Empty,
+        SeriesSort = Blank(m.SeriesSort) ?? SortNames.For(m.Series, m.Language) ?? string.Empty,
         Volume = m.Volume ?? string.Empty,
         Number = m.Number ?? string.Empty,
         Writers = m.Writers ?? [],
@@ -157,4 +160,6 @@ public static class BookFiling
         Genres = MetadataText.FixCase(m.Genres) ?? [],
         Tags = MetadataText.FixCase(m.Tags) ?? [],
     };
+
+    private static string? Blank(string? value) => string.IsNullOrWhiteSpace(value) ? null : value;
 }

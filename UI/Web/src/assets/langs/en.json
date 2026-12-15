@@ -2076,6 +2076,7 @@
         "match-came-back": "Its place in the library"
     },
     "series-edit-modal": {
+        "automatic": "Automatic: \"The Witcher\" sorts as \"Witcher, The\"",
         "field-series": "Series name",
         "field-seriesSort": "Series sort name",
         "field-localizedSeries": "Series in its original script",
@@ -2302,6 +2303,7 @@
         "series-only": "{{provider}} knows the series, not its volumes: each file keeps its own volume number and gets the series' details"
     },
     "import-edit-modal": {
+        "automatic": "{{value}} (automatic)",
         "save-take-match": "A {{provider}} match is open with {{count}} fields ticked. OK puts them into this book and saves. Cancel goes back without saving: untick them, or go back to the results, to save without them.",
         "save-failed": "Could not save",
         "cover-failed": "The details were saved, but the cover could not be uploaded",
@@ -2588,8 +2590,8 @@
         "enable-metadata-tooltip": "Allow Kavita to read metadata files which override filename parsing. Disable this for pure PDF libraries when having grouping issues.",
         "metadata-provider-label": "Metadata Provider",
         "metadata-provider-tooltip": "Select the source Kavita+ pulls metadata from.",
-        "remove-prefix-for-sortname-label": "Remove common prefixes for Sort Name",
-        "remove-prefix-for-sortname-tooltip": "Kavita will remove common prefixes like 'The', 'A', 'An' from titles for sort name. Does not override set metadata.",
+        "remove-prefix-for-sortname-label": "Sort without The, A or An",
+        "remove-prefix-for-sortname-tooltip": "\"The Witcher\" sorts under W. Uses the articles of the book's own language. A sort name you type yourself is always used.",
         "inherit-web-links-label": "Inherit web links from first chapter",
         "inherit-web-links-tooltip": "Should series inherit web links from their first chapter",
         "default-language-label": "Default language",

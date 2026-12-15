@@ -216,14 +216,16 @@ public class ProcessSeries(
 
             // After UpdateSeriesMetadata so the language has updated
             var removePrefix = library.RemovePrefixForSortName;
-            var sortName = removePrefix ? BookSortTitlePrefixHelper.GetSortTitle(series.Name, series.Metadata.Language) : series.Name;
+            // Kavita-mod: the article moves to the end ("Witcher, The"), by the articles of the series' own language
+            var sortName = (removePrefix ? Organizer.Metadata.SortNames.For(series.Name, series.Metadata.Language) : null) ?? series.Name;
 
             if (string.IsNullOrEmpty(series.SortName))
             {
                 series.SortName = sortName;
             }
 
-            if (!series.SortNameLocked && !string.IsNullOrEmpty(firstParsedInfo.SeriesSort))
+            // Kavita-mod: for an EPUB or PDF without one, Kavita gives the series name itself, which says nothing
+            if (!series.SortNameLocked && !string.IsNullOrEmpty(firstParsedInfo.SeriesSort) && firstParsedInfo.SeriesSort.Trim() != firstParsedInfo.Series.Trim())
             {
                 series.SortName = firstParsedInfo.SeriesSort;
             }

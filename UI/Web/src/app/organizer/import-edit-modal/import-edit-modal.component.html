@@ -188,7 +188,7 @@
                       @if (field.kind === 'lines' || field.kind === 'ids') {
                         <textarea class="form-control" rows="3" [formControlName]="field.key"></textarea>
                       } @else {
-                        <input class="form-control" type="text" [formControlName]="field.key" [attr.list]="field.options ? 'opts-' + field.key : null"
+                        <input class="form-control" type="text" [formControlName]="field.key" [placeholder]="automatic(field.key)" [attr.list]="field.options ? 'opts-' + field.key : null"
                                [attr.inputmode]="field.kind === 'number' ? 'decimal' : null">
                         @if (field.options) {
                           <datalist [id]="'opts-' + field.key">@for (o of field.options; track o) {<option [value]="o"></option>}</datalist>

@@ -216,7 +216,7 @@ export class LibrarySettingsModalComponent implements OnInit {
     manageReadingLists: false,
     metadataProvider: MetadataProvider.Mangabaka,
     name: "",
-    removePrefixForSortName: false,
+    removePrefixForSortName: true, // Kavita-mod: was off
     type: LibraryType.Manga
   });
   formGroup = form(this.formModel, path => {

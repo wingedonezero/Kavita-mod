@@ -142,9 +142,10 @@ public class ComicVineParser(IDirectoryService directoryService) : DefaultParser
         }
 
         // Patch is SeriesSort from ComicInfo
-        if (!string.IsNullOrEmpty(info.ComicInfo.TitleSort))
+        // Kavita-mod: it took TitleSort, one issue's title, and sorted the whole series by it
+        if (!string.IsNullOrEmpty(info.ComicInfo.SeriesSort))
         {
-            info.SeriesSort = info.ComicInfo.TitleSort.Trim();
+            info.SeriesSort = info.ComicInfo.SeriesSort.Trim();
         }
     }
 }

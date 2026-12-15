@@ -212,9 +212,9 @@ public class SeriesController(
         if (renamed && !updateSeries.SortNameLocked)
         {
             // An unlocked sort name is derived from Name - reseed it (mirrors the scanner logic)
-            series.SortName = series.Library is {RemovePrefixForSortName: true}
-                ? BookSortTitlePrefixHelper.GetSortTitle(series.Name, series.Metadata.Language)
-                : series.Name;
+            series.SortName = (series.Library is {RemovePrefixForSortName: true}
+                ? Kavita.Services.Organizer.Metadata.SortNames.For(series.Name, series.Metadata.Language) // Kavita-mod
+                : null) ?? series.Name;
             series.Metadata.KPlusOverrides.Remove(MetadataSettingField.SortName);
         }
         else if (!string.IsNullOrEmpty(updateSeries.SortName?.Trim()))

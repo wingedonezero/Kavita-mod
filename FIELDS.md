@@ -56,6 +56,7 @@ staff ids (kept for later, with people's pictures).
 ## Record → files
 
 "record only" means the format has no correct place for it. Identifiers also become links in ComicInfo's Web.
+A sort name left empty is worked out when the file is written ("The Witcher" → "Witcher, The") and read back as empty.
 
 | Record field | EPUB 3 | EPUB 2 | ComicInfo (CBZ) |
 |---|---|---|---|

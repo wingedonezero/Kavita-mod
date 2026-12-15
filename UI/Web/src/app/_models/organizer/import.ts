@@ -275,6 +275,9 @@ export interface ImportNamePreview {
   targetPath: string | null;
   targetExists: boolean;
   existingSeriesFolder: boolean;
+  /** What each sorts by when no sort name is typed */
+  seriesSort: string | null;
+  titleSort: string | null;
   error: string | null;
 }
 

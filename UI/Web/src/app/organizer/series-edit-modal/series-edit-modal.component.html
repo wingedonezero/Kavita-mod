@@ -35,7 +35,7 @@
                   } @else {
                     <input class="form-control" type="text" [formControlName]="field.key"
                            [attr.list]="field.options ? 'series-opts-' + field.key : null"
-                           [placeholder]="varies()[field.key] ? t('varies', {values: varies()[field.key].join(' / ')}) : ''">
+                           [placeholder]="varies()[field.key] ? t('varies', {values: varies()[field.key].join(' / ')}) : field.key === 'seriesSort' ? t('automatic') : ''">
                     @if (field.options) {
                       <datalist [id]="'series-opts-' + field.key">@for (o of field.options; track o) {<option [value]="o"></option>}</datalist>
                     }

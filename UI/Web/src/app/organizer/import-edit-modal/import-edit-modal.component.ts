@@ -245,6 +245,12 @@ export class ImportEditModalComponent implements OnInit {
     return value;
   }
 
+  /** What an empty sort name comes out as */
+  automatic(key: string) {
+    const value = key === 'seriesSort' ? this.preview()?.seriesSort : key === 'titleSort' ? this.preview()?.titleSort : null;
+    return value ? translate('import-edit-modal.automatic', {value}) : '';
+  }
+
   /** Where this field stands with the file, and where its value came from */
   marker(key: string): FieldMarker | null {
     const spec = ALL_FIELDS.find(f => f.key === key);

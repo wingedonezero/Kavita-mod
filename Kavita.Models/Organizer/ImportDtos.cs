@@ -243,6 +243,10 @@ public sealed record ImportNamePreviewDto
     public bool TargetExists { get; init; }
     /// <summary>True when the series is already in the library and the book goes into its existing folder</summary>
     public bool ExistingSeriesFolder { get; init; }
+    /// <summary>What the series sorts by when no sort name is typed</summary>
+    public string? SeriesSort { get; init; }
+    /// <summary>What the title sorts by when no sort name is typed</summary>
+    public string? TitleSort { get; init; }
     /// <summary>Why no name could be made, e.g. a missing series or volume number</summary>
     public string? Error { get; init; }
 }
