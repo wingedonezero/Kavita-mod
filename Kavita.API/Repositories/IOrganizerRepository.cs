@@ -94,6 +94,13 @@ public interface IOrganizerRepository
     Task<IList<BookRecord>> GetBookRecordsUnderAsync(string folder, CancellationToken ct = default);
     /// <summary>Series with a file anywhere under a folder</summary>
     Task<IList<int>> GetSeriesIdsUnderAsync(string folder, CancellationToken ct = default);
+    /// <summary>
+    /// Saves a series changed for its new library, and points everything that also holds its library (reading progress
+    /// and history, annotations, book positions) at it, all or nothing
+    /// </summary>
+    Task MoveSeriesToLibraryAsync(Series series, int libraryId, CancellationToken ct = default);
+    /// <summary>Names of the users with access to one library but not the other</summary>
+    Task<IList<string>> GetUsersWithoutAccessAsync(int libraryId, int otherLibraryId, CancellationToken ct = default);
     /// <summary>Records of a library's books, to be read only</summary>
     Task<IList<BookRecord>> GetBookRecordsForLibraryAsync(int libraryId, CancellationToken ct = default);
     /// <summary>Paths of every book with a record</summary>

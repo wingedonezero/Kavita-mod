@@ -2035,6 +2035,18 @@
         "reason-empty-folder": "Empty folder"
     },
 
+    "move-library-modal": {
+        "title": "Move to library",
+        "help": "The series and its files move together. Reading progress, bookmarks, ratings and covers stay with it.",
+        "library-label": "Library",
+        "choose": "Choose a library",
+        "new-folder": "{{count}} books will move to",
+        "lose-access": "These people can see it now but have no access to that library: {{names}}. You can give them access in the user settings.",
+        "cancel": "Cancel",
+        "move": "Move",
+        "moved": "{{series}} is now in {{library}}"
+    },
+
     "refresh-modal": {
         "title": "Refresh from providers",
         "close": "Close",
@@ -4828,6 +4840,8 @@
         "generate-colorscape-tooltip": "Generate colorscapes and any missing covers",
         "analyze-files": "Analyze Files",
         "analyze-files-tooltip": "Analyze Files for extension type and size",
+        "move-to-library": "Move to Library",
+        "move-to-library-tooltip": "Move this series and its files to another library, keeping reading progress",
         "settings": "Settings",
         "settings-tooltip": "View settings or details",
         "edit": "Edit",

@@ -22,6 +22,14 @@ export interface NewLibraryFolder {
   problem: string | null;
 }
 
+/** What moving a series to another library would do, or did */
+export interface LibraryMove {
+  problem: string | null;
+  newFolder: string | null;
+  books: number;
+  loseAccess: string[];
+}
+
 export interface ManagedFolders {
   managed: string[];
   notManaged: string[];

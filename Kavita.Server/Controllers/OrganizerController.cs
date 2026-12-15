@@ -13,7 +13,7 @@ namespace Kavita.Server.Controllers;
 [Authorize(Policy = PolicyGroups.AdminPolicy)]
 public class OrganizerController(IImportService importService, IImportApplyService importApplyService,
     IMetadataMatchService metadataMatchService, ILibraryBookService libraryBookService, IBookRefreshService bookRefreshService,
-    IManagedLibraries managedLibraries)
+    IManagedLibraries managedLibraries, ISeriesLibraryMover seriesLibraryMover)
     : BaseApiController
 {
     /// <summary>
@@ -230,6 +230,24 @@ public class OrganizerController(IImportService importService, IImportApplyServi
         {
             return BadRequest(ex.Message);
         }
+    }
+
+    /// <summary>
+    /// What moving a series to another library would do; changes nothing
+    /// </summary>
+    [HttpGet("move-series")]
+    public async Task<ActionResult<LibraryMoveDto>> PreviewMoveSeries([FromQuery] int seriesId, [FromQuery] int libraryId)
+    {
+        return Ok(await seriesLibraryMover.PreviewAsync(seriesId, libraryId, HttpContext.RequestAborted));
+    }
+
+    /// <summary>
+    /// Moves a series to another library, keeping reading progress and everything else it has
+    /// </summary>
+    [HttpPost("move-series")]
+    public async Task<ActionResult<LibraryMoveDto>> MoveSeries([FromQuery] int seriesId, [FromQuery] int libraryId)
+    {
+        return Ok(await seriesLibraryMover.MoveAsync(seriesId, libraryId, HttpContext.RequestAborted));
     }
 
     /// <summary>

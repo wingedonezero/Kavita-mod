@@ -126,4 +126,6 @@ export enum Action {
   Navigate = 38,
   AddToDashboard = 39,
   AddToSideNav = 40,
+  /** Kavita-mod: moves a series, files and all, to another library */
+  MoveToLibrary = 100,
 }

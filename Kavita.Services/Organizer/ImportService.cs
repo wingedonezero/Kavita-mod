@@ -367,7 +367,7 @@ public class ImportService(
     }
 
     /// <summary>Whether a scan of the library takes in files of this kind</summary>
-    private static bool CanRead(Library library, string extension) => library.LibraryFileTypes.Count == 0 || library.LibraryFileTypes
+    internal static bool CanRead(Library library, string extension) => library.LibraryFileTypes.Count == 0 || library.LibraryFileTypes
         .Any(t => System.Text.RegularExpressions.Regex.IsMatch(extension, t.FileTypeGroup.GetRegex(),
             System.Text.RegularExpressions.RegexOptions.IgnoreCase, TimeSpan.FromSeconds(1)));
 

@@ -281,6 +281,32 @@ public class OrganizerRepository(DataContext context) : IOrganizerRepository
         return files.Where(f => f.FilePath.StartsWith(folder + "/", StringComparison.Ordinal)).Select(f => f.SeriesId).Distinct().ToList();
     }
 
+    public async Task MoveSeriesToLibraryAsync(Series series, int libraryId, CancellationToken ct = default)
+    {
+        await using var transaction = await context.Database.BeginTransactionAsync(ct);
+        series.LibraryId = libraryId;
+        await context.SaveChangesAsync(ct);
+
+        var id = series.Id;
+        await context.AppUserProgresses.Where(x => x.SeriesId == id).ExecuteUpdateAsync(u => u.SetProperty(x => x.LibraryId, libraryId), ct);
+        await context.AppUserAnnotation.Where(x => x.SeriesId == id).ExecuteUpdateAsync(u => u.SetProperty(x => x.LibraryId, libraryId), ct);
+        await context.AppUserTableOfContent.Where(x => x.SeriesId == id).ExecuteUpdateAsync(u => u.SetProperty(x => x.LibraryId, libraryId), ct);
+        await context.AppUserReadingSessionActivityData.Where(x => x.SeriesId == id).ExecuteUpdateAsync(u => u.SetProperty(x => x.LibraryId, libraryId), ct);
+        await context.ScrobbleEvent.Where(x => x.SeriesId == id).ExecuteUpdateAsync(u => u.SetProperty(x => x.LibraryId, libraryId), ct);
+        await context.ScrobbleError.Where(x => x.SeriesId == id).ExecuteUpdateAsync(u => u.SetProperty(x => x.LibraryId, libraryId), ct);
+        await transaction.CommitAsync(ct);
+
+        // What is in memory still has the old library on it
+        context.ChangeTracker.Clear();
+    }
+
+    public async Task<IList<string>> GetUsersWithoutAccessAsync(int libraryId, int otherLibraryId, CancellationToken ct = default)
+    {
+        return await context.AppUser
+            .Where(u => u.Libraries.Any(l => l.Id == libraryId) && u.Libraries.All(l => l.Id != otherLibraryId))
+            .Select(u => u.UserName!).OrderBy(n => n).ToListAsync(ct);
+    }
+
     public async Task<IList<BookRecord>> GetBookRecordsForLibraryAsync(int libraryId, CancellationToken ct = default)
     {
         return await context.BookRecord.AsNoTracking().Where(r => r.LibraryId == libraryId).ToListAsync(ct);

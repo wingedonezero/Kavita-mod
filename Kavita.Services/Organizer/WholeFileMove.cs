@@ -30,7 +30,16 @@ internal static class WholeFileMove
             if (File.Exists(partial)) File.Delete(partial);
         }
 
-        File.Delete(source);
+        try
+        {
+            File.Delete(source);
+        }
+        catch
+        {
+            // Moved means it is in one place: an original that cannot be removed stays, and the copy goes
+            File.Delete(target);
+            throw;
+        }
     }
 
     /// <summary>False when the two places are on different drives</summary>
