@@ -88,6 +88,7 @@ public static class ApplicationServiceExtensions
         services.AddSingleton<IMetadataProvider, Kavita.Services.Organizer.Providers.AniListProvider>(); // Kavita-mod
         services.AddSingleton<IMetadataProvider, Kavita.Services.Organizer.Providers.MangaBakaProvider>(); // Kavita-mod
         services.AddSingleton<IMetadataProvider, Kavita.Services.Organizer.Providers.OpenLibraryProvider>(); // Kavita-mod
+        services.AddScoped<IBookRecordUpkeep, Kavita.Services.Organizer.BookRecordUpkeep>(); // Kavita-mod
         services.AddScoped<IMetadataMatchService, Kavita.Services.Organizer.Providers.MetadataMatchService>(); // Kavita-mod
         services.AddScoped<ILibraryWatcher, LibraryWatcher>();
         services.AddScoped<ITachiyomiService, TachiyomiService>();

@@ -7,6 +7,7 @@ using Hangfire;
 using Kavita.API.Database;
 using Kavita.API.Repositories;
 using Kavita.API.Services;
+using Kavita.API.Services.Organizer;
 using Kavita.API.Services.SignalR;
 using Kavita.Common.Helpers;
 using Kavita.Models.DTOs.Filtering.v2;
@@ -27,7 +28,8 @@ public class CleanupService(
     ILogger<CleanupService> logger,
     IUnitOfWork unitOfWork,
     IEventHub eventHub,
-    IDirectoryService directoryService)
+    IDirectoryService directoryService,
+    IBookRecordUpkeep? bookRecords = null) // Kavita-mod
     : ICleanupService
 {
     /// <summary>
@@ -59,6 +61,7 @@ public class CleanupService(
             (ConsolidateProgress, "Consolidating Progress Events"),
             (CleanupMediaErrors, "Consolidating Media Errors"),
             (CleanupDbEntries, "Cleaning abandoned database rows"), // Cleanup DB before removing files linked to DB entries
+            (CleanupBookRecords, "Cleaning records of books long gone"), // Kavita-mod
             (DeleteSeriesCoverImages, "Cleaning deleted series cover images"),
             (DeleteChapterCoverImages, "Cleaning deleted chapter cover images"),
             (innerCt => Task.WhenAll(DeleteTagCoverImages(innerCt), DeleteReadingListCoverImages(innerCt), DeletePersonCoverImages(innerCt)), "Cleaning deleted cover images"),
@@ -93,6 +96,24 @@ public class CleanupService(
         await unitOfWork.TagRepository.RemoveAllTagNoLongerAssociated(ct);
         await unitOfWork.CollectionTagRepository.RemoveCollectionsWithoutSeries(ct);
         await unitOfWork.ReadingListRepository.RemoveReadingListsWithoutSeries(ct);
+    }
+
+    /// <summary>
+    /// Kavita-mod: a problem here must not stop the rest of the clean-up
+    /// </summary>
+    private async Task CleanupBookRecords(CancellationToken ct)
+    {
+        if (bookRecords == null) return;
+
+        try
+        {
+            await bookRecords.RemoveLongGoneAsync(ct);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            unitOfWork.OrganizerRepository.DiscardUnsavedChanges();
+            logger.LogError(ex, "Records of books long gone could not be cleaned");
+        }
     }
 
     private async Task SendProgress(float progress, string subtitle, CancellationToken ct = default)

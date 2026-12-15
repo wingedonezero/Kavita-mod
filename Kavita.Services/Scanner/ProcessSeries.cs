@@ -144,7 +144,9 @@ public class ProcessSeries(
             var firstParsedInfo = parsedInfos.FirstOrDefault(p => p.ComicInfo != null, firstInfo);
             var databasePeople = await LoadAndCreateMissingChapterPeople(series, parsedInfos);
 
+            var bookIds = Organizer.SeriesIds.Of(series); // Kavita-mod
             await UpdateVolumes(databasePeople, settings, series, parsedInfos, args.ForceUpdate);
+            Organizer.SeriesIds.Fill(series, bookIds); // Kavita-mod: the series takes the ids its books agree on
             series.Pages = series.Volumes.Sum(v => v.Pages);
 
             series.NormalizedName = series.Name.ToNormalized();

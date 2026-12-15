@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Collections.Immutable;
 using System.Globalization;
 using System.IO;
 using System.Linq;
@@ -145,7 +146,8 @@ public static class Seed
     public static async Task SeedSettings(IDataContext context, IDirectoryService directoryService)
     {
         await context.Database.EnsureCreatedAsync();
-        Defaults.DefaultSettings = [
+        // Kavita-mod: saved from this call's own list, not the shared one, which another call may have replaced meanwhile
+        ImmutableArray<ServerSetting> defaults = [
             ..new List<ServerSetting>()
             {
                 new() {Key = ServerSettingKey.CacheDirectory, Value = directoryService.CacheDirectory},
@@ -201,7 +203,9 @@ public static class Seed
             }.ToArray()
         ];
 
-        foreach (var defaultSetting in Defaults.DefaultSettings)
+        Defaults.DefaultSettings = defaults;
+
+        foreach (var defaultSetting in defaults)
         {
             var existing = await context.ServerSetting.FirstOrDefaultAsync(s => s.Key == defaultSetting.Key);
             if (existing == null)
