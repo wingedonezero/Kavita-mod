@@ -1612,6 +1612,35 @@ namespace Kavita.Database.Migrations
                     b.ToTable("MetadataSettings");
                 });
 
+            modelBuilder.Entity("Kavita.Models.Entities.OrganizerLogEntry", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Action")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("AtUtc")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("LibraryName")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("NewPath")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Path")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Reason")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("OrganizerLog");
+                });
+
             modelBuilder.Entity("Kavita.Models.Entities.OrganizerSetting", b =>
                 {
                     b.Property<string>("Key")

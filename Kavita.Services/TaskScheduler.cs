@@ -388,18 +388,19 @@ public class TaskScheduler : ITaskScheduler
 
     public async Task ScanLibrary(int libraryId, bool force = false)
     {
-        if (HasScanTaskRunningForLibrary(libraryId))
+        // Kavita-mod: only a scan still waiting makes this one a duplicate. One already running may have passed the folder a
+        // book was just filed in.
+        if (HasScanTaskRunningForLibrary(libraryId, false))
         {
             _logger.LogInformation("A duplicate request for Library Scan on library {LibraryId} occured. Skipping", libraryId);
             return;
         }
         if (RunningAnyTasksByMethod(ScanTasks, ScanQueue))
         {
-            var library = await _unitOfWork.LibraryRepository.GetLibraryForIdAsync(libraryId);
-            _logger.LogInformation("A Scan is already running, rescheduling ScanLibrary in 3 hours");
-            await _eventHub.SendMessageAsync(MessageFactory.Info, MessageFactory.InfoEvent($"Scan library task delayed",
-                $"A scan was ongoing during processing of the {library!.Name} scan task. Task has been rescheduled for 3 hours: {DateTime.Now.AddHours(3)}"));
-            BackgroundJob.Schedule(() => ScanLibrary(libraryId, force), TimeSpan.FromHours(3));
+            // Kavita-mod: tried again after a minute, not 3 hours, so a book filed during a scan soon shows up
+            if (HasAlreadyEnqueuedTask(nameof(TaskScheduler), nameof(ScanLibrary), [libraryId, force])) return;
+            _logger.LogInformation("A Scan is already running, rescheduling ScanLibrary in 1 minute");
+            BackgroundJob.Schedule(() => ScanLibrary(libraryId, force), TimeSpan.FromMinutes(1));
             return;
         }
 
@@ -453,19 +454,10 @@ public class TaskScheduler : ITaskScheduler
         }
         if (RunningAnyTasksByMethod(ScanTasks, ScanQueue))
         {
-            // BUG: This can end up triggering a ton of scan series calls (but i haven't seen in practice)
-            var series = await _unitOfWork.SeriesRepository.GetSeriesByIdAsync(seriesId, SeriesIncludes.None);
-            if (series == null)
-            {
-                _logger.LogWarning("Series {SeriesId} not found, but a scan was requested. This should not happen", seriesId);
-                return;
-            }
-
-            _logger.LogInformation("A Scan is already running, rescheduling ScanSeries in 10 minutes");
-            await _eventHub.SendMessageAsync(MessageFactory.Info, MessageFactory.InfoEvent($"Scan series task delayed: {series.Name}",
-                $"A scan was ongoing during processing of the scan series task. Task has been rescheduled for 10 minutes: {DateTime.Now.AddMinutes(10)}"));
-
-            BackgroundJob.Schedule(() => ScanSeries(libraryId, seriesId, forceUpdate), TimeSpan.FromMinutes(10));
+            // Kavita-mod: tried again after a minute, not 10, and only one waits for each series
+            if (HasAlreadyEnqueuedTask(nameof(TaskScheduler), nameof(ScanSeries), [libraryId, seriesId, forceUpdate])) return;
+            _logger.LogInformation("A Scan is already running, rescheduling ScanSeries in 1 minute");
+            BackgroundJob.Schedule(() => ScanSeries(libraryId, seriesId, forceUpdate), TimeSpan.FromMinutes(1));
             return;
         }
 

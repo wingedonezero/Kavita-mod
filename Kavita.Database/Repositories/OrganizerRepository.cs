@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
@@ -264,6 +265,41 @@ public class OrganizerRepository(DataContext context) : IOrganizerRepository
         if (linked > 0) await context.SaveChangesAsync(ct);
 
         return linked;
+    }
+
+    public async Task<IList<string>> GetBookRecordPathsAsync(CancellationToken ct = default)
+    {
+        return await context.BookRecord.Select(r => r.FilePath).ToListAsync(ct);
+    }
+
+    public async Task<IList<(Series Series, IList<string> Files)>> GetSeriesFilePathsAsync(int libraryId, CancellationToken ct = default)
+    {
+        var series = await context.Series.Where(s => s.LibraryId == libraryId).ToListAsync(ct);
+        var files = (await context.MangaFile.Where(f => f.Chapter.Volume.Series.LibraryId == libraryId)
+            .Select(f => new { f.Chapter.Volume.SeriesId, f.FilePath }).ToListAsync(ct)).ToLookup(f => f.SeriesId, f => f.FilePath);
+        return series.Select(s => (s, (IList<string>) files[s.Id].ToList())).ToList();
+    }
+
+    public void AddLogEntry(OrganizerLogEntry entry)
+    {
+        context.OrganizerLog.Add(entry);
+    }
+
+    public async Task<IList<OrganizerLogEntryDto>> GetLogAsync(int count, CancellationToken ct = default)
+    {
+        return await context.OrganizerLog.OrderByDescending(e => e.Id).Take(count)
+            .Select(e => new OrganizerLogEntryDto(e.AtUtc, e.LibraryName, e.Action, e.Reason, e.Path, e.NewPath))
+            .ToListAsync(ct);
+    }
+
+    public async Task DeleteLogBeforeAsync(DateTime utc, CancellationToken ct = default)
+    {
+        await context.OrganizerLog.Where(e => e.AtUtc < utc).ExecuteDeleteAsync(ct);
+    }
+
+    public async Task<IList<Library>> GetLibrariesWithFoldersAsync(CancellationToken ct = default)
+    {
+        return await context.Library.Include(l => l.Folders).AsNoTracking().OrderBy(l => l.Name).ToListAsync(ct);
     }
 
     public async Task<Library?> GetLibraryWithFoldersAsync(int libraryId, CancellationToken ct = default)

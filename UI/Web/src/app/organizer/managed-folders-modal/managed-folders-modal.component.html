@@ -1,0 +1,52 @@
+<ng-container *transloco="let t; prefix: 'managed-folders-modal'">
+  <div class="modal-header">
+    <h4 class="modal-title">{{t('title')}}</h4>
+    <button type="button" class="btn-close" [attr.aria-label]="t('close')" (click)="modal.close()"></button>
+  </div>
+
+  <div class="modal-body">
+    @if (folders(); as f) {
+      <p>{{t('help')}}</p>
+      <div class="mb-1"><strong>{{t('managed')}}</strong> {{f.managed.join(', ') || t('none')}}</div>
+      @if (f.notManaged.length > 0) {
+        <div class="mb-1"><strong>{{t('not-managed')}}</strong> {{f.notManaged.join(', ')}}</div>
+      }
+
+      <h5 class="mt-4">{{t('delete-title')}}</h5>
+      <p class="small text-muted" id="delete-list-help">{{t('delete-help')}}</p>
+      <textarea class="form-control font-monospace" rows="4" [formControl]="deleteList"
+                [attr.aria-label]="t('delete-title')" aria-describedby="delete-list-help"></textarea>
+      <button type="button" class="btn btn-primary btn-sm mt-2" (click)="save()" [disabled]="deleteList.pristine">{{t('save')}}</button>
+
+      <h5 class="mt-4">{{t('log-title')}}</h5>
+      @if (f.log.length === 0) {
+        <p class="text-muted">{{t('log-empty')}}</p>
+      } @else {
+        <div class="table-responsive">
+          <table class="table table-sm align-middle">
+            <thead><tr><th>{{t('when-header')}}</th><th>{{t('what-header')}}</th><th>{{t('file-header')}}</th></tr></thead>
+            <tbody>
+              @for (entry of f.log; track $index) {
+                <tr>
+                  <td class="small text-nowrap">{{entry.atUtc | utcToLocalDate | date: 'short'}}</td>
+                  <td class="small">
+                    <span class="badge" [class.bg-primary]="entry.action === 'moved'" [class.bg-secondary]="entry.action === 'deleted'">{{t('action-' + entry.action)}}</span>
+                    <div class="text-muted">{{t('reason-' + entry.reason)}}</div>
+                  </td>
+                  <td class="small text-break">
+                    {{entry.path}}
+                    @if (entry.newPath) {<div class="text-muted"><i class="fa-solid fa-arrow-right me-1" aria-hidden="true"></i>{{entry.newPath}}</div>}
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    }
+  </div>
+
+  <div class="modal-footer">
+    <button type="button" class="btn btn-secondary" (click)="modal.close()">{{t('close')}}</button>
+  </div>
+</ng-container>

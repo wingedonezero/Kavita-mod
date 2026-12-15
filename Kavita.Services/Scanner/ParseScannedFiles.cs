@@ -31,6 +31,8 @@ public partial class ParseScannedFiles
     private readonly IReadingItemService _readingItemService;
     private readonly IEventHub _eventHub;
     private readonly IMediaErrorService _mediaErrorService;
+    /// <summary>Kavita-mod: in a managed library, whether a file came through Import; null when every file may be read</summary>
+    private readonly Func<string, bool>? _mayRead;
 
     /// <summary>
     /// An instance of a pipeline for processing files and returning a Map of Series -> ParserInfos.
@@ -41,9 +43,12 @@ public partial class ParseScannedFiles
     /// <param name="readingItemService">ReadingItemService Service for extracting information on a number of formats</param>
     /// <param name="eventHub">For firing off SignalR events</param>
     /// <param name="mediaErrorService"></param>
+    /// <param name="mayRead">Kavita-mod: files to read; all of them when null</param>
     public ParseScannedFiles(ILogger logger, IDirectoryService directoryService,
-        IReadingItemService readingItemService, IEventHub eventHub, IMediaErrorService mediaErrorService)
+        IReadingItemService readingItemService, IEventHub eventHub, IMediaErrorService mediaErrorService,
+        Func<string, bool>? mayRead = null)
     {
+        _mayRead = mayRead;
         _logger = logger;
         _directoryService = directoryService;
         _readingItemService = readingItemService;
@@ -223,7 +228,7 @@ public partial class ParseScannedFiles
     private void PerformFullScan(List<ScanResult> result, string directory, string folderPath, string fileExtensions, GlobMatcher matcher)
     {
         _logger.LogDebug("[ProcessFiles] Performing full scan on {Directory}", directory);
-        var files = _directoryService.ScanFiles(directory, fileExtensions, matcher);
+        var files = FilesIn(directory, fileExtensions, matcher);
         if (files.Count == 0)
         {
             _logger.LogDebug("[ProcessFiles] Empty directory: {Directory}. Keeping empty will cause Kavita to scan this each time", directory);
@@ -236,7 +241,7 @@ public partial class ParseScannedFiles
     /// </summary>
     private void CheckSurfaceFiles(List<ScanResult> result, string directory, string folderPath, string fileExtensions, GlobMatcher matcher, bool hasChanged)
     {
-        var files = _directoryService.ScanFiles(directory, fileExtensions, matcher, SearchOption.TopDirectoryOnly);
+        var files = FilesIn(directory, fileExtensions, matcher, SearchOption.TopDirectoryOnly);
         if (files.Count == 0)
         {
             return;
@@ -268,10 +273,19 @@ public partial class ParseScannedFiles
         else
         {
             result.Add(CreateScanResult(folderPath, libraryRoot, true,
-                _directoryService.ScanFiles(folderPath, fileExtensions, matcher)));
+                FilesIn(folderPath, fileExtensions, matcher)));
         }
 
         return result;
+    }
+
+    /// <summary>
+    /// Kavita-mod: the files of a folder, without those a managed library does not know
+    /// </summary>
+    private IList<string> FilesIn(string directory, string fileExtensions, GlobMatcher matcher, SearchOption searchOption = SearchOption.AllDirectories)
+    {
+        var files = _directoryService.ScanFiles(directory, fileExtensions, matcher, searchOption);
+        return _mayRead == null ? files : files.Where(_mayRead).ToList();
     }
 
     private static GlobMatcher BuildMatcher(Library library)

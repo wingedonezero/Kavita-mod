@@ -62,7 +62,8 @@ public class ScannerService(
     IReadingItemService readingItemService,
     IServiceScopeFactory scopeFactory,
     IWordCountAnalyzerService wordCountAnalyzerService,
-    IMediaErrorService mediaErrorService)
+    IMediaErrorService mediaErrorService,
+    IManagedLibraries? managedLibraries = null) // Kavita-mod
     : IScannerService
 {
     public const string Name = "ScannerService";
@@ -247,7 +248,7 @@ public class ScannerService(
             MessageFactory.LibraryScanProgressEvent(library.Name, ProgressEventType.Started, series.Name, 1));
 
         logger.LogInformation("Beginning file scan on {SeriesName}", series.Name);
-        var (scanElapsedTime, parsedSeries) = await ScanFiles(library, [folderPath],
+        var (scanElapsedTime, parsedSeries, _) = await ScanFiles(library, [folderPath],
             false, true);
 
         logger.LogInformation("ScanFiles for {Series} took {Time} milliseconds", series.Name, scanElapsedTime);
@@ -520,6 +521,15 @@ public class ScannerService(
             LibraryIncludes.Folders | LibraryIncludes.FileTypes | LibraryIncludes.ExcludePatterns);
 
         var libraryFolderPaths = library!.Folders.Select(fp => fp.Path).ToList();
+
+        // Kavita-mod: a library that is empty and has no series has nothing to lose, so it is no reason to warn of a lost drive
+        if (libraryFolderPaths.TrueForAll(f => directoryService.Exists(f) && directoryService.IsDirectoryEmpty(f)) &&
+            (await unitOfWork.OrganizerRepository.GetSeriesFilePathsAsync(libraryId)).Count == 0)
+        {
+            logger.LogInformation("[ScannerService] {LibraryName} is empty; nothing to scan", library.Name);
+            return;
+        }
+
         if (!await CheckMounts(library.Name, libraryFolderPaths)) return;
 
 
@@ -535,7 +545,7 @@ public class ScannerService(
 
 
         logger.LogDebug("[ScannerService] Library {LibraryName} Step 1: Scan & Parse Files", library.Name);
-        var (scanElapsedTime, parsedSeries) = await ScanFiles(library, libraryFolderPaths,
+        var (scanElapsedTime, parsedSeries, movedOut) = await ScanFiles(library, libraryFolderPaths,
             shouldUseLibraryScan, forceUpdate);
 
         // We need to remove any keys where there is no actual parser info
@@ -562,7 +572,7 @@ public class ScannerService(
             }
 
             logger.LogDebug("[ScannerService] Library {LibraryName} Step 5: Remove Deleted Series", library.Name);
-            await RemoveSeriesNotFound(parsedSeries, library);
+            await RemoveSeriesNotFound(parsedSeries, library, movedOut);
 
             // Kavita-mod: checksum new and changed files in the background
             var checksumLibraryId = library.Id;
@@ -581,7 +591,7 @@ public class ScannerService(
         BackgroundJob.Enqueue(() => directoryService.ClearDirectory(directoryService.CacheDirectory));
     }
 
-    private async Task RemoveSeriesNotFound(Dictionary<ParsedSeries, IList<ParserInfo>> parsedSeries, Library library)
+    private async Task RemoveSeriesNotFound(Dictionary<ParsedSeries, IList<ParserInfo>> parsedSeries, Library library, bool movedOut)
     {
         try
         {
@@ -599,7 +609,9 @@ public class ScannerService(
                 }
             }
 
-            var removedSeries = await unitOfWork.SeriesRepository.RemoveSeriesNotInListAsync(seen, library.Id);
+            var removedSeries = seen.Count == 0 && movedOut
+                ? await RemoveSeriesWithoutFiles(library.Id)
+                : await unitOfWork.SeriesRepository.RemoveSeriesNotInListAsync(seen, library.Id);
             logger.LogDebug("[ScannerService] Found {Count} series to remove: {SeriesList}",
                 removedSeries.Count, string.Join(", ", removedSeries.Select(s => s.Name)));
 
@@ -622,6 +634,18 @@ public class ScannerService(
         {
             logger.LogCritical(ex, "[ScannerService] Error during series cleanup. Please check logs and rescan");
         }
+    }
+
+    /// <summary>
+    /// Kavita-mod: when a scan sees no series at all, Kavita removes none, as the drive may be gone. When the last
+    /// books were moved to Import by this very scan, the drive is there, and the series with no file left are removed.
+    /// </summary>
+    private async Task<IList<Series>> RemoveSeriesWithoutFiles(int libraryId)
+    {
+        var gone = (await unitOfWork.OrganizerRepository.GetSeriesFilePathsAsync(libraryId))
+            .Where(s => !s.Files.Any(directoryService.FileSystem.File.Exists)).Select(s => s.Series).ToList();
+        unitOfWork.SeriesRepository.Remove(gone);
+        return gone;
     }
 
     private async Task<int> ProcessParsedSeries(bool forceUpdate, Dictionary<ParsedSeries, IList<ParserInfo>> parsedSeries, Library library, long scanElapsedTime)
@@ -821,10 +845,18 @@ public class ScannerService(
         library.UpdateLastScanned(time);
     }
 
-    private async Task<Tuple<long, Dictionary<ParsedSeries, IList<ParserInfo>>>> ScanFiles(Library library, IList<string> dirs,
+    private async Task<(long Elapsed, Dictionary<ParsedSeries, IList<ParserInfo>> Series, bool MovedOut)> ScanFiles(Library library, IList<string> dirs,
         bool isLibraryScan, bool forceChecks = false)
     {
-        var scanner = new ParseScannedFiles(logger, directoryService, readingItemService, eventHub, mediaErrorService);
+        // Kavita-mod: a managed library is tidied first, and only books that came through Import are read
+        var managed = managedLibraries == null ? null : await managedLibraries.TidyAsync(library);
+        if (managed is { Waiting: > 0 })
+        {
+            BackgroundJob.Schedule(() => ScanLibrary(library.Id, false, true), TimeSpan.FromMinutes(3));
+        }
+
+        var scanner = new ParseScannedFiles(logger, directoryService, readingItemService, eventHub, mediaErrorService,
+            managed == null ? null : path => managed.KnownPaths.Contains(Parser.NormalizePath(path)));
         var scanWatch = Stopwatch.StartNew();
 
         var processedSeries = await scanner.ScanLibrariesForSeries(library, dirs,
@@ -834,7 +866,7 @@ public class ScannerService(
 
         var parsedSeries = TrackFoundSeriesAndFiles(processedSeries);
 
-        return Tuple.Create(scanElapsedTime, parsedSeries);
+        return (scanElapsedTime, parsedSeries, managed is { MovedOut: true });
     }
 
     /// <summary>

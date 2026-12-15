@@ -63,7 +63,8 @@ public class ScannerHelper
         return library;
     }
 
-    public ScannerService CreateServices(DirectoryService? ds = null, IFileSystem? fs = null)
+    public ScannerService CreateServices(DirectoryService? ds = null, IFileSystem? fs = null,
+        Kavita.API.Services.Organizer.IManagedLibraries? managedLibraries = null)
     {
         fs ??= new FileSystem();
         ds ??= new DirectoryService(Substitute.For<ILogger<DirectoryService>>(), fs);
@@ -99,7 +100,7 @@ public class ScannerHelper
             Substitute.For<IMetadataService>(),
             Substitute.For<ICacheService>(), Substitute.For<IEventHub>(), ds,
             readingItemService, scopeFactory, Substitute.For<IWordCountAnalyzerService>(),
-            Substitute.For<IMediaErrorService>());
+            Substitute.For<IMediaErrorService>(), managedLibraries);
         return scanner;
     }
 
