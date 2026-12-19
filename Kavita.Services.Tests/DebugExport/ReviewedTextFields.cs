@@ -289,5 +289,21 @@ public static class ReviewedTextFields
         "AppUser.PrimaryColor",
         "AppUser.SecondaryColor",
         #endregion
+
+        #region Kavita-mod: the organizer's columns. File checksums and fingerprints (like KoreaderHash), paths inside the
+        // Books folder (like FilePath), fixed words, and book details from files and providers (like Chapter.Summary)
+        "MangaFile.ContentFingerprint",
+        "MangaFile.FileCrc32",
+        "MangaFile.FileSha256",
+        "MangaFileChecksum.ContentFingerprint",
+        "MangaFileChecksum.FileCrc32",
+        "MangaFileChecksum.FileSha256",
+        "MangaFileChecksum.Reason",
+        "OrganizerSetting.Key",
+        "OrganizerSetting.Value",
+        "ImportDraft.ContentFingerprint",
+        "ImportDraft.DraftJson",
+        "ImportDraft.RelativePath",
+        #endregion
     ];
 }
